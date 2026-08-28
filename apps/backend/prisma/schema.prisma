@@ -1,0 +1,188 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  customer
+  runner
+  admin
+  dispatcher
+}
+
+enum VehicleType {
+  motorbike
+  bicycle
+  on_foot
+  car
+}
+
+enum ErrandType {
+  custom_procurement
+  forgotten_essentials
+  parcel_transport
+  document_service
+  queue_holding
+  service_dropoff
+  multi_stop
+}
+
+enum ErrandStatus {
+  requested
+  escrow_held
+  runner_assigned
+  sourcing
+  awaiting_customer_approval
+  purchased
+  en_route
+  delivered
+  completed
+  cancelled
+  disputed
+}
+
+enum InputKind {
+  text
+  voice_note
+  photo
+  pdf
+}
+
+enum StopType {
+  pickup
+  dropoff
+  service_location
+}
+
+enum EscrowStatus {
+  held
+  released
+  refunded
+  partially_refunded
+}
+
+model User {
+  id               String   @id @default(uuid())
+  fullName         String
+  phone            String   @unique
+  email            String?
+  role             Role
+  walletBalanceEtb Decimal  @default(0)
+  createdAt        DateTime @default(now())
+
+  runnerProfile     RunnerProfile?
+  errandsAsCustomer Errand[]        @relation("CustomerErrands")
+  chatMessages      ChatMessage[]
+}
+
+model RunnerProfile {
+  id               String      @id @default(uuid())
+  userId           String      @unique
+  user             User        @relation(fields: [userId], references: [id])
+  isOnline         Boolean     @default(false)
+  rating           Float       @default(5.0)
+  floatBalanceEtb  Decimal     @default(0)
+  currentLat       Float?
+  currentLng       Float?
+  vehicleType      VehicleType
+
+  errands Errand[]       @relation("RunnerErrands")
+  payouts RunnerPayout[]
+}
+
+model Errand {
+  id                 String       @id @default(uuid())
+  customerId         String
+  customer           User         @relation("CustomerErrands", fields: [customerId], references: [id])
+  runnerId           String?
+  runner             RunnerProfile? @relation("RunnerErrands", fields: [runnerId], references: [id])
+  type               ErrandType
+  status             ErrandStatus @default(requested)
+  maxBudgetEtb       Decimal?
+  baseSourcingFeeEtb Decimal      @default(0)
+  distanceFeeEtb     Decimal      @default(0)
+  waitTimeFeeEtb     Decimal?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  inputs       ErrandInput[]
+  stops        ErrandStop[]
+  receipt      ReceiptProof?
+  escrow       EscrowTransaction?
+  chatMessages ChatMessage[]
+  payout       RunnerPayout?
+}
+
+model ErrandInput {
+  id       String    @id @default(uuid())
+  errandId String
+  errand   Errand    @relation(fields: [errandId], references: [id], onDelete: Cascade)
+  kind     InputKind
+  content  String
+}
+
+model ErrandStop {
+  id            String    @id @default(uuid())
+  errandId      String
+  errand        Errand    @relation(fields: [errandId], references: [id], onDelete: Cascade)
+  order         Int
+  type          StopType
+  lat           Float
+  lng           Float
+  label         String?
+  contactName   String?
+  contactPhone  String?
+  handoffCode   String?
+  completedAt   DateTime?
+}
+
+model ReceiptProof {
+  id                 String    @id @default(uuid())
+  errandId           String    @unique
+  errand             Errand    @relation(fields: [errandId], references: [id], onDelete: Cascade)
+  photoUrl           String
+  declaredAmountEtb  Decimal
+  uploadedAt         DateTime  @default(now())
+  approvedByCustomer Boolean   @default(false)
+  approvedAt         DateTime?
+}
+
+model EscrowTransaction {
+  id                 String       @id @default(uuid())
+  errandId           String       @unique
+  errand             Errand       @relation(fields: [errandId], references: [id])
+  customerId         String
+  provider           String       @default("chapa")
+  providerReference  String
+  amountHeldEtb      Decimal
+  amountReleasedEtb  Decimal?
+  status             EscrowStatus @default(held)
+  createdAt          DateTime     @default(now())
+  releasedAt         DateTime?
+}
+
+model RunnerPayout {
+  id         String        @id @default(uuid())
+  runnerId   String
+  runner     RunnerProfile @relation(fields: [runnerId], references: [id])
+  errandId   String        @unique
+  errand     Errand        @relation(fields: [errandId], references: [id])
+  amountEtb  Decimal
+  settledAt  DateTime?
+}
+
+model ChatMessage {
+  id            String   @id @default(uuid())
+  errandId      String
+  errand        Errand   @relation(fields: [errandId], references: [id], onDelete: Cascade)
+  senderId      String
+  sender        User     @relation(fields: [senderId], references: [id])
+  senderRole    String
+  text          String?
+  attachmentUrl String?
+  sentAt        DateTime @default(now())
+}

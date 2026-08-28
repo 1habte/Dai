@@ -1,0 +1,19 @@
+{
+  "name": "meliktegna",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:backend": "npm run start:dev --workspace=@meliktegna/backend",
+    "dev:admin": "npm run dev --workspace=@meliktegna/admin",
+    "dev:customer": "npm run start --workspace=@meliktegna/customer",
+    "dev:runner": "npm run start --workspace=@meliktegna/runner",
+    "build:types": "npm run build --workspace=@meliktegna/types"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
