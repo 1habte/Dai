@@ -13,12 +13,20 @@ import { supabase } from "../lib/supabase";
 
 const COLORS = { navy: "#1A3755", amber: "#F9A11D", slate: "#6D7278", white: "#FFFFFF" };
 
+const COUNTRY_CODE = "+251";
+const LOCAL_NUMBER_LENGTH = 9;
+
 export default function PhoneScreen() {
-  const [phone, setPhone] = useState("");
+  const [localNumber, setLocalNumber] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  function handleChange(text: string) {
+    setLocalNumber(text.replace(/\D/g, "").slice(0, LOCAL_NUMBER_LENGTH));
+  }
+
   async function sendCode() {
+    const phone = COUNTRY_CODE + localNumber;
     setError(null);
     setLoading(true);
     const { error: otpError } = await supabase.auth.signInWithOtp({ phone });
@@ -40,22 +48,30 @@ export default function PhoneScreen() {
       <Text style={styles.title}>Enter your phone number</Text>
       <Text style={styles.subtitle}>We&apos;ll text you a verification code.</Text>
 
-      <TextInput
-        style={styles.input}
-        placeholder="+251 9XX XXX XXX"
-        placeholderTextColor="#9AA6B2"
-        keyboardType="phone-pad"
-        autoComplete="tel"
-        value={phone}
-        onChangeText={setPhone}
-      />
+      <View style={styles.inputRow}>
+        <Text style={styles.prefix}>{COUNTRY_CODE}</Text>
+        <View style={styles.prefixDivider} />
+        <TextInput
+          style={styles.inputFlex}
+          placeholder="9XX XXX XXX"
+          placeholderTextColor="#9AA6B2"
+          keyboardType="phone-pad"
+          autoComplete="tel"
+          value={localNumber}
+          onChangeText={handleChange}
+          maxLength={LOCAL_NUMBER_LENGTH}
+        />
+      </View>
 
       {error && <Text style={styles.error}>{error}</Text>}
 
       <Pressable
-        style={[styles.button, (loading || phone.length < 8) && styles.buttonDisabled]}
+        style={[
+          styles.button,
+          (loading || localNumber.length < LOCAL_NUMBER_LENGTH) && styles.buttonDisabled,
+        ]}
         onPress={sendCode}
-        disabled={loading || phone.length < 8}
+        disabled={loading || localNumber.length < LOCAL_NUMBER_LENGTH}
       >
         {loading ? (
           <ActivityIndicator color={COLORS.navy} />
@@ -104,16 +120,32 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginBottom: 28,
   },
-  input: {
+  inputRow: {
+    flexDirection: "row",
+    alignItems: "center",
     backgroundColor: "rgba(255,255,255,0.08)",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.15)",
     borderRadius: 14,
     paddingVertical: 14,
     paddingHorizontal: 16,
+    marginBottom: 16,
+  },
+  prefix: {
     color: COLORS.white,
     fontSize: 16,
-    marginBottom: 16,
+    fontWeight: "700",
+  },
+  prefixDivider: {
+    width: 1,
+    height: 20,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    marginHorizontal: 12,
+  },
+  inputFlex: {
+    flex: 1,
+    color: COLORS.white,
+    fontSize: 16,
   },
   error: {
     color: "#F87171",

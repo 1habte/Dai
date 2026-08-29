@@ -40,7 +40,7 @@ export default function WelcomeScreen() {
         style={[styles.content, { opacity: fade, transform: [{ translateY: rise }] }]}
       >
         <Image
-          source={require("../assets/runnr_logo.png")}
+          source={require("../assets/runnr_logo_transparent.png")}
           style={styles.logo}
           resizeMode="contain"
         />
