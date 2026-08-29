@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "customer",
-    "slug": "customer",
+    "name": "Runnr",
+    "slug": "runnr-customer",
     "version": "1.0.0",
     "scheme": "runnr",
     "orientation": "portrait",
@@ -17,13 +17,19 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.habcciko.runnrcustomer"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "66f37cf4-db42-4e23-b971-6dd60d9d599e"
+      }
     }
   }
 }

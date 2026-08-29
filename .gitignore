@@ -43,3 +43,7 @@ coverage/
 # Misc
 *.tsbuildinfo
 .turbo/
+
+# Design canvas: generated seeded payload, regenerate via seed-canvas.mjs — keep .dc.html sources
+design/**/*.html
+!design/**/*.dc.html
