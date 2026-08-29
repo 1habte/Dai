@@ -1,10 +1,18 @@
 import type { Errand } from "@runnr/types";
+import { createClient } from "@/lib/supabase/server";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
 async function getErrands(): Promise<{ errands: Errand[]; error?: string }> {
   try {
-    const res = await fetch(`${API_URL}/errands`, { cache: "no-store" });
+    const supabase = await createClient();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    const res = await fetch(`${API_URL}/errands`, {
+      headers: { Authorization: `Bearer ${session?.access_token}` },
+      cache: "no-store",
+    });
     if (!res.ok) throw new Error(`API responded with ${res.status}`);
     return { errands: await res.json() };
   } catch {

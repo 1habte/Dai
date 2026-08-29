@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Runnr",
+    "name": "RUNNR",
     "slug": "runnr-customer",
     "version": "1.0.0",
     "scheme": "runnr",
@@ -29,6 +29,17 @@
       "eas": {
         "projectId": "66f37cf4-db42-4e23-b971-6dd60d9d599e"
       }
-    }
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 440,
+          "resizeMode": "contain",
+          "backgroundColor": "#FDF8F0"
+        }
+      ]
+    ]
   }
 }

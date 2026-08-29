@@ -1,12 +1,13 @@
 import { useEffect, useRef } from "react";
 import { Animated, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Circle, Line, Rect } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 
 const COLORS = {
-  navy: "#1A3755",
-  amber: "#F9A11D",
+  navy: "#031B35",
+  amber: "#FE5601",
   slate: "#6D7278",
   white: "#FFFFFF",
 };
@@ -18,8 +19,60 @@ const FEATURES: { icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
   { icon: "heart-outline", label: "Trusted\nEnvoys" },
 ];
 
-const BUILDING_HEIGHTS = [40, 68, 50, 88, 60, 78, 100, 76, 58, 90, 46, 82, 62, 40];
-const TOWER_INDEX = 6;
+const SKY_HEIGHT = 130;
+const SILHOUETTE = "#2B2118";
+const SILHOUETTE_LIGHT = "#3A2E20";
+
+// Base city buildings, plus two Addis Ababa landmarks: the Entoto lattice
+// broadcast tower and a slender modern high-rise (Bole-area skyscraper).
+const BUILDINGS = [
+  { x: 0, width: 27, height: 30 },
+  { x: 29, width: 27, height: 50 },
+  { x: 58, width: 27, height: 20 }, // low, behind the Entoto tower
+  { x: 87, width: 27, height: 20 }, // low, behind the Entoto tower
+  { x: 145, width: 27, height: 46 },
+  { x: 174, width: 27, height: 44 },
+  { x: 203, width: 27, height: 42 },
+  { x: 232, width: 27, height: 43 },
+  { x: 261, width: 27, height: 44 },
+  { x: 319, width: 27, height: 52 },
+  { x: 348, width: 27, height: 35 },
+  { x: 377, width: 23, height: 47 },
+];
+
+function AddisSkyline() {
+  return (
+    <Svg width="100%" height={SKY_HEIGHT} viewBox={`0 0 400 ${SKY_HEIGHT}`}>
+      {BUILDINGS.map((b, i) => (
+        <Rect
+          key={i}
+          x={b.x}
+          y={SKY_HEIGHT - b.height}
+          width={b.width}
+          height={b.height}
+          fill={i % 2 === 0 ? SILHOUETTE : SILHOUETTE_LIGHT}
+        />
+      ))}
+
+      {/* Entoto broadcast tower */}
+      <Line x1={100} y1={SKY_HEIGHT} x2={110} y2={35} stroke={SILHOUETTE} strokeWidth={2} />
+      <Line x1={120} y1={SKY_HEIGHT} x2={110} y2={35} stroke={SILHOUETTE} strokeWidth={2} />
+      <Line x1={103} y1={105} x2={117} y2={105} stroke={SILHOUETTE} strokeWidth={1.5} />
+      <Line x1={105} y1={85} x2={115} y2={85} stroke={SILHOUETTE} strokeWidth={1.5} />
+      <Line x1={107} y1={65} x2={113} y2={65} stroke={SILHOUETTE} strokeWidth={1.5} />
+      <Line x1={103} y1={105} x2={115} y2={85} stroke={SILHOUETTE} strokeWidth={1} />
+      <Line x1={117} y1={105} x2={105} y2={85} stroke={SILHOUETTE} strokeWidth={1} />
+      <Line x1={105} y1={85} x2={113} y2={65} stroke={SILHOUETTE} strokeWidth={1} />
+      <Line x1={115} y1={85} x2={107} y2={65} stroke={SILHOUETTE} strokeWidth={1} />
+      <Line x1={110} y1={35} x2={110} y2={15} stroke={SILHOUETTE} strokeWidth={1.5} />
+      <Circle cx={110} cy={13} r={2.2} fill={COLORS.amber} />
+
+      {/* Slender modern high-rise */}
+      <Rect x={288} y={30} width={26} height={SKY_HEIGHT - 30} fill={SILHOUETTE} />
+      <Rect x={294} y={10} width={14} height={20} fill={SILHOUETTE} />
+    </Svg>
+  );
+}
 
 export default function WelcomeScreen() {
   const fade = useRef(new Animated.Value(0)).current;
@@ -69,17 +122,7 @@ export default function WelcomeScreen() {
       </View>
 
       <View style={styles.skyline} pointerEvents="none">
-        {BUILDING_HEIGHTS.map((h, i) => (
-          <View key={i} style={styles.buildingSlot}>
-            {i === TOWER_INDEX && <View style={styles.towerTip} />}
-            <View
-              style={[
-                styles.building,
-                { height: h, backgroundColor: i % 2 === 0 ? "#2B2118" : "#3A2E20" },
-              ]}
-            />
-          </View>
-        ))}
+        <AddisSkyline />
       </View>
     </View>
   );
@@ -133,7 +176,7 @@ const styles = StyleSheet.create({
   },
   actions: {
     paddingHorizontal: 24,
-    paddingBottom: 120,
+    paddingBottom: 140,
     gap: 10,
   },
   primaryButton: {
@@ -172,23 +215,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 110,
-    flexDirection: "row",
-    alignItems: "flex-end",
-  },
-  buildingSlot: {
-    flex: 1,
-    alignItems: "center",
-  },
-  building: {
-    width: "100%",
-    marginHorizontal: 1,
-  },
-  towerTip: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#2B2118",
-    marginBottom: -3,
+    height: SKY_HEIGHT,
   },
 });

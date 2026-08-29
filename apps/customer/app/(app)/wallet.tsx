@@ -3,8 +3,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { BottomNav } from "../../components/BottomNav";
 
 const COLORS = {
-  navy: "#1A3755",
-  amber: "#F9A11D",
+  navy: "#031B35",
+  amber: "#FE5601",
   slate: "#6D7278",
   white: "#FFFFFF",
   bg: "#F6F7F9",

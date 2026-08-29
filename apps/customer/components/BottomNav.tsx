@@ -1,17 +1,17 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useSession } from "../context/session";
 
-const COLORS = { amber: "#F9A11D", inactive: "#9AA6B2", white: "#FFFFFF", border: "#E4E7EB" };
+const COLORS = { amber: "#FE5601", inactive: "#9AA6B2", white: "#FFFFFF", border: "#E4E7EB" };
 
 type Tab = "home" | "orders" | "wallet" | "profile";
 
 export function BottomNav({ active }: { active: Tab }) {
-  const { signOut } = useSession();
+  const insets = useSafeAreaInsets();
 
   return (
-    <View style={styles.bar}>
+    <View style={[styles.bar, { paddingBottom: 12 + insets.bottom }]}>
       <Pressable style={styles.item} onPress={() => router.push("/")}>
         <Ionicons
           name={active === "home" ? "home" : "home-outline"}
@@ -21,10 +21,14 @@ export function BottomNav({ active }: { active: Tab }) {
         <Text style={[styles.label, active === "home" && styles.labelActive]}>Home</Text>
       </Pressable>
 
-      <View style={styles.item}>
-        <Ionicons name="clipboard-outline" size={22} color={COLORS.inactive} />
-        <Text style={styles.label}>My Orders</Text>
-      </View>
+      <Pressable style={styles.item} onPress={() => router.push("/orders")}>
+        <Ionicons
+          name={active === "orders" ? "clipboard" : "clipboard-outline"}
+          size={22}
+          color={active === "orders" ? COLORS.amber : COLORS.inactive}
+        />
+        <Text style={[styles.label, active === "orders" && styles.labelActive]}>My Orders</Text>
+      </Pressable>
 
       <Pressable style={styles.item} onPress={() => router.push("/wallet")}>
         <Ionicons
@@ -35,9 +39,13 @@ export function BottomNav({ active }: { active: Tab }) {
         <Text style={[styles.label, active === "wallet" && styles.labelActive]}>Wallet</Text>
       </Pressable>
 
-      <Pressable style={styles.item} onPress={signOut}>
-        <Ionicons name="person-outline" size={22} color={COLORS.inactive} />
-        <Text style={styles.label}>Profile</Text>
+      <Pressable style={styles.item} onPress={() => router.push("/profile")}>
+        <Ionicons
+          name={active === "profile" ? "person" : "person-outline"}
+          size={22}
+          color={active === "profile" ? COLORS.amber : COLORS.inactive}
+        />
+        <Text style={[styles.label, active === "profile" && styles.labelActive]}>Profile</Text>
       </Pressable>
     </View>
   );

@@ -1,6 +1,9 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -11,7 +14,7 @@ import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../lib/supabase";
 
-const COLORS = { navy: "#1A3755", amber: "#F9A11D", slate: "#6D7278", white: "#FFFFFF" };
+const COLORS = { navy: "#031B35", amber: "#FE5601", slate: "#6D7278", white: "#FFFFFF" };
 
 const COUNTRY_CODE = "+251";
 const LOCAL_NUMBER_LENGTH = 9;
@@ -39,21 +42,23 @@ export default function PhoneScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
       <Pressable style={styles.backButton} onPress={() => router.back()}>
         <Ionicons name="chevron-back" size={22} color={COLORS.white} />
       </Pressable>
 
-      <Text style={styles.wordmark}>RUNNR</Text>
+      <Image source={require("../assets/runnr_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
       <Text style={styles.title}>Enter your phone number</Text>
-      <Text style={styles.subtitle}>We&apos;ll text you a verification code.</Text>
+      <Text style={styles.subtitle}>We&apos;ll send a verification code.</Text>
 
       <View style={styles.inputRow}>
         <Text style={styles.prefix}>{COUNTRY_CODE}</Text>
         <View style={styles.prefixDivider} />
         <TextInput
           style={styles.inputFlex}
-          placeholder="9XX XXX XXX"
           placeholderTextColor="#9AA6B2"
           keyboardType="phone-pad"
           autoComplete="tel"
@@ -79,7 +84,7 @@ export default function PhoneScreen() {
           <Text style={styles.buttonText}>Send Code</Text>
         )}
       </Pressable>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -101,13 +106,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  wordmark: {
-    color: COLORS.white,
-    fontSize: 20,
-    fontWeight: "800",
-    letterSpacing: 1,
-    marginBottom: 48,
-    textAlign: "center",
+  mark: {
+    width: 108,
+    height: 108,
+    alignSelf: "center",
+    marginBottom: 32,
   },
   title: {
     color: COLORS.white,

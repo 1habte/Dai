@@ -19,4 +19,11 @@ export class UsersService {
       },
     });
   }
+
+  updateProfile(userId: string, data: { fullName?: string }) {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data,
+    });
+  }
 }

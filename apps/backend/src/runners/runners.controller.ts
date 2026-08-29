@@ -1,26 +1,65 @@
-import { Body, Controller, Get, Param, Patch, Query } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import type { User as SupabaseUser } from "@supabase/supabase-js";
+import type { RunnerApplicationStatus } from "@prisma/client";
+import { SupabaseAuthGuard } from "../auth/supabase-auth.guard";
+import { RolesGuard } from "../auth/roles.guard";
+import { Roles } from "../auth/roles.decorator";
+import { CurrentUser } from "../auth/current-user.decorator";
 import { RunnersService } from "./runners.service";
+import { ApplyRunnerDto } from "./dto/apply-runner.dto";
 
+@UseGuards(SupabaseAuthGuard)
 @Controller("runners")
 export class RunnersController {
   constructor(private readonly runnersService: RunnersService) {}
+
+  @Post("apply")
+  apply(@CurrentUser() user: SupabaseUser, @Body() dto: ApplyRunnerDto) {
+    return this.runnersService.apply(user.id, dto.vehicleType);
+  }
+
+  @Get("me")
+  me(@CurrentUser() user: SupabaseUser) {
+    return this.runnersService.findMine(user.id);
+  }
+
+  @UseGuards(RolesGuard)
+  @Roles("admin")
+  @Get("applications")
+  applications(@Query("status") status?: RunnerApplicationStatus) {
+    return this.runnersService.listApplications(status);
+  }
+
+  @UseGuards(RolesGuard)
+  @Roles("admin")
+  @Patch("applications/:id/approve")
+  approve(@Param("id") id: string) {
+    return this.runnersService.approve(id);
+  }
+
+  @UseGuards(RolesGuard)
+  @Roles("admin")
+  @Patch("applications/:id/reject")
+  reject(@Param("id") id: string) {
+    return this.runnersService.reject(id);
+  }
 
   @Get("nearby")
   findOnlineNear(@Query("lat") lat: string, @Query("lng") lng: string) {
     return this.runnersService.findOnlineNear(Number(lat), Number(lng));
   }
 
-  @Patch(":id/location")
+  @Patch("location")
   updateLocation(
-    @Param("id") id: string,
+    @CurrentUser() user: SupabaseUser,
     @Body("lat") lat: number,
     @Body("lng") lng: number,
   ) {
-    return this.runnersService.updateLocation(id, lat, lng);
+    return this.runnersService.updateLocation(user.id, lat, lng);
   }
 
-  @Patch(":id/online-status")
-  setOnlineStatus(@Param("id") id: string, @Body("isOnline") isOnline: boolean) {
-    return this.runnersService.setOnlineStatus(id, isOnline);
+  @Patch("online-status")
+  setOnlineStatus(@CurrentUser() user: SupabaseUser, @Body("isOnline") isOnline: boolean) {
+    return this.runnersService.setOnlineStatus(user.id, isOnline);
   }
 }

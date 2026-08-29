@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateErrandDto } from "./dto/create-errand.dto";
 
@@ -43,10 +43,29 @@ export class ErrandsService {
     return errand;
   }
 
-  assignRunner(id: string, runnerId: string) {
+  findAvailable() {
+    return this.prisma.errand.findMany({
+      where: { status: "requested", runnerId: null },
+      include: { inputs: true, stops: true },
+      orderBy: { createdAt: "asc" },
+    });
+  }
+
+  /** Assigns the calling Supabase user's OWN approved runner profile — never a client-supplied id. */
+  async assignSelfAsRunner(errandId: string, supabaseUserId: string) {
+    const runnerProfile = await this.prisma.runnerProfile.findUnique({
+      where: { userId: supabaseUserId },
+    });
+    if (!runnerProfile || runnerProfile.applicationStatus !== "approved") {
+      throw new ForbiddenException("You need an approved runner profile to accept errands");
+    }
+
+    const errand = await this.findOne(errandId);
+    if (errand.runnerId) throw new ForbiddenException("This errand has already been assigned");
+
     return this.prisma.errand.update({
-      where: { id },
-      data: { runnerId, status: "runner_assigned" },
+      where: { id: errandId },
+      data: { runnerId: runnerProfile.id, status: "runner_assigned" },
     });
   }
 

@@ -1,6 +1,9 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -10,7 +13,7 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import { supabase } from "../lib/supabase";
 
-const COLORS = { navy: "#1A3755", amber: "#F9A11D", slate: "#6D7278", white: "#FFFFFF" };
+const COLORS = { navy: "#031B35", amber: "#FE5601", slate: "#6D7278", white: "#FFFFFF" };
 
 export default function VerifyScreen() {
   const { phone } = useLocalSearchParams<{ phone: string }>();
@@ -35,13 +38,16 @@ export default function VerifyScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
+      <Image source={require("../assets/runnr_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
       <Text style={styles.title}>Enter the code</Text>
       <Text style={styles.subtitle}>We sent a 6-digit code to {phone}.</Text>
 
       <TextInput
         style={styles.input}
-        placeholder="123456"
         placeholderTextColor="#9AA6B2"
         keyboardType="number-pad"
         maxLength={6}
@@ -52,9 +58,9 @@ export default function VerifyScreen() {
       {error && <Text style={styles.error}>{error}</Text>}
 
       <Pressable
-        style={[styles.button, (loading || code.length < 4) && styles.buttonDisabled]}
+        style={[styles.button, (loading || code.length < 6) && styles.buttonDisabled]}
         onPress={verify}
-        disabled={loading || code.length < 4}
+        disabled={loading || code.length < 6}
       >
         {loading ? (
           <ActivityIndicator color={COLORS.navy} />
@@ -66,7 +72,7 @@ export default function VerifyScreen() {
       <Pressable style={styles.backLink} onPress={() => router.back()}>
         <Text style={styles.backLinkText}>Use a different number</Text>
       </Pressable>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -76,6 +82,12 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.navy,
     justifyContent: "center",
     paddingHorizontal: 28,
+  },
+  mark: {
+    width: 108,
+    height: 108,
+    alignSelf: "center",
+    marginBottom: 24,
   },
   title: {
     color: COLORS.white,

@@ -21,6 +21,12 @@ enum VehicleType {
   car
 }
 
+enum RunnerApplicationStatus {
+  pending
+  approved
+  rejected
+}
+
 enum ErrandType {
   custom_procurement
   forgotten_essentials
@@ -90,6 +96,7 @@ model RunnerProfile {
   currentLat       Float?
   currentLng       Float?
   vehicleType      VehicleType
+  applicationStatus RunnerApplicationStatus @default(pending)
 
   errands Errand[]       @relation("RunnerErrands")
   payouts RunnerPayout[]

@@ -1,26 +1,28 @@
 import { useEffect, useRef } from "react";
 import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { BottomNav } from "../../components/BottomNav";
+import { ErrandType } from "../../lib/errands";
 
 const COLORS = {
-  navy: "#1A3755",
-  amber: "#F9A11D",
+  navy: "#031B35",
+  amber: "#FE5601",
   slate: "#6D7278",
   white: "#FFFFFF",
   bg: "#F6F7F9",
   border: "#E4E7EB",
 };
 
-const CATEGORIES: { icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
-  { icon: "book-outline", label: "Books" },
-  { icon: "restaurant-outline", label: "Food" },
-  { icon: "color-palette-outline", label: "Cosmetics" },
-  { icon: "document-text-outline", label: "Documents" },
-  { icon: "laptop-outline", label: "Electronics" },
-  { icon: "medical-outline", label: "Medicine" },
-  { icon: "key-outline", label: "Forgotten\nEssentials" },
-  { icon: "ellipsis-horizontal", label: "See More" },
+const CATEGORIES: { icon: keyof typeof Ionicons.glyphMap; label: string; type: ErrandType }[] = [
+  { icon: "book-outline", label: "Books", type: "custom_procurement" },
+  { icon: "restaurant-outline", label: "Food", type: "custom_procurement" },
+  { icon: "color-palette-outline", label: "Cosmetics", type: "custom_procurement" },
+  { icon: "document-text-outline", label: "Documents", type: "document_service" },
+  { icon: "laptop-outline", label: "Electronics", type: "custom_procurement" },
+  { icon: "medical-outline", label: "Medicine", type: "custom_procurement" },
+  { icon: "key-outline", label: "Forgotten\nEssentials", type: "forgotten_essentials" },
+  { icon: "ellipsis-horizontal", label: "See More", type: "multi_stop" },
 ];
 
 function useFadeIn(delay: number) {
@@ -48,13 +50,11 @@ export default function HomeScreen() {
   const heroAnim = useFadeIn(100);
   const categoriesAnim = useFadeIn(180);
   const ctaAnim = useFadeIn(260);
-  const orderAnim = useFadeIn(330);
 
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Animated.View style={[styles.topBar, headerAnim]}>
-          <Ionicons name="menu-outline" size={24} color={COLORS.navy} />
           <Image
             source={require("../../assets/runnr_logo_home.png")}
             style={styles.headerLogo}
@@ -69,8 +69,14 @@ export default function HomeScreen() {
         </Animated.View>
 
         <Animated.View style={headerAnim}>
-          <Text style={styles.greeting}>Hi, Girum 👋</Text>
-          <Text style={styles.greetingSub}>What do you need today?</Text>
+          <Pressable style={styles.locationBar}>
+            <Ionicons name="location" size={18} color={COLORS.amber} />
+            <View style={styles.locationTextCol}>
+              <Text style={styles.locationLabel}>Delivering to</Text>
+              <Text style={styles.locationValue}>Bole Atlas, House #402</Text>
+            </View>
+            <Ionicons name="chevron-down" size={16} color={COLORS.slate} />
+          </Pressable>
 
           <View style={styles.searchBar}>
             <Ionicons name="search-outline" size={17} color={COLORS.slate} />
@@ -81,7 +87,7 @@ export default function HomeScreen() {
         <Animated.View style={[styles.hero, heroAnim]}>
           <View style={styles.heroTextCol}>
             <Text style={styles.heroText}>We find it.{"\n"}We buy it.{"\n"}We deliver it.</Text>
-            <Pressable style={styles.heroButton}>
+            <Pressable style={styles.heroButton} onPress={() => router.push("/new-errand")}>
               <Text style={styles.heroButtonText}>Order Now</Text>
               <Ionicons name="arrow-forward" size={14} color={COLORS.navy} />
             </Pressable>
@@ -99,35 +105,30 @@ export default function HomeScreen() {
             <Text style={styles.sectionLink}>See All</Text>
           </View>
 
-          <View style={styles.categoryGrid}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoryRail}
+          >
             {CATEGORIES.map((c) => (
-              <Pressable key={c.label} style={styles.categoryCard}>
-                <Ionicons name={c.icon} size={22} color={COLORS.navy} />
+              <Pressable
+                key={c.label}
+                style={styles.categoryCard}
+                onPress={() => router.push({ pathname: "/new-errand", params: { type: c.type } })}
+              >
+                <View style={styles.categoryIconWrap}>
+                  <Ionicons name={c.icon} size={22} color={COLORS.navy} />
+                </View>
                 <Text style={styles.categoryLabel}>{c.label}</Text>
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
         </Animated.View>
 
         <Animated.View style={ctaAnim}>
-          <Pressable style={styles.requestButton}>
+          <Pressable style={styles.requestButton} onPress={() => router.push("/new-errand")}>
             <Text style={styles.requestButtonText}>Make a Request</Text>
             <Ionicons name="arrow-forward" size={16} color={COLORS.white} />
-          </Pressable>
-        </Animated.View>
-
-        <Animated.View style={orderAnim}>
-          <Pressable style={styles.orderCard}>
-            <View>
-              <Text style={styles.orderTitle}>Panadol 500mg</Text>
-              <View style={styles.orderMetaRow}>
-                <Ionicons name="location-outline" size={12} color="#9AA6B2" />
-                <Text style={styles.orderMeta}>Bole, Addis Ababa</Text>
-              </View>
-            </View>
-            <View style={styles.orderStatus}>
-              <Text style={styles.orderStatusText}>On The Way</Text>
-            </View>
           </Pressable>
         </Animated.View>
       </ScrollView>
@@ -160,8 +161,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   badgeText: { color: COLORS.white, fontSize: 8, fontWeight: "700" },
-  greeting: { color: COLORS.navy, fontSize: 20, fontWeight: "800" },
-  greetingSub: { color: COLORS.slate, fontSize: 13, marginTop: 2, marginBottom: 16 },
+  locationBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+  },
+  locationTextCol: { flex: 1 },
+  locationLabel: { color: "#9AA6B2", fontSize: 10 },
+  locationValue: { color: COLORS.navy, fontSize: 13, fontWeight: "700" },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -212,23 +226,17 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { color: COLORS.navy, fontSize: 15, fontWeight: "700" },
   sectionLink: { color: COLORS.amber, fontSize: 12, fontWeight: "600" },
-  categoryGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    marginBottom: 20,
-  },
-  categoryCard: {
-    width: "23%",
-    aspectRatio: 1,
+  categoryRail: { gap: 14, paddingBottom: 4, marginBottom: 16 },
+  categoryCard: { width: 68, alignItems: "center", gap: 6 },
+  categoryIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
     backgroundColor: COLORS.white,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    paddingHorizontal: 4,
   },
   categoryLabel: { color: COLORS.navy, fontSize: 10, fontWeight: "600", textAlign: "center" },
   requestButton: {
@@ -242,24 +250,4 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   requestButtonText: { color: COLORS.white, fontSize: 14, fontWeight: "700" },
-  orderCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 14,
-    padding: 14,
-  },
-  orderTitle: { color: COLORS.navy, fontSize: 13, fontWeight: "700" },
-  orderMetaRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 3 },
-  orderMeta: { color: "#9AA6B2", fontSize: 11 },
-  orderStatus: {
-    backgroundColor: "#FDF1E0",
-    borderRadius: 999,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-  },
-  orderStatusText: { color: COLORS.amber, fontSize: 11, fontWeight: "700" },
 });

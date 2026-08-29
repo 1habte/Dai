@@ -1,7 +1,8 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
+import type { User as PrismaUser } from "@prisma/client";
 import { SupabaseAuthGuard } from "../auth/supabase-auth.guard";
-import { CurrentUser } from "../auth/current-user.decorator";
+import { CurrentUser, CurrentProfile } from "../auth/current-user.decorator";
 import { ErrandsService } from "./errands.service";
 import { CreateErrandDto } from "./dto/create-errand.dto";
 
@@ -16,8 +17,14 @@ export class ErrandsController {
   }
 
   @Get()
-  findMine(@CurrentUser() user: SupabaseUser) {
-    return this.errandsService.findAll(user.id);
+  findMine(@CurrentUser() user: SupabaseUser, @CurrentProfile() profile: PrismaUser) {
+    return this.errandsService.findAll(profile.role === "admin" ? undefined : user.id);
+  }
+
+  // Must come before ":id" — otherwise Nest matches "available" as an :id param.
+  @Get("available")
+  findAvailable() {
+    return this.errandsService.findAvailable();
   }
 
   @Get(":id")
@@ -26,8 +33,8 @@ export class ErrandsController {
   }
 
   @Patch(":id/assign")
-  assignRunner(@Param("id") id: string, @Body("runnerId") runnerId: string) {
-    return this.errandsService.assignRunner(id, runnerId);
+  assign(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
+    return this.errandsService.assignSelfAsRunner(id, user.id);
   }
 
   @Patch(":id/status")

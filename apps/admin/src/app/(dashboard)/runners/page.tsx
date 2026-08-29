@@ -1,0 +1,108 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+
+type Application = {
+  id: string;
+  vehicleType: string;
+  applicationStatus: "pending" | "approved" | "rejected";
+  user: { fullName: string | null; phone: string };
+};
+
+export default function RunnersPage() {
+  const supabase = createClient();
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [actingId, setActingId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    try {
+      const res = await fetch(`${API_URL}/runners/applications?status=pending`, {
+        headers: { Authorization: `Bearer ${session?.access_token}` },
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error(`API responded with ${res.status}`);
+      setApplications(await res.json());
+    } catch {
+      setError(`Could not reach backend at ${API_URL}`);
+    } finally {
+      setLoading(false);
+    }
+  }, [supabase]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function act(id: string, action: "approve" | "reject") {
+    setActingId(id);
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    await fetch(`${API_URL}/runners/applications/${id}/${action}`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${session?.access_token}` },
+    });
+    setActingId(null);
+    await load();
+  }
+
+  return (
+    <main className="flex-1 p-8 max-w-5xl mx-auto w-full">
+      <header className="mb-8">
+        <h1 className="text-2xl font-bold text-[var(--color-navy)]">Runner Applications</h1>
+        <p className="text-[var(--color-slate)]">Pending applications awaiting review</p>
+      </header>
+
+      {error && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 text-amber-900 px-4 py-3 mb-6 text-sm">
+          {error}. Start the backend with <code>npm run dev:backend</code>.
+        </div>
+      )}
+
+      {!loading && !error && applications.length === 0 && (
+        <p className="text-[var(--color-slate)]">No pending applications.</p>
+      )}
+
+      <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200">
+        {applications.map((app) => (
+          <li key={app.id} className="flex items-center justify-between px-4 py-3">
+            <div>
+              <p className="font-medium text-[var(--color-navy)]">
+                {app.user.fullName ?? "Unnamed"}
+              </p>
+              <p className="text-sm text-[var(--color-slate)]">
+                {app.user.phone} &middot; {app.vehicleType}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => act(app.id, "approve")}
+                disabled={actingId === app.id}
+                className="cursor-pointer rounded-lg bg-[var(--color-amber)] px-3 py-1.5 text-sm font-semibold text-[var(--color-navy)] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Approve
+              </button>
+              <button
+                onClick={() => act(app.id, "reject")}
+                disabled={actingId === app.id}
+                className="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-[var(--color-slate)] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Reject
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}

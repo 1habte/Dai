@@ -5,9 +5,11 @@ interface HookPayload {
   sms: { otp: string };
 }
 
-interface AfroMessageResponse {
-  acknowledge: "success" | "error";
-  response: unknown;
+interface SmsEthiopiaResponse {
+  sent?: boolean;
+  id?: number;
+  description?: string;
+  error_message?: string;
 }
 
 Deno.serve(async (req) => {
@@ -31,29 +33,28 @@ Deno.serve(async (req) => {
     );
   }
 
-  const afroToken = Deno.env.get("AFROMESSAGE_API_TOKEN");
-  const sender = Deno.env.get("AFROMESSAGE_SENDER_NAME");
-  console.log("send-sms-hook: sending to", user.phone, "token present:", !!afroToken, "sender:", sender ?? "(none)");
-
-  const params = new URLSearchParams({
-    to: user.phone,
-    message: `Your Runnr verification code is ${sms.otp}`,
-  });
-  if (sender) params.set("sender", sender);
+  const apiKey = Deno.env.get("SMSETHIOPIA_API_KEY");
+  // SMSEthiopia expects msisdn without a leading "+" (e.g. 251999039901).
+  const msisdn = user.phone.replace(/^\+/, "");
+  console.log("send-sms-hook: sending to", msisdn, "key present:", !!apiKey);
 
   try {
-    const res = await fetch(`https://api.afromessage.com/api/send?${params.toString()}`, {
-      method: "GET",
+    const res = await fetch("https://smsethiopia.com/api/sms/send", {
+      method: "POST",
       headers: {
-        Authorization: `Bearer ${afroToken}`,
+        KEY: apiKey ?? "",
         "Content-Type": "application/json",
       },
+      body: JSON.stringify({
+        msisdn,
+        text: `Your RUNNR verification code is ${sms.otp}`,
+      }),
     });
     const rawBody = await res.text();
-    console.log("send-sms-hook: AfroMessage responded", res.status, rawBody);
-    const data = JSON.parse(rawBody) as AfroMessageResponse;
-    if (data.acknowledge !== "success") {
-      throw new Error(JSON.stringify(data.response));
+    console.log("send-sms-hook: SMSEthiopia responded", res.status, rawBody.slice(0, 500));
+    const data = JSON.parse(rawBody) as SmsEthiopiaResponse;
+    if (!res.ok || !data.sent) {
+      throw new Error(`status=${res.status} body=${rawBody}`);
     }
   } catch (error) {
     console.error("send-sms-hook: failed to send sms:", error);
