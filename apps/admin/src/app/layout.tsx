@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Meliktegna Admin",
-  description: "Dispatch and operations console for Meliktegna",
+  title: "Runnr Admin",
+  description: "Dispatch and operations console for Runnr",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

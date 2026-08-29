@@ -1,19 +1,23 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import type { User as SupabaseUser } from "@supabase/supabase-js";
+import { SupabaseAuthGuard } from "../auth/supabase-auth.guard";
+import { CurrentUser } from "../auth/current-user.decorator";
 import { ErrandsService } from "./errands.service";
 import { CreateErrandDto } from "./dto/create-errand.dto";
 
+@UseGuards(SupabaseAuthGuard)
 @Controller("errands")
 export class ErrandsController {
   constructor(private readonly errandsService: ErrandsService) {}
 
   @Post()
-  create(@Body("customerId") customerId: string, @Body() dto: CreateErrandDto) {
-    return this.errandsService.create(customerId, dto);
+  create(@CurrentUser() user: SupabaseUser, @Body() dto: CreateErrandDto) {
+    return this.errandsService.create(user.id, dto);
   }
 
   @Get()
-  findAll(@Query("customerId") customerId?: string) {
-    return this.errandsService.findAll(customerId);
+  findMine(@CurrentUser() user: SupabaseUser) {
+    return this.errandsService.findAll(user.id);
   }
 
   @Get(":id")

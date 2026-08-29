@@ -6,8 +6,8 @@ import {
   WebSocketServer,
 } from "@nestjs/websockets";
 import { Server, Socket } from "socket.io";
-import { SOCKET_EVENTS } from "@meliktegna/types";
-import type { ChatMessage, ErrandStatusUpdate, RunnerLocationUpdate } from "@meliktegna/types";
+import { SOCKET_EVENTS } from "@runnr/types";
+import type { ChatMessage, ErrandStatusUpdate, RunnerLocationUpdate } from "@runnr/types";
 import { RunnersService } from "../runners/runners.service";
 
 @WebSocketGateway({ cors: { origin: "*" } })

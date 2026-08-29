@@ -16,7 +16,7 @@ export default function App() {
     <View style={styles.container}>
       <StatusBar style="light" />
       <View style={styles.header}>
-        <Text style={styles.wordmark}>MELIKTEGNA</Text>
+        <Text style={styles.wordmark}>RUNNR</Text>
         <Text style={styles.subtitle}>Runner</Text>
       </View>
 

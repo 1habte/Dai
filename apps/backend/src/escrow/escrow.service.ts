@@ -22,7 +22,7 @@ export class EscrowService {
   async initializeHold(errandId: string, customerId: string, amountHeldEtb: number) {
     // TODO: POST https://api.chapa.co/v1/transaction/initialize with this.secretKey,
     // a tx_ref, amount, and callback_url; store the returned checkout_url for the client.
-    const providerReference = `mlk-${errandId}-${Date.now()}`;
+    const providerReference = `rnr-${errandId}-${Date.now()}`;
 
     return this.prisma.escrowTransaction.create({
       data: {

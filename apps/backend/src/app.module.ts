@@ -3,6 +3,8 @@ import { ConfigModule } from "@nestjs/config";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { PrismaModule } from "./prisma/prisma.module";
+import { AuthModule } from "./auth/auth.module";
+import { UsersModule } from "./users/users.module";
 import { ErrandsModule } from "./errands/errands.module";
 import { EscrowModule } from "./escrow/escrow.module";
 import { RunnersModule } from "./runners/runners.module";
@@ -12,6 +14,8 @@ import { TrackingModule } from "./tracking/tracking.module";
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
+    AuthModule,
+    UsersModule,
     ErrandsModule,
     EscrowModule,
     RunnersModule,

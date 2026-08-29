@@ -1,4 +1,4 @@
-import type { Errand } from "@meliktegna/types";
+import type { Errand } from "@runnr/types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
@@ -19,10 +19,10 @@ export default async function DispatchDashboard() {
     <main className="flex-1 p-8 max-w-5xl mx-auto w-full">
       <header className="mb-8">
         <h1 className="text-2xl font-bold text-[var(--color-navy)]">
-          Meliktegna Dispatch
+          Runnr Dispatch
         </h1>
         <p className="text-[var(--color-slate)]">
-          የእርስዎ ታማኝ መልእክተኛ &mdash; live errand queue
+          On-Demand Errands &amp; Delivery &mdash; live errand queue
         </p>
       </header>
 

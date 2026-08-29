@@ -65,9 +65,10 @@ enum EscrowStatus {
   partially_refunded
 }
 
+// id has no default — it must equal the Supabase auth.users.id (uuid) for the same person
 model User {
-  id               String   @id @default(uuid())
-  fullName         String
+  id               String   @id
+  fullName         String?
   phone            String   @unique
   email            String?
   role             Role

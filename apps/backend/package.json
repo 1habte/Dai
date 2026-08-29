@@ -1,5 +1,5 @@
 {
-  "name": "@meliktegna/backend",
+  "name": "@runnr/backend",
   "version": "0.0.1",
   "description": "",
   "author": "",
@@ -20,7 +20,7 @@
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "dependencies": {
-    "@meliktegna/types": "*",
+    "@runnr/types": "*",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.0",
     "@nestjs/core": "^11.0.1",
@@ -28,6 +28,7 @@
     "@nestjs/platform-socket.io": "^11.0.1",
     "@nestjs/websockets": "^11.0.1",
     "@prisma/client": "^6.2.1",
+    "@supabase/supabase-js": "^2.45.4",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
     "reflect-metadata": "^0.2.2",
@@ -36,7 +37,6 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
-    "prisma": "^6.2.1",
     "@eslint/js": "^9.18.0",
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.0",
@@ -51,7 +51,9 @@
     "globals": "^17.0.0",
     "jest": "^30.0.0",
     "prettier": "^3.4.2",
+    "prisma": "^6.2.1",
     "source-map-support": "^0.5.21",
+    "supabase": "^2.116.0",
     "supertest": "^7.0.0",
     "ts-jest": "^29.2.5",
     "ts-loader": "^9.5.2",

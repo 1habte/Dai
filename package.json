@@ -1,5 +1,5 @@
 {
-  "name": "meliktegna",
+  "name": "runnr",
   "private": true,
   "version": "0.1.0",
   "workspaces": [
@@ -7,11 +7,11 @@
     "packages/*"
   ],
   "scripts": {
-    "dev:backend": "npm run start:dev --workspace=@meliktegna/backend",
-    "dev:admin": "npm run dev --workspace=@meliktegna/admin",
-    "dev:customer": "npm run start --workspace=@meliktegna/customer",
-    "dev:runner": "npm run start --workspace=@meliktegna/runner",
-    "build:types": "npm run build --workspace=@meliktegna/types"
+    "dev:backend": "npm run start:dev --workspace=@runnr/backend",
+    "dev:admin": "npm run dev --workspace=@runnr/admin",
+    "dev:customer": "npm run start --workspace=@runnr/customer",
+    "dev:runner": "npm run start --workspace=@runnr/runner",
+    "build:types": "npm run build --workspace=@runnr/types"
   },
   "engines": {
     "node": ">=20"
