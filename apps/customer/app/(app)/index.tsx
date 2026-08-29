@@ -87,7 +87,7 @@ export default function HomeScreen() {
             </Pressable>
           </View>
           <Image
-            source={require("../../assets/meliktegna_runner_holding_box.png")}
+            source={require("../../assets/runnr_runner_holding_box.png")}
             style={styles.heroImage}
             resizeMode="cover"
           />
