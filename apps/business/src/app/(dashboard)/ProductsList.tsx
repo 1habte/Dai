@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Dots } from "@/components/Dots";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 export type Product = {
   id: string;
@@ -24,6 +25,7 @@ export function ProductsList({
   const supabase = createClient();
   const [products, setProducts] = useState(initialProducts);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, { name: string; priceEtb: string }>>(
     Object.fromEntries(initialProducts.map((p) => [p.id, { name: p.name, priceEtb: String(p.priceEtb) }])),
   );
@@ -82,6 +84,7 @@ export function ProductsList({
     });
     await reload();
     setSavingId(null);
+    setConfirmDeleteId(null);
   }
 
   if (products.length === 0) {
@@ -143,7 +146,7 @@ export function ProductsList({
                     {p.inStock ? "In stock" : "Out of stock"}
                   </button>
                   <button
-                    onClick={() => remove(p.id)}
+                    onClick={() => setConfirmDeleteId(p.id)}
                     className="ml-auto cursor-pointer rounded-lg border border-red-400/30 px-3 py-1.5 text-sm font-medium text-red-400 transition-colors hover:bg-red-500/10"
                   >
                     Delete
@@ -154,6 +157,17 @@ export function ProductsList({
           </div>
         );
       })}
+
+      <ConfirmDialog
+        open={confirmDeleteId !== null}
+        title="Delete this product?"
+        message="This can't be undone — customers won't be able to order it anymore."
+        confirmLabel="Delete"
+        danger
+        loading={savingId === confirmDeleteId}
+        onConfirm={() => confirmDeleteId && remove(confirmDeleteId)}
+        onCancel={() => setConfirmDeleteId(null)}
+      />
     </div>
   );
 }
