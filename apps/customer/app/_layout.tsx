@@ -3,14 +3,21 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionProvider, useSession } from "../context/session";
+import { BootSplash } from "../components/BootSplash";
 
-// Keep the native splash (full logo + tagline) up until the session check
-// resolves, instead of hiding it on first render and flashing a blank frame.
+// The native splash can only safely show the mark (see splash.png / app.json)
+// — Android's splash rendering silently crops anything wider, regardless of
+// resizeMode. Hide it as soon as JS mounts and hand off to <BootSplash>,
+// which shows the full branding with no such constraint.
 SplashScreen.preventAutoHideAsync();
 
-const MIN_SPLASH_MS = 3000;
+const MIN_BOOT_MS = 1500;
 
 export default function RootLayout() {
+  useEffect(() => {
+    SplashScreen.hideAsync();
+  }, []);
+
   return (
     <SafeAreaProvider>
       <SessionProvider>
@@ -22,20 +29,16 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { session, profile, isLoading } = useSession();
-  const [minDelayPassed, setMinDelayPassed] = useState(false);
+  const [minBootPassed, setMinBootPassed] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setMinDelayPassed(true), MIN_SPLASH_MS);
+    const timer = setTimeout(() => setMinBootPassed(true), MIN_BOOT_MS);
     return () => clearTimeout(timer);
   }, []);
 
-  const ready = !isLoading && minDelayPassed;
+  const ready = !isLoading && minBootPassed;
 
-  useEffect(() => {
-    if (ready) SplashScreen.hideAsync();
-  }, [ready]);
-
-  if (!ready) return null;
+  if (!ready) return <BootSplash />;
 
   const hasCompleteProfile = !!profile?.fullName;
 

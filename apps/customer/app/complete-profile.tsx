@@ -40,7 +40,6 @@ export default function CompleteProfileScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <Text style={styles.title}>Who should we call you?</Text>
-      <Text style={styles.subtitle}>Just your name — you can add more details later.</Text>
 
       <TextInput
         style={styles.input}

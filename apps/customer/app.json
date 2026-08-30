@@ -35,9 +35,17 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash.png",
-          "imageWidth": 440,
+          "imageWidth": 300,
           "resizeMode": "contain",
           "backgroundColor": "#FDF8F0"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
         }
       ]
     ]
