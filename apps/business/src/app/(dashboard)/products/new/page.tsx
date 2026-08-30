@@ -1,0 +1,90 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+
+export default function NewProductPage() {
+  const router = useRouter();
+  const supabase = createClient();
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [priceEtb, setPriceEtb] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const canSubmit = name.trim().length > 1 && Number(priceEtb) > 0 && !loading;
+
+  async function submit() {
+    setError(null);
+    setLoading(true);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const meRes = await fetch(`${API_URL}/businesses/me`, {
+        headers: { Authorization: `Bearer ${session?.access_token}` },
+        cache: "no-store",
+      });
+      const me: { id: string } = await meRes.json();
+
+      const res = await fetch(`${API_URL}/businesses/${me.id}/products`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session?.access_token}`,
+        },
+        body: JSON.stringify({
+          name: name.trim(),
+          description: description.trim() || undefined,
+          priceEtb: Number(priceEtb),
+        }),
+      });
+      if (!res.ok) throw new Error(`API responded with ${res.status}`);
+      router.replace("/");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main className="flex-1 p-8 max-w-md mx-auto w-full">
+      <h1 className="mb-6 text-2xl font-bold text-[var(--color-navy)]">Add Product</h1>
+
+      <input
+        className="mb-3 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-[var(--color-navy)]"
+        placeholder="Product name"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <textarea
+        className="mb-3 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-[var(--color-navy)]"
+        placeholder="Description (optional)"
+        rows={3}
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+      />
+      <input
+        className="mb-4 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-[var(--color-navy)]"
+        type="number"
+        placeholder="Price (ETB)"
+        value={priceEtb}
+        onChange={(e) => setPriceEtb(e.target.value)}
+      />
+
+      {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
+
+      <button
+        className="w-full cursor-pointer rounded-lg bg-[var(--color-amber)] py-2.5 text-sm font-semibold text-[var(--color-navy)] disabled:cursor-not-allowed disabled:opacity-50"
+        disabled={!canSubmit}
+        onClick={submit}
+      >
+        {loading ? "Saving…" : "Add Product"}
+      </button>
+    </main>
+  );
+}

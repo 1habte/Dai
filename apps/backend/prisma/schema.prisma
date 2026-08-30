@@ -35,6 +35,13 @@ enum ErrandType {
   queue_holding
   service_dropoff
   multi_stop
+  business_order
+}
+
+enum BusinessApplicationStatus {
+  pending
+  approved
+  rejected
 }
 
 enum ErrandStatus {
@@ -84,8 +91,39 @@ model User {
   deletedAt        DateTime?
 
   runnerProfile     RunnerProfile?
+  business          Business?
   errandsAsCustomer Errand[]        @relation("CustomerErrands")
   chatMessages      ChatMessage[]
+}
+
+model Business {
+  id                String                    @id @default(uuid())
+  ownerId           String                    @unique
+  owner             User                      @relation(fields: [ownerId], references: [id])
+  name              String
+  description       String?
+  phone             String
+  lat               Float
+  lng               Float
+  addressLabel      String?
+  applicationStatus BusinessApplicationStatus @default(pending)
+  createdAt         DateTime                  @default(now())
+
+  products Product[]
+  errands  Errand[]
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  priceEtb    Decimal
+  inStock     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  orderItems BusinessOrderItem[]
 }
 
 model RunnerProfile {
@@ -110,6 +148,8 @@ model Errand {
   customer           User         @relation("CustomerErrands", fields: [customerId], references: [id])
   runnerId           String?
   runner             RunnerProfile? @relation("RunnerErrands", fields: [runnerId], references: [id])
+  businessId         String?
+  business           Business?    @relation(fields: [businessId], references: [id])
   type               ErrandType
   status             ErrandStatus @default(requested)
   maxBudgetEtb       Decimal?
@@ -126,6 +166,7 @@ model Errand {
   chatMessages ChatMessage[]
   payout       RunnerPayout?
   statusEvents ErrandStatusEvent[]
+  orderItems   BusinessOrderItem[]
 }
 
 model ErrandStatusEvent {
@@ -192,6 +233,16 @@ model RunnerPayout {
   errand     Errand        @relation(fields: [errandId], references: [id])
   amountEtb  Decimal
   settledAt  DateTime?
+}
+
+model BusinessOrderItem {
+  id           String  @id @default(uuid())
+  errandId     String
+  errand       Errand  @relation(fields: [errandId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product @relation(fields: [productId], references: [id])
+  quantity     Int
+  unitPriceEtb Decimal // snapshot at order time, not recomputed live from Product.priceEtb
 }
 
 model ChatMessage {

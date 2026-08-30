@@ -39,6 +39,7 @@ const TYPE_LABELS: Record<string, string> = {
   queue_holding: "Queue Holding",
   service_dropoff: "Service Drop-off",
   multi_stop: "Multi-Stop",
+  business_order: "Shop Order",
 };
 
 const MAIN_STEPS: { status: ErrandStatus; label: string }[] = [
@@ -96,9 +97,10 @@ export default function ErrandTrackingScreen() {
   );
 
   const dropoff = errand?.stops.find((s) => s.type === "dropoff") ?? errand?.stops[0];
-  const total = errand
-    ? (errand.maxBudgetEtb ?? 0) + errand.baseSourcingFeeEtb + errand.distanceFeeEtb
-    : 0;
+  const itemsCost = errand?.business
+    ? errand.orderItems.reduce((sum, item) => sum + item.quantity * item.unitPriceEtb, 0)
+    : (errand?.maxBudgetEtb ?? 0);
+  const total = errand ? itemsCost + errand.baseSourcingFeeEtb + errand.distanceFeeEtb : 0;
   const ordinal = errand ? STATUS_ORDINAL[errand.status] : -1;
   const isTerminalIssue = errand?.status === "cancelled" || errand?.status === "disputed";
 
@@ -134,6 +136,20 @@ export default function ErrandTrackingScreen() {
 
           <Text style={styles.title}>{TYPE_LABELS[errand.type] ?? errand.type}</Text>
           {errand.inputs[0] && <Text style={styles.description}>{errand.inputs[0].content}</Text>}
+
+          {errand.business && (
+            <View style={styles.card}>
+              <Text style={styles.cardLabel}>Ordered from {errand.business.name}</Text>
+              {errand.orderItems.map((item) => (
+                <View key={item.id} style={styles.row}>
+                  <Text style={styles.cardValue}>
+                    {item.quantity} × {item.product.name}
+                  </Text>
+                  <Text style={styles.cardValue}>{item.quantity * item.unitPriceEtb} ETB</Text>
+                </View>
+              ))}
+            </View>
+          )}
 
           {isTerminalIssue ? (
             <View style={[styles.card, styles.issueCard]}>
@@ -215,11 +231,15 @@ export default function ErrandTrackingScreen() {
 
           <View style={styles.card}>
             <View style={styles.row}>
-              <Text style={styles.cardLabel}>Estimated item cost</Text>
-              <Text style={styles.cardValue}>{errand.maxBudgetEtb ?? 0} ETB</Text>
+              <Text style={styles.cardLabel}>
+                {errand.business ? "Items subtotal" : "Estimated item cost"}
+              </Text>
+              <Text style={styles.cardValue}>{itemsCost} ETB</Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.cardLabel}>Base sourcing fee</Text>
+              <Text style={styles.cardLabel}>
+                {errand.business ? "Delivery fee" : "Base sourcing fee"}
+              </Text>
               <Text style={styles.cardValue}>{errand.baseSourcingFeeEtb} ETB</Text>
             </View>
             <View style={styles.row}>

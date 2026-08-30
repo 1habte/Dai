@@ -9,6 +9,7 @@
   "scripts": {
     "dev:backend": "npm run start:dev --workspace=@runnr/backend",
     "dev:admin": "npm run dev --workspace=@runnr/admin",
+    "dev:business": "npm run dev --workspace=@runnr/business -- -p 3002",
     "dev:customer": "npm run start --workspace=@runnr/customer",
     "dev:runner": "npm run start --workspace=@runnr/runner",
     "build:types": "npm run build --workspace=@runnr/types"

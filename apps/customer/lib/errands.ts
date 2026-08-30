@@ -1,7 +1,17 @@
-import type { ErrandType } from "@runnr/types";
 import { apiGet, apiPatch, apiPost } from "./api";
 
-export type { ErrandType };
+// Hand-declared to match the Prisma `ErrandType` enum exactly — @runnr/types'
+// version has drifted (see the ErrandStatus note below) and is missing
+// `business_order`, so it isn't imported from there.
+export type ErrandType =
+  | "custom_procurement"
+  | "forgotten_essentials"
+  | "parcel_transport"
+  | "document_service"
+  | "queue_holding"
+  | "service_dropoff"
+  | "multi_stop"
+  | "business_order";
 
 export const ERRAND_TYPES: { value: ErrandType; label: string }[] = [
   { value: "custom_procurement", label: "Find & Buy" },
@@ -66,12 +76,19 @@ export interface ErrandDetail extends ErrandSummary {
   receipt: { photoUrl: string; declaredAmountEtb: number; approvedByCustomer: boolean } | null;
   statusEvents: { status: ErrandStatus; createdAt: string }[];
   runner: { id: string; user: { fullName: string | null; phone: string } } | null;
+  business: { id: string; name: string } | null;
+  orderItems: {
+    id: string;
+    quantity: number;
+    unitPriceEtb: number;
+    product: { id: string; name: string };
+  }[];
 }
 
 // Prisma serializes Decimal fields as strings over JSON, even though the
 // backend's TS types (and these client types) say `number` — coerce at the
 // boundary so every consumer can trust arithmetic on these fields.
-function normalizeErrand<T extends ErrandSummary>(errand: T): T {
+export function normalizeErrand<T extends ErrandSummary>(errand: T): T {
   return {
     ...errand,
     maxBudgetEtb: errand.maxBudgetEtb == null ? null : Number(errand.maxBudgetEtb),
@@ -83,6 +100,14 @@ function normalizeErrand<T extends ErrandSummary>(errand: T): T {
             ...(errand as unknown as ErrandDetail).receipt,
             declaredAmountEtb: Number((errand as unknown as ErrandDetail).receipt!.declaredAmountEtb),
           },
+        }
+      : {}),
+    ...("orderItems" in errand
+      ? {
+          orderItems: (errand as unknown as ErrandDetail).orderItems.map((item) => ({
+            ...item,
+            unitPriceEtb: Number(item.unitPriceEtb),
+          })),
         }
       : {}),
   };

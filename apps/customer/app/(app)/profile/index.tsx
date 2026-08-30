@@ -15,6 +15,7 @@ const COLORS = {
 };
 
 const SUPPORT_EMAIL = "support@qcuts.app";
+const BUSINESS_APP_URL = process.env.EXPO_PUBLIC_BUSINESS_APP_URL ?? "http://localhost:3002";
 
 function MenuItem({
   icon,
@@ -76,6 +77,11 @@ export default function ProfileScreen() {
             icon="settings-outline"
             label="Account Settings"
             onPress={() => router.push("/profile/account-settings")}
+          />
+          <MenuItem
+            icon="storefront-outline"
+            label="Register your business"
+            onPress={() => Linking.openURL(BUSINESS_APP_URL)}
           />
           <MenuItem
             icon="help-buoy-outline"

@@ -5,6 +5,7 @@ import { SupabaseAuthGuard } from "../auth/supabase-auth.guard";
 import { CurrentUser, CurrentProfile } from "../auth/current-user.decorator";
 import { ErrandsService } from "./errands.service";
 import { CreateErrandDto } from "./dto/create-errand.dto";
+import { CreateBusinessOrderDto } from "./dto/create-business-order.dto";
 
 @UseGuards(SupabaseAuthGuard)
 @Controller("errands")
@@ -14,6 +15,11 @@ export class ErrandsController {
   @Post()
   create(@CurrentUser() user: SupabaseUser, @Body() dto: CreateErrandDto) {
     return this.errandsService.create(user.id, dto);
+  }
+
+  @Post("business-order")
+  createBusinessOrder(@CurrentUser() user: SupabaseUser, @Body() dto: CreateBusinessOrderDto) {
+    return this.errandsService.createBusinessOrder(user.id, dto.businessId, dto.items, dto.dropoff);
   }
 
   @Get()

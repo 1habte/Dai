@@ -14,6 +14,8 @@ const DETAIL_INCLUDE = {
   chatMessages: true,
   statusEvents: { orderBy: { createdAt: "asc" as const } },
   runner: { include: { user: true } },
+  business: true,
+  orderItems: { include: { product: true } },
 };
 
 function generateHandoffCode(): string {
@@ -62,6 +64,71 @@ export class ErrandsService {
     });
     if (!errand) throw new NotFoundException(`Errand ${id} not found`);
     return errand;
+  }
+
+  /**
+   * Places an order against a registered business's catalog. Reuses the same
+   * Errand fulfillment backbone as custom_procurement — status events, runner
+   * assignment, handoff codes, tracking — so nothing downstream needs to know
+   * this order came from a catalog rather than a runner sourcing it freehand.
+   */
+  async createBusinessOrder(
+    customerId: string,
+    businessId: string,
+    items: { productId: string; quantity: number }[],
+    dropoff: { lat: number; lng: number; label?: string },
+  ) {
+    if (items.length === 0) throw new BadRequestException("Order must have at least one item");
+
+    const business = await this.prisma.business.findUnique({ where: { id: businessId } });
+    if (!business || business.applicationStatus !== "approved") {
+      throw new NotFoundException(`Business ${businessId} not found`);
+    }
+
+    const products = await this.prisma.product.findMany({
+      where: { id: { in: items.map((i) => i.productId) }, businessId },
+    });
+    for (const item of items) {
+      const product = products.find((p) => p.id === item.productId);
+      if (!product) throw new BadRequestException(`Product ${item.productId} not found`);
+      if (!product.inStock) throw new BadRequestException(`${product.name} is out of stock`);
+    }
+
+    const distanceFeeEtb = this.estimateDistanceFee([
+      { lat: business.lat, lng: business.lng, order: 1 },
+      { lat: dropoff.lat, lng: dropoff.lng, order: 2 },
+    ]);
+
+    return this.prisma.errand.create({
+      data: {
+        customerId,
+        businessId,
+        type: "business_order",
+        baseSourcingFeeEtb: BASE_SOURCING_FEE_ETB,
+        distanceFeeEtb,
+        stops: {
+          create: [
+            { order: 1, type: "pickup", lat: business.lat, lng: business.lng, label: business.name },
+            {
+              order: 2,
+              type: "dropoff",
+              lat: dropoff.lat,
+              lng: dropoff.lng,
+              label: dropoff.label,
+              handoffCode: generateHandoffCode(),
+            },
+          ],
+        },
+        orderItems: {
+          create: items.map((item) => {
+            const product = products.find((p) => p.id === item.productId)!;
+            return { productId: item.productId, quantity: item.quantity, unitPriceEtb: product.priceEtb };
+          }),
+        },
+        statusEvents: { create: { status: "requested" } },
+      },
+      include: DETAIL_INCLUDE,
+    });
   }
 
   findAvailable() {

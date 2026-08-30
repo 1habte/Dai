@@ -57,6 +57,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
           >
             Runners
           </Link>
+          <Link
+            href="/business-applications"
+            className="text-sm text-[var(--color-slate)] hover:text-[var(--color-navy)]"
+          >
+            Businesses
+          </Link>
         </nav>
         <div className="flex items-center gap-4">
           <span className="text-sm text-[var(--color-slate)]">{profile.phone}</span>

@@ -8,6 +8,7 @@ import { UsersModule } from "./users/users.module";
 import { ErrandsModule } from "./errands/errands.module";
 import { EscrowModule } from "./escrow/escrow.module";
 import { RunnersModule } from "./runners/runners.module";
+import { BusinessModule } from "./business/business.module";
 import { TrackingModule } from "./tracking/tracking.module";
 
 @Module({
@@ -19,6 +20,7 @@ import { TrackingModule } from "./tracking/tracking.module";
     ErrandsModule,
     EscrowModule,
     RunnersModule,
+    BusinessModule,
     TrackingModule,
   ],
   controllers: [AppController],

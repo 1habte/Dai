@@ -37,6 +37,7 @@ const TYPE_LABELS: Record<string, string> = {
   queue_holding: "Queue Holding",
   service_dropoff: "Service Drop-off",
   multi_stop: "Multi-Stop",
+  business_order: "Shop Order",
 };
 
 export default function OrdersScreen() {

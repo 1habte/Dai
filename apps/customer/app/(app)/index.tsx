@@ -6,6 +6,7 @@ import { BottomNav } from "../../components/BottomNav";
 import { HeroCarousel, type HeroSlide } from "../../components/HeroCarousel";
 import { useSession } from "../../context/session";
 import { ErrandType } from "../../lib/errands";
+import { Business, listBusinesses } from "../../lib/businesses";
 
 const COLORS = {
   navy: "#031B35",
@@ -75,6 +76,13 @@ export default function HomeScreen() {
   const categoriesAnim = useFadeIn(180);
   const ctaAnim = useFadeIn(260);
   const [query, setQuery] = useState("");
+  const [businesses, setBusinesses] = useState<Business[]>([]);
+
+  useEffect(() => {
+    listBusinesses()
+      .then(setBusinesses)
+      .catch(() => setBusinesses([]));
+  }, []);
 
   function runSearch() {
     if (!query.trim()) return;
@@ -129,6 +137,34 @@ export default function HomeScreen() {
         <Animated.View style={heroAnim}>
           <HeroCarousel slides={HERO_SLIDES} />
         </Animated.View>
+
+        {businesses.length > 0 && (
+          <Animated.View style={categoriesAnim}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Shops near you</Text>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.shopRail}
+            >
+              {businesses.map((b) => (
+                <Pressable
+                  key={b.id}
+                  style={styles.shopCard}
+                  onPress={() => router.push({ pathname: "/business/[id]", params: { id: b.id } })}
+                >
+                  <View style={styles.shopIconWrap}>
+                    <Ionicons name="storefront-outline" size={22} color={COLORS.navy} />
+                  </View>
+                  <Text style={styles.shopName} numberOfLines={1}>
+                    {b.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </Animated.View>
+        )}
 
         <Animated.View style={categoriesAnim}>
           <View style={styles.sectionHeader}>
@@ -218,6 +254,19 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sectionTitle: { color: COLORS.navy, fontSize: 15, fontWeight: "700" },
+  shopRail: { gap: 14, paddingBottom: 4, marginBottom: 16 },
+  shopCard: { width: 72, alignItems: "center", gap: 6 },
+  shopIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  shopName: { color: COLORS.navy, fontSize: 10, fontWeight: "600", textAlign: "center" },
   categoryRail: { gap: 14, paddingBottom: 4, marginBottom: 16 },
   categoryCard: { width: 68, alignItems: "center", gap: 6 },
   categoryIconWrap: {
