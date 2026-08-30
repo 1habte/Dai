@@ -59,7 +59,7 @@ export default function BusinessApplicationsPage() {
   }
 
   return (
-    <main className="flex-1 p-8 max-w-5xl mx-auto w-full">
+    <main className="p-8 max-w-4xl mx-auto w-full">
       <header className="mb-8">
         <h1 className="text-2xl font-bold text-[var(--color-navy)]">Business Applications</h1>
         <p className="text-[var(--color-slate)]">Pending applications awaiting review</p>
@@ -75,10 +75,16 @@ export default function BusinessApplicationsPage() {
         <p className="text-[var(--color-slate)]">No pending applications.</p>
       )}
 
-      <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200">
+      <div className="space-y-2">
         {applications.map((app) => (
-          <li key={app.id} className="flex items-center justify-between px-4 py-3">
-            <div>
+          <div
+            key={app.id}
+            className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm"
+          >
+            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[var(--color-navy)] font-bold text-[var(--color-amber)]">
+              {app.name[0]?.toUpperCase()}
+            </div>
+            <div className="flex-1">
               <p className="font-medium text-[var(--color-navy)]">{app.name}</p>
               <p className="text-sm text-[var(--color-slate)]">
                 {app.phone}
@@ -90,7 +96,7 @@ export default function BusinessApplicationsPage() {
               <button
                 onClick={() => act(app.id, "approve")}
                 disabled={actingId === app.id}
-                className="cursor-pointer rounded-lg bg-[var(--color-amber)] px-3 py-1.5 text-sm font-semibold text-[var(--color-navy)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="cursor-pointer rounded-lg bg-[var(--color-amber)] px-3 py-1.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Approve
               </button>
@@ -102,9 +108,9 @@ export default function BusinessApplicationsPage() {
                 Reject
               </button>
             </div>
-          </li>
+          </div>
         ))}
-      </ul>
+      </div>
     </main>
   );
 }

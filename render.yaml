@@ -1,0 +1,14 @@
+services:
+  - name: runnr-backend
+    type: web
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build:types && npm run build --workspace=@runnr/backend && npx prisma generate --schema=apps/backend/prisma/schema.prisma
+    startCommand: npx prisma migrate deploy --schema=apps/backend/prisma/schema.prisma && node apps/backend/dist/main.js
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false

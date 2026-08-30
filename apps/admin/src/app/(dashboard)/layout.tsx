@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SignOutButton } from "@/components/SignOutButton";
 import { CompleteProfileForm } from "@/components/CompleteProfileForm";
+import { Sidebar } from "@/components/Sidebar";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
@@ -31,7 +31,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (profile.role !== "admin") {
     return (
       <main className="flex min-h-screen flex-1 items-center justify-center bg-[var(--color-navy)] px-6 text-center">
-        <div>
+        <div className="w-full max-w-xs">
           <p className="mb-4 text-white">This account doesn&apos;t have admin access.</p>
           <SignOutButton />
         </div>
@@ -44,32 +44,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="flex items-center justify-between border-b border-gray-200 px-8 py-4">
-        <nav className="flex items-center gap-6">
-          <span className="font-bold text-[var(--color-navy)]">Runnr Admin</span>
-          <Link href="/" className="text-sm text-[var(--color-slate)] hover:text-[var(--color-navy)]">
-            Dispatch
-          </Link>
-          <Link
-            href="/runners"
-            className="text-sm text-[var(--color-slate)] hover:text-[var(--color-navy)]"
-          >
-            Runners
-          </Link>
-          <Link
-            href="/business-applications"
-            className="text-sm text-[var(--color-slate)] hover:text-[var(--color-navy)]"
-          >
-            Businesses
-          </Link>
-        </nav>
-        <div className="flex items-center gap-4">
-          <span className="text-sm text-[var(--color-slate)]">{profile.phone}</span>
-          <SignOutButton />
-        </div>
-      </header>
-      {children}
+    <div className="flex min-h-screen bg-gray-50">
+      <Sidebar phone={profile.phone} />
+      <div className="flex-1 overflow-y-auto">{children}</div>
     </div>
   );
 }

@@ -1,7 +1,17 @@
-import type { Errand } from "@runnr/types";
 import { createClient } from "@/lib/supabase/server";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+
+// Hand-declared to match the backend's actual JSON response rather than
+// trusting @runnr/types, which has drifted from the real Prisma schema
+// elsewhere in this project (see apps/customer/lib/errands.ts for the same
+// pattern) — createdAt in particular isn't on the shared package's type.
+type Errand = {
+  id: string;
+  type: string;
+  status: string;
+  createdAt: string;
+};
 
 async function getErrands(): Promise<{ errands: Errand[]; error?: string }> {
   try {
@@ -20,18 +30,37 @@ async function getErrands(): Promise<{ errands: Errand[]; error?: string }> {
   }
 }
 
+const ACTIVE_STATUSES = new Set(["runner_assigned", "sourcing", "purchased", "en_route"]);
+const DONE_STATUSES = new Set(["delivered", "completed"]);
+
+function isToday(iso: string) {
+  const d = new Date(iso);
+  const now = new Date();
+  return (
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate()
+  );
+}
+
 export default async function DispatchDashboard() {
   const { errands, error } = await getErrands();
 
+  const stats = [
+    { label: "Total errands", value: errands.length },
+    { label: "Requested", value: errands.filter((e) => e.status === "requested").length },
+    { label: "Active", value: errands.filter((e) => ACTIVE_STATUSES.has(e.status)).length },
+    {
+      label: "Completed today",
+      value: errands.filter((e) => DONE_STATUSES.has(e.status) && isToday(e.createdAt)).length,
+    },
+  ];
+
   return (
-    <main className="flex-1 p-8 max-w-5xl mx-auto w-full">
+    <main className="p-8 max-w-5xl mx-auto w-full">
       <header className="mb-8">
-        <h1 className="text-2xl font-bold text-[var(--color-navy)]">
-          Runnr Dispatch
-        </h1>
-        <p className="text-[var(--color-slate)]">
-          On-Demand Errands &amp; Delivery &mdash; live errand queue
-        </p>
+        <h1 className="text-2xl font-bold text-[var(--color-navy)]">Dispatch</h1>
+        <p className="text-[var(--color-slate)]">On-demand errands &amp; delivery — live queue</p>
       </header>
 
       {error && (
@@ -40,13 +69,23 @@ export default async function DispatchDashboard() {
         </div>
       )}
 
-      {!error && errands.length === 0 && (
-        <p className="text-[var(--color-slate)]">No errands yet.</p>
-      )}
+      <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.label} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p className="text-2xl font-bold text-[var(--color-navy)]">{s.value}</p>
+            <p className="text-xs text-[var(--color-slate)]">{s.label}</p>
+          </div>
+        ))}
+      </div>
 
-      <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200">
+      {!error && errands.length === 0 && <p className="text-[var(--color-slate)]">No errands yet.</p>}
+
+      <div className="space-y-2">
         {errands.map((errand) => (
-          <li key={errand.id} className="flex items-center justify-between px-4 py-3">
+          <div
+            key={errand.id}
+            className="flex items-center justify-between rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm"
+          >
             <div>
               <p className="font-medium text-[var(--color-navy)]">{errand.type}</p>
               <p className="text-sm text-[var(--color-slate)]">#{errand.id}</p>
@@ -54,9 +93,9 @@ export default async function DispatchDashboard() {
             <span className="rounded-full bg-[var(--color-amber)]/15 text-[var(--color-amber)] px-3 py-1 text-xs font-semibold">
               {errand.status}
             </span>
-          </li>
+          </div>
         ))}
-      </ul>
+      </div>
     </main>
   );
 }
