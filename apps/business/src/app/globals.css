@@ -9,6 +9,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-navy: #031b35;
+  --color-navy-light: #0e2c4d;
   --color-amber: #fe5601;
   --color-slate: #6d7278;
   --font-sans: var(--font-geist-sans);

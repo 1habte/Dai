@@ -56,7 +56,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <div className="flex min-h-screen bg-[var(--color-navy)]">
       <Sidebar businessName={business.name} phone={business.phone} />
-      <div className="flex-1 overflow-y-auto">{children}</div>
+      <div className="flex-1 overflow-y-auto bg-[var(--color-navy-light)]">{children}</div>
     </div>
   );
 }
