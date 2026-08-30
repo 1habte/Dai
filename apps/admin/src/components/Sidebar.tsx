@@ -48,10 +48,10 @@ export function Sidebar({ phone }: { phone: string }) {
   const pathname = usePathname();
 
   return (
-    <aside className="flex h-screen w-56 flex-shrink-0 flex-col bg-[var(--color-navy)]">
+    <aside className="flex h-screen w-56 flex-shrink-0 flex-col bg-[var(--color-amber)]">
       <div className="flex items-center gap-3 px-6 py-6">
         <Image src="/runnr_mark_on_dark.png" alt="Runnr" width={32} height={32} />
-        <span className="font-bold text-white">Admin Portal</span>
+        <span className="font-bold text-[var(--color-navy)]">Admin Portal</span>
       </div>
 
       <nav className="flex flex-1 flex-col gap-1 px-3">
@@ -63,8 +63,8 @@ export function Sidebar({ phone }: { phone: string }) {
               href={item.href}
               className={`flex items-center gap-3 rounded-lg border-l-4 px-3 py-2.5 text-sm font-medium transition-colors ${
                 active
-                  ? "border-[var(--color-amber)] bg-white/10 text-[var(--color-amber)]"
-                  : "border-transparent text-white/70 hover:bg-white/5 hover:text-white"
+                  ? "border-[var(--color-navy)] bg-black/10 text-[var(--color-navy)]"
+                  : "border-transparent text-[var(--color-navy)]/70 hover:bg-black/5 hover:text-[var(--color-navy)]"
               }`}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="h-5 w-5 flex-shrink-0">
@@ -76,9 +76,9 @@ export function Sidebar({ phone }: { phone: string }) {
         })}
       </nav>
 
-      <div className="border-t border-white/10 px-6 py-4">
-        <p className="mb-3 text-xs text-white/50">{phone}</p>
-        <SignOutButton />
+      <div className="border-t border-black/10 px-6 py-4">
+        <p className="mb-3 text-xs text-[var(--color-navy)]/60">{phone}</p>
+        <SignOutButton variant="onAmber" />
       </div>
     </aside>
   );

@@ -59,12 +59,12 @@ export default async function DispatchDashboard() {
   return (
     <main className="p-8 max-w-5xl mx-auto w-full">
       <header className="mb-8">
-        <h1 className="text-2xl font-bold text-[var(--color-navy)]">Dispatch</h1>
-        <p className="text-[var(--color-slate)]">On-demand errands &amp; delivery — live queue</p>
+        <h1 className="text-2xl font-bold text-white">Dispatch</h1>
+        <p className="text-white/60">On-demand errands &amp; delivery — live queue</p>
       </header>
 
       {error && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 text-amber-900 px-4 py-3 mb-6 text-sm">
+        <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 text-amber-200 px-4 py-3 mb-6 text-sm">
           {error}. Start the backend with <code>npm run dev:backend</code>.
         </div>
       )}
@@ -73,25 +73,25 @@ export default async function DispatchDashboard() {
         {stats.map((s) => (
           <div
             key={s.label}
-            className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
+            className="rounded-xl border border-white/10 bg-white/5 p-4 transition-colors hover:bg-white/[0.08]"
           >
-            <p className="text-2xl font-bold text-[var(--color-navy)]">{s.value}</p>
-            <p className="text-xs text-[var(--color-slate)]">{s.label}</p>
+            <p className="text-2xl font-bold text-white">{s.value}</p>
+            <p className="text-xs text-white/60">{s.label}</p>
           </div>
         ))}
       </div>
 
-      {!error && errands.length === 0 && <p className="text-[var(--color-slate)]">No errands yet.</p>}
+      {!error && errands.length === 0 && <p className="text-white/60">No errands yet.</p>}
 
       <div className="space-y-3">
         {errands.map((errand) => (
           <div
             key={errand.id}
-            className="flex items-center justify-between rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm transition-shadow hover:shadow-md"
+            className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-4 py-3 transition-colors hover:bg-white/[0.08]"
           >
             <div>
-              <p className="font-medium text-[var(--color-navy)]">{errand.type}</p>
-              <p className="text-sm text-[var(--color-slate)]">#{errand.id}</p>
+              <p className="font-medium text-white">{errand.type}</p>
+              <p className="text-sm text-white/60">#{errand.id}</p>
             </div>
             <span className="rounded-full bg-[var(--color-amber)]/15 text-[var(--color-amber)] px-3 py-1 text-xs font-semibold">
               {errand.status}

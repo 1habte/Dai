@@ -26,12 +26,12 @@ export default async function BusinessApplicationsPage() {
   return (
     <main className="p-8 max-w-4xl mx-auto w-full">
       <header className="mb-8">
-        <h1 className="text-2xl font-bold text-[var(--color-navy)]">Business Applications</h1>
-        <p className="text-[var(--color-slate)]">Pending applications awaiting review</p>
+        <h1 className="text-2xl font-bold text-white">Business Applications</h1>
+        <p className="text-white/60">Pending applications awaiting review</p>
       </header>
 
       {error && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 text-amber-900 px-4 py-3 mb-6 text-sm">
+        <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 text-amber-200 px-4 py-3 mb-6 text-sm">
           {error}. Start the backend with <code>npm run dev:backend</code>.
         </div>
       )}

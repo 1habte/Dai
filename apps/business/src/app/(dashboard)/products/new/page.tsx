@@ -54,31 +54,31 @@ export default function NewProductPage() {
 
   return (
     <main className="flex-1 p-8 max-w-md mx-auto w-full">
-      <h1 className="mb-6 text-2xl font-bold text-[var(--color-navy)]">Add Product</h1>
+      <h1 className="mb-6 text-2xl font-bold text-white">Add Product</h1>
 
-      <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+      <div className="rounded-xl border border-white/10 bg-white/5 p-5">
         <input
-          className="mb-3 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-[var(--color-navy)] outline-none transition-colors focus:border-[var(--color-amber)]"
+          className="mb-3 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white outline-none transition-colors placeholder:text-white/40 focus:border-[var(--color-amber)]"
           placeholder="Product name"
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
         <textarea
-          className="mb-3 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-[var(--color-navy)] outline-none transition-colors focus:border-[var(--color-amber)]"
+          className="mb-3 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white outline-none transition-colors placeholder:text-white/40 focus:border-[var(--color-amber)]"
           placeholder="Description (optional)"
           rows={3}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
         />
         <input
-          className="mb-4 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-[var(--color-navy)] outline-none transition-colors focus:border-[var(--color-amber)]"
+          className="mb-4 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white outline-none transition-colors placeholder:text-white/40 focus:border-[var(--color-amber)]"
           type="number"
           placeholder="Price (ETB)"
           value={priceEtb}
           onChange={(e) => setPriceEtb(e.target.value)}
         />
 
-        {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
+        {error && <p className="mb-3 text-sm text-red-400">{error}</p>}
 
         <button
           className="flex w-full cursor-pointer items-center justify-center rounded-lg bg-[var(--color-amber)] py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"

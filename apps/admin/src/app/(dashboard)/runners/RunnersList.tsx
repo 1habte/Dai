@@ -47,7 +47,7 @@ export function RunnersList({
   }
 
   if (applications.length === 0) {
-    return <p className="text-[var(--color-slate)]">No pending applications.</p>;
+    return <p className="text-white/60">No pending applications.</p>;
   }
 
   return (
@@ -57,22 +57,22 @@ export function RunnersList({
         return (
           <div
             key={app.id}
-            className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm transition-shadow hover:shadow-md"
+            className="flex items-center gap-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3 transition-colors hover:bg-white/[0.08]"
           >
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[var(--color-navy)] font-bold text-[var(--color-amber)]">
+            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[var(--color-amber)] font-bold text-[var(--color-navy)]">
               {(app.user.fullName ?? app.user.phone)[0]?.toUpperCase()}
             </div>
             <div className="flex-1">
-              <p className="font-medium text-[var(--color-navy)]">{app.user.fullName ?? "Unnamed"}</p>
-              <p className="text-sm text-[var(--color-slate)]">{app.user.phone}</p>
+              <p className="font-medium text-white">{app.user.fullName ?? "Unnamed"}</p>
+              <p className="text-sm text-white/60">{app.user.phone}</p>
             </div>
-            <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-[var(--color-slate)]">
+            <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/70">
               {app.vehicleType}
             </span>
             <div className="flex items-center gap-2">
               {busy ? (
                 <div className="flex w-[158px] items-center justify-center py-1.5">
-                  <Dots />
+                  <Dots variant="onDark" />
                 </div>
               ) : (
                 <>
@@ -84,7 +84,7 @@ export function RunnersList({
                   </button>
                   <button
                     onClick={() => act(app.id, "reject")}
-                    className="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-[var(--color-slate)] transition-colors hover:bg-gray-50"
+                    className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:bg-white/5"
                   >
                     Reject
                   </button>

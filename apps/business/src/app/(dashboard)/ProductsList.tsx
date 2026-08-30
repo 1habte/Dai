@@ -85,7 +85,7 @@ export function ProductsList({
   }
 
   if (products.length === 0) {
-    return <p className="text-[var(--color-slate)]">No products yet — add your first one.</p>;
+    return <p className="text-white/60">No products yet — add your first one.</p>;
   }
 
   return (
@@ -96,53 +96,55 @@ export function ProductsList({
         return (
           <div
             key={p.id}
-            className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
+            className="rounded-xl border border-white/10 bg-white/5 p-4 transition-colors hover:bg-white/[0.08]"
           >
             <div className="flex flex-wrap items-center gap-3">
               <input
-                className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm text-[var(--color-navy)] outline-none focus:border-[var(--color-amber)]"
+                className="min-w-0 flex-1 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white outline-none transition-colors focus:border-[var(--color-amber)]"
                 value={draft.name}
                 onChange={(e) =>
                   setDrafts((d) => ({ ...d, [p.id]: { ...draft, name: e.target.value } }))
                 }
               />
-              <div className="flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-2">
+              <div className="flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-3 py-2">
                 <input
-                  className="w-16 text-sm text-[var(--color-navy)] outline-none"
+                  className="w-16 text-sm text-white outline-none"
                   type="number"
                   value={draft.priceEtb}
                   onChange={(e) =>
                     setDrafts((d) => ({ ...d, [p.id]: { ...draft, priceEtb: e.target.value } }))
                   }
                 />
-                <span className="text-xs text-[var(--color-slate)]">ETB</span>
+                <span className="text-xs text-white/50">ETB</span>
               </div>
             </div>
 
             <div className="mt-3 flex items-center gap-2">
               {busy ? (
                 <div className="flex h-9 flex-1 items-center justify-center">
-                  <Dots />
+                  <Dots variant="onDark" />
                 </div>
               ) : (
                 <>
                   <button
                     onClick={() => saveEdit(p.id)}
-                    className="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-[var(--color-slate)] transition-colors hover:bg-gray-50"
+                    className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:bg-white/5"
                   >
                     Save
                   </button>
                   <button
                     onClick={() => toggleStock(p)}
                     className={`cursor-pointer rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
-                      p.inStock ? "bg-green-100 text-green-800 hover:bg-green-200" : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                      p.inStock
+                        ? "bg-green-500/15 text-green-400 hover:bg-green-500/25"
+                        : "bg-white/10 text-white/50 hover:bg-white/15"
                     }`}
                   >
                     {p.inStock ? "In stock" : "Out of stock"}
                   </button>
                   <button
                     onClick={() => remove(p.id)}
-                    className="ml-auto cursor-pointer rounded-lg border border-red-200 px-3 py-1.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
+                    className="ml-auto cursor-pointer rounded-lg border border-red-400/30 px-3 py-1.5 text-sm font-medium text-red-400 transition-colors hover:bg-red-500/10"
                   >
                     Delete
                   </button>

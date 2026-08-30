@@ -29,8 +29,8 @@ export default async function ProductsPage() {
     <main className="flex-1 p-8 max-w-3xl mx-auto w-full">
       <header className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--color-navy)]">Products</h1>
-          <p className="text-[var(--color-slate)]">Manage your catalog</p>
+          <h1 className="text-2xl font-bold text-white">Products</h1>
+          <p className="text-white/60">Manage your catalog</p>
         </div>
         <Link
           href="/products/new"
@@ -41,7 +41,7 @@ export default async function ProductsPage() {
       </header>
 
       {error && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 text-amber-900 px-4 py-3 mb-6 text-sm">
+        <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 text-amber-200 px-4 py-3 mb-6 text-sm">
           {error}. Start the backend with <code>npm run dev:backend</code>.
         </div>
       )}
