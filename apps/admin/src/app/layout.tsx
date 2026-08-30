@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Runnr Admin",
+  title: "Admin Portal",
   description: "Dispatch and operations console for Runnr",
 };
 

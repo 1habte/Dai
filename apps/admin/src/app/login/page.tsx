@@ -59,7 +59,7 @@ export default function LoginPage() {
           height={140}
           className="mx-auto mb-6"
         />
-        <h1 className="mb-1 text-2xl font-bold text-white">Runnr Admin</h1>
+        <h1 className="mb-1 text-2xl font-bold text-white">Admin Portal</h1>
         <p className="mb-8 text-sm text-[#B9C4D0]">
           {step === "phone"
             ? "Sign in with your phone number."

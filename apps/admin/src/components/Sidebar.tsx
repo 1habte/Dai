@@ -51,7 +51,7 @@ export function Sidebar({ phone }: { phone: string }) {
     <aside className="flex h-screen w-56 flex-shrink-0 flex-col bg-[var(--color-navy)]">
       <div className="flex items-center gap-3 px-6 py-6">
         <Image src="/runnr_mark_on_dark.png" alt="Runnr" width={32} height={32} />
-        <span className="font-bold text-white">Runnr Admin</span>
+        <span className="font-bold text-white">Admin Portal</span>
       </div>
 
       <nav className="flex flex-1 flex-col gap-1 px-3">
