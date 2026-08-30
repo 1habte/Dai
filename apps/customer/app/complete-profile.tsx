@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -11,6 +10,7 @@ import {
 } from "react-native";
 import { apiPatch } from "../lib/api";
 import { useSession } from "../context/session";
+import { LoadingDots } from "../components/LoadingDots";
 
 const COLORS = { navy: "#031B35", amber: "#FE5601", white: "#FFFFFF" };
 
@@ -44,7 +44,6 @@ export default function CompleteProfileScreen() {
 
       <TextInput
         style={styles.input}
-        placeholder="Full name"
         placeholderTextColor="#9AA6B2"
         autoCapitalize="words"
         autoComplete="name"
@@ -60,7 +59,7 @@ export default function CompleteProfileScreen() {
         disabled={loading || name.trim().length < 2}
       >
         {loading ? (
-          <ActivityIndicator color={COLORS.white} />
+          <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
         ) : (
           <Text style={styles.buttonText}>Continue</Text>
         )}

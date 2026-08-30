@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
-import type { User as PrismaUser } from "@prisma/client";
+import type { User as PrismaUser, ErrandStatus } from "@prisma/client";
 import { SupabaseAuthGuard } from "../auth/supabase-auth.guard";
 import { CurrentUser, CurrentProfile } from "../auth/current-user.decorator";
 import { ErrandsService } from "./errands.service";
@@ -38,7 +38,17 @@ export class ErrandsController {
   }
 
   @Patch(":id/status")
-  updateStatus(@Param("id") id: string, @Body("status") status: string) {
+  updateStatus(@Param("id") id: string, @Body("status") status: ErrandStatus) {
     return this.errandsService.updateStatus(id, status);
+  }
+
+  @Patch(":id/stops/:stopId/verify-handoff")
+  verifyHandoff(
+    @Param("id") id: string,
+    @Param("stopId") stopId: string,
+    @Body("code") code: string,
+    @CurrentUser() user: SupabaseUser,
+  ) {
+    return this.errandsService.verifyHandoff(id, stopId, code, user.id);
   }
 }

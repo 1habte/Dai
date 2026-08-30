@@ -73,13 +73,15 @@ enum EscrowStatus {
 
 // id has no default — it must equal the Supabase auth.users.id (uuid) for the same person
 model User {
-  id               String   @id
+  id               String    @id
   fullName         String?
-  phone            String   @unique
+  phone            String    @unique
   email            String?
+  address          String?
   role             Role
-  walletBalanceEtb Decimal  @default(0)
-  createdAt        DateTime @default(now())
+  walletBalanceEtb Decimal   @default(0)
+  createdAt        DateTime  @default(now())
+  deletedAt        DateTime?
 
   runnerProfile     RunnerProfile?
   errandsAsCustomer Errand[]        @relation("CustomerErrands")
@@ -123,6 +125,15 @@ model Errand {
   escrow       EscrowTransaction?
   chatMessages ChatMessage[]
   payout       RunnerPayout?
+  statusEvents ErrandStatusEvent[]
+}
+
+model ErrandStatusEvent {
+  id        String       @id @default(uuid())
+  errandId  String
+  errand    Errand       @relation(fields: [errandId], references: [id], onDelete: Cascade)
+  status    ErrandStatus
+  createdAt DateTime     @default(now())
 }
 
 model ErrandInput {

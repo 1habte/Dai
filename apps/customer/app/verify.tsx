@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  ActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -12,6 +11,7 @@ import {
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { supabase } from "../lib/supabase";
+import { LoadingDots } from "../components/LoadingDots";
 
 const COLORS = { navy: "#031B35", amber: "#FE5601", slate: "#6D7278", white: "#FFFFFF" };
 
@@ -63,7 +63,7 @@ export default function VerifyScreen() {
         disabled={loading || code.length < 6}
       >
         {loading ? (
-          <ActivityIndicator color={COLORS.navy} />
+          <LoadingDots colors={[COLORS.navy, COLORS.navy, COLORS.navy]} />
         ) : (
           <Text style={styles.buttonText}>Verify</Text>
         )}

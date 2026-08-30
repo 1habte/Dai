@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  ActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -13,6 +12,7 @@ import {
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../lib/supabase";
+import { LoadingDots } from "../components/LoadingDots";
 
 const COLORS = { navy: "#031B35", amber: "#FE5601", slate: "#6D7278", white: "#FFFFFF" };
 
@@ -79,7 +79,7 @@ export default function PhoneScreen() {
         disabled={loading || localNumber.length < LOCAL_NUMBER_LENGTH}
       >
         {loading ? (
-          <ActivityIndicator color={COLORS.navy} />
+          <LoadingDots colors={[COLORS.navy, COLORS.navy, COLORS.navy]} />
         ) : (
           <Text style={styles.buttonText}>Send Code</Text>
         )}

@@ -8,7 +8,9 @@ export interface Profile {
   phone: string;
   fullName: string | null;
   email: string | null;
+  address: string | null;
   role: string;
+  walletBalanceEtb: number;
 }
 
 const SessionContext = createContext<{
@@ -33,18 +35,26 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const refreshProfile = useCallback(async () => {
     try {
       const data = await apiGet<Profile>("/auth/me");
-      setProfile(data);
+      // Prisma serializes Decimal fields as strings over JSON.
+      setProfile({ ...data, walletBalanceEtb: Number(data.walletBalanceEtb) });
     } catch {
       setProfile(null);
     }
   }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data }) => {
-      setSession(data.session);
-      if (data.session) await refreshProfile();
-      setIsLoading(false);
-    });
+    (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        setSession(data.session);
+        if (data.session) await refreshProfile();
+      } catch {
+        setSession(null);
+        setProfile(null);
+      } finally {
+        setIsLoading(false);
+      }
+    })();
 
     const { data: listener } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
       setSession(newSession);

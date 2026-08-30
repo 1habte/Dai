@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -7,6 +7,8 @@ import { SessionProvider, useSession } from "../context/session";
 // Keep the native splash (full logo + tagline) up until the session check
 // resolves, instead of hiding it on first render and flashing a blank frame.
 SplashScreen.preventAutoHideAsync();
+
+const MIN_SPLASH_MS = 3000;
 
 export default function RootLayout() {
   return (
@@ -20,12 +22,20 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { session, profile, isLoading } = useSession();
+  const [minDelayPassed, setMinDelayPassed] = useState(false);
 
   useEffect(() => {
-    if (!isLoading) SplashScreen.hideAsync();
-  }, [isLoading]);
+    const timer = setTimeout(() => setMinDelayPassed(true), MIN_SPLASH_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
-  if (isLoading) return null;
+  const ready = !isLoading && minDelayPassed;
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+
+  if (!ready) return null;
 
   const hasCompleteProfile = !!profile?.fullName;
 

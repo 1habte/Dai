@@ -64,18 +64,40 @@ export interface ErrandDetail extends ErrandSummary {
   }[];
   inputs: { id: string; kind: string; content: string }[];
   receipt: { photoUrl: string; declaredAmountEtb: number; approvedByCustomer: boolean } | null;
+  statusEvents: { status: ErrandStatus; createdAt: string }[];
+  runner: { id: string; user: { fullName: string | null; phone: string } } | null;
 }
 
-export function createErrand(input: CreateErrandInput) {
-  return apiPost<ErrandDetail>("/errands", input);
+// Prisma serializes Decimal fields as strings over JSON, even though the
+// backend's TS types (and these client types) say `number` — coerce at the
+// boundary so every consumer can trust arithmetic on these fields.
+function normalizeErrand<T extends ErrandSummary>(errand: T): T {
+  return {
+    ...errand,
+    maxBudgetEtb: errand.maxBudgetEtb == null ? null : Number(errand.maxBudgetEtb),
+    baseSourcingFeeEtb: Number(errand.baseSourcingFeeEtb),
+    distanceFeeEtb: Number(errand.distanceFeeEtb),
+    ...("receipt" in errand && (errand as unknown as ErrandDetail).receipt
+      ? {
+          receipt: {
+            ...(errand as unknown as ErrandDetail).receipt,
+            declaredAmountEtb: Number((errand as unknown as ErrandDetail).receipt!.declaredAmountEtb),
+          },
+        }
+      : {}),
+  };
 }
 
-export function listMyErrands() {
-  return apiGet<ErrandSummary[]>("/errands");
+export async function createErrand(input: CreateErrandInput) {
+  return normalizeErrand(await apiPost<ErrandDetail>("/errands", input));
 }
 
-export function getErrand(id: string) {
-  return apiGet<ErrandDetail>(`/errands/${id}`);
+export async function listMyErrands() {
+  return (await apiGet<ErrandSummary[]>("/errands")).map(normalizeErrand);
+}
+
+export async function getErrand(id: string) {
+  return normalizeErrand(await apiGet<ErrandDetail>(`/errands/${id}`));
 }
 
 export function updateErrandStatus(id: string, status: ErrandStatus) {

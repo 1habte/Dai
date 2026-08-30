@@ -1,9 +1,24 @@
-import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateErrandDto } from "./dto/create-errand.dto";
+import type { ErrandStatus } from "@prisma/client";
 
 const BASE_SOURCING_FEE_ETB = 60;
 const FEE_PER_KM_ETB = 10;
+
+const DETAIL_INCLUDE = {
+  inputs: true,
+  stops: true,
+  receipt: true,
+  escrow: true,
+  chatMessages: true,
+  statusEvents: { orderBy: { createdAt: "asc" as const } },
+  runner: { include: { user: true } },
+};
+
+function generateHandoffCode(): string {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
 
 @Injectable()
 export class ErrandsService {
@@ -20,16 +35,22 @@ export class ErrandsService {
         baseSourcingFeeEtb: BASE_SOURCING_FEE_ETB,
         distanceFeeEtb,
         inputs: { create: dto.inputs },
-        stops: { create: dto.stops },
+        stops: {
+          create: dto.stops.map((stop) => ({
+            ...stop,
+            handoffCode: stop.type === "dropoff" ? generateHandoffCode() : undefined,
+          })),
+        },
+        statusEvents: { create: { status: "requested" } },
       },
-      include: { inputs: true, stops: true },
+      include: DETAIL_INCLUDE,
     });
   }
 
   findAll(customerId?: string) {
     return this.prisma.errand.findMany({
       where: customerId ? { customerId } : undefined,
-      include: { inputs: true, stops: true, receipt: true, escrow: true },
+      include: DETAIL_INCLUDE,
       orderBy: { createdAt: "desc" },
     });
   }
@@ -37,7 +58,7 @@ export class ErrandsService {
   async findOne(id: string) {
     const errand = await this.prisma.errand.findUnique({
       where: { id },
-      include: { inputs: true, stops: true, receipt: true, escrow: true, chatMessages: true },
+      include: DETAIL_INCLUDE,
     });
     if (!errand) throw new NotFoundException(`Errand ${id} not found`);
     return errand;
@@ -65,15 +86,52 @@ export class ErrandsService {
 
     return this.prisma.errand.update({
       where: { id: errandId },
-      data: { runnerId: runnerProfile.id, status: "runner_assigned" },
+      data: {
+        runnerId: runnerProfile.id,
+        status: "runner_assigned",
+        statusEvents: { create: { status: "runner_assigned" } },
+      },
+      include: DETAIL_INCLUDE,
     });
   }
 
-  updateStatus(id: string, status: string) {
+  updateStatus(id: string, status: ErrandStatus) {
     return this.prisma.errand.update({
       where: { id },
-      data: { status: status as never },
+      data: { status, statusEvents: { create: { status } } },
+      include: DETAIL_INCLUDE,
     });
+  }
+
+  /**
+   * Called by the assigned runner to confirm a handoff at a stop (e.g. the
+   * customer reads out the code on delivery). Advances the errand to
+   * "delivered" when the dropoff stop is confirmed.
+   */
+  async verifyHandoff(errandId: string, stopId: string, code: string, supabaseUserId: string) {
+    const runnerProfile = await this.prisma.runnerProfile.findUnique({
+      where: { userId: supabaseUserId },
+    });
+    const errand = await this.findOne(errandId);
+    if (!runnerProfile || errand.runnerId !== runnerProfile.id) {
+      throw new ForbiddenException("You are not the assigned runner for this errand");
+    }
+
+    const stop = errand.stops.find((s) => s.id === stopId);
+    if (!stop) throw new NotFoundException(`Stop ${stopId} not found on this errand`);
+    if (!stop.handoffCode) throw new BadRequestException("This stop has no handoff code to verify");
+    if (stop.completedAt) throw new BadRequestException("This stop's handoff was already confirmed");
+    if (stop.handoffCode !== code) throw new ForbiddenException("Incorrect handoff code");
+
+    await this.prisma.errandStop.update({
+      where: { id: stopId },
+      data: { completedAt: new Date() },
+    });
+
+    if (stop.type === "dropoff") {
+      return this.updateStatus(errandId, "delivered");
+    }
+    return this.findOne(errandId);
   }
 
   /** Naive haversine distance between the first and last stop, priced per km plus a base fee. */

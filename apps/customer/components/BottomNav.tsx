@@ -27,7 +27,7 @@ export function BottomNav({ active }: { active: Tab }) {
           size={22}
           color={active === "orders" ? COLORS.amber : COLORS.inactive}
         />
-        <Text style={[styles.label, active === "orders" && styles.labelActive]}>My Orders</Text>
+        <Text style={[styles.label, active === "orders" && styles.labelActive]}>Orders</Text>
       </Pressable>
 
       <Pressable style={styles.item} onPress={() => router.push("/wallet")}>

@@ -1,16 +1,9 @@
 import { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { BottomNav } from "../../components/BottomNav";
+import { LoadingDots } from "../../components/LoadingDots";
 import { ErrandSummary, listMyErrands } from "../../lib/errands";
 
 const COLORS = {
@@ -72,12 +65,12 @@ export default function OrdersScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>My Orders</Text>
+        <Text style={styles.headerTitle}>Orders</Text>
       </View>
 
       {loading ? (
         <View style={styles.centered}>
-          <ActivityIndicator color={COLORS.navy} />
+          <LoadingDots />
         </View>
       ) : error ? (
         <View style={styles.centered}>

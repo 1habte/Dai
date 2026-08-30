@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,6 +12,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { ERRAND_TYPES, ErrandType, createErrand } from "../../lib/errands";
+import { LoadingDots } from "../../components/LoadingDots";
 
 const COLORS = {
   navy: "#031B35",
@@ -27,9 +27,9 @@ const COLORS = {
 const ADDIS_ABABA_CENTER = { lat: 9.005, lng: 38.7635 };
 
 export default function NewErrandScreen() {
-  const params = useLocalSearchParams<{ type?: ErrandType }>();
+  const params = useLocalSearchParams<{ type?: ErrandType; query?: string }>();
   const [type, setType] = useState<ErrandType>(params.type ?? "custom_procurement");
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(params.query ?? "");
   const [address, setAddress] = useState("");
   const [maxBudgetEtb, setMaxBudgetEtb] = useState("");
   const [loading, setLoading] = useState(false);
@@ -55,7 +55,7 @@ export default function NewErrandScreen() {
         ],
         maxBudgetEtb: maxBudgetEtb ? Number(maxBudgetEtb) : undefined,
       });
-      router.replace({ pathname: "/errand/[id]", params: { id: errand.id } });
+      router.replace({ pathname: "/errand/[id]/confirmed", params: { id: errand.id } });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -69,7 +69,10 @@ export default function NewErrandScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={10}>
+        <Pressable
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+          hitSlop={10}
+        >
           <Ionicons name="chevron-back" size={22} color={COLORS.navy} />
         </Pressable>
         <Text style={styles.headerTitle}>New Errand</Text>
@@ -96,7 +99,6 @@ export default function NewErrandScreen() {
         <Text style={styles.label}>Tell us what you need</Text>
         <TextInput
           style={styles.textArea}
-          placeholder="e.g. Rich Dad Poor Dad, any edition, from Stadium book stalls..."
           placeholderTextColor="#9AA6B2"
           multiline
           numberOfLines={4}
@@ -107,7 +109,6 @@ export default function NewErrandScreen() {
         <Text style={styles.label}>Drop-off location</Text>
         <TextInput
           style={styles.input}
-          placeholder="e.g. Bole Atlas, House #402"
           placeholderTextColor="#9AA6B2"
           value={address}
           onChangeText={setAddress}
@@ -116,7 +117,6 @@ export default function NewErrandScreen() {
         <Text style={styles.label}>Max budget for the item (optional)</Text>
         <TextInput
           style={styles.input}
-          placeholder="500"
           placeholderTextColor="#9AA6B2"
           keyboardType="number-pad"
           value={maxBudgetEtb}
@@ -133,7 +133,7 @@ export default function NewErrandScreen() {
           disabled={!canSubmit}
         >
           {loading ? (
-            <ActivityIndicator color={COLORS.white} />
+            <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
           ) : (
             <Text style={styles.submitButtonText}>Confirm & Request</Text>
           )}

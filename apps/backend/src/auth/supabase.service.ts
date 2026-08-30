@@ -19,4 +19,10 @@ export class SupabaseService {
     if (error) return null;
     return data.user;
   }
+
+  /** Permanently deletes the Supabase Auth user, revoking their ability to log in. */
+  async deleteAuthUser(userId: string): Promise<void> {
+    const { error } = await this.client.auth.admin.deleteUser(userId);
+    if (error) throw error;
+  }
 }

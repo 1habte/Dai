@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
+const TIMEOUT_MS = 10000;
 
 if (!API_URL) {
   throw new Error(
@@ -26,13 +27,31 @@ async function handle<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+// A stalled connection (e.g. the backend became unreachable mid-session)
+// leaves fetch() neither resolving nor rejecting — bound it so callers
+// (and any loading state depending on them) never hang forever.
+async function timedFetch(path: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    return await fetch(`${API_URL}${path}`, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error(`Request to ${path} timed out — check that the backend is reachable.`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, { headers: await authHeaders() });
+  const res = await timedFetch(path, { headers: await authHeaders() });
   return handle<T>(res);
 }
 
 export async function apiPost<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await timedFetch(path, {
     method: "POST",
     headers: await authHeaders(),
     body: JSON.stringify(body),
@@ -41,10 +60,18 @@ export async function apiPost<T>(path: string, body: unknown): Promise<T> {
 }
 
 export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await timedFetch(path, {
     method: "PATCH",
     headers: await authHeaders(),
     body: JSON.stringify(body),
+  });
+  return handle<T>(res);
+}
+
+export async function apiDelete<T>(path: string): Promise<T> {
+  const res = await timedFetch(path, {
+    method: "DELETE",
+    headers: await authHeaders(),
   });
   return handle<T>(res);
 }
