@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { Dots } from "@/components/Dots";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
@@ -55,36 +56,38 @@ export default function NewProductPage() {
     <main className="flex-1 p-8 max-w-md mx-auto w-full">
       <h1 className="mb-6 text-2xl font-bold text-[var(--color-navy)]">Add Product</h1>
 
-      <input
-        className="mb-3 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-[var(--color-navy)]"
-        placeholder="Product name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
-      <textarea
-        className="mb-3 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-[var(--color-navy)]"
-        placeholder="Description (optional)"
-        rows={3}
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-      />
-      <input
-        className="mb-4 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-[var(--color-navy)]"
-        type="number"
-        placeholder="Price (ETB)"
-        value={priceEtb}
-        onChange={(e) => setPriceEtb(e.target.value)}
-      />
+      <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <input
+          className="mb-3 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-[var(--color-navy)] outline-none transition-colors focus:border-[var(--color-amber)]"
+          placeholder="Product name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <textarea
+          className="mb-3 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-[var(--color-navy)] outline-none transition-colors focus:border-[var(--color-amber)]"
+          placeholder="Description (optional)"
+          rows={3}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+        <input
+          className="mb-4 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-[var(--color-navy)] outline-none transition-colors focus:border-[var(--color-amber)]"
+          type="number"
+          placeholder="Price (ETB)"
+          value={priceEtb}
+          onChange={(e) => setPriceEtb(e.target.value)}
+        />
 
-      {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
+        {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
 
-      <button
-        className="w-full cursor-pointer rounded-lg bg-[var(--color-amber)] py-2.5 text-sm font-semibold text-[var(--color-navy)] disabled:cursor-not-allowed disabled:opacity-50"
-        disabled={!canSubmit}
-        onClick={submit}
-      >
-        {loading ? "Saving…" : "Add Product"}
-      </button>
+        <button
+          className="flex w-full cursor-pointer items-center justify-center rounded-lg bg-[var(--color-amber)] py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={!canSubmit}
+          onClick={submit}
+        >
+          {loading ? <Dots variant="onAmber" /> : "Add Product"}
+        </button>
+      </div>
     </main>
   );
 }

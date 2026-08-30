@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { Dots } from "./Dots";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
@@ -89,11 +90,11 @@ export function ApplyBusinessForm() {
         {error && <p className="mb-3 text-sm text-red-400">{error}</p>}
 
         <button
-          className="w-full cursor-pointer rounded-2xl bg-[var(--color-amber)] py-3 font-bold text-[var(--color-navy)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full cursor-pointer items-center justify-center rounded-2xl bg-[var(--color-amber)] py-3 font-bold text-[var(--color-navy)] disabled:cursor-not-allowed disabled:opacity-50"
           disabled={!canSubmit}
           onClick={submit}
         >
-          {loading ? "Submitting…" : "Submit Application"}
+          {loading ? <Dots variant="onAmber" /> : "Submit Application"}
         </button>
       </div>
     </main>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { Dots } from "./Dots";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
@@ -14,7 +15,9 @@ export function CompleteProfileForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function submit() {
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (loading || name.trim().length < 2) return;
     setError(null);
     setLoading(true);
     try {
@@ -49,22 +52,25 @@ export function CompleteProfileForm() {
         />
         <h1 className="mb-8 text-2xl font-bold text-white">Who should we call you?</h1>
 
-        <input
-          className="mb-4 w-full rounded-2xl border border-white/15 bg-white/8 px-4 py-3 text-white outline-none"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          autoCapitalize="words"
-          autoComplete="name"
-        />
-        {error && <p className="mb-3 text-sm text-red-400">{error}</p>}
+        <form onSubmit={submit}>
+          <input
+            className="mb-4 w-full rounded-2xl border border-white/15 bg-white/8 px-4 py-3 text-white outline-none transition-colors focus:border-[var(--color-amber)]"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoFocus
+            autoCapitalize="words"
+            autoComplete="name"
+          />
+          {error && <p className="mb-3 text-sm text-red-400">{error}</p>}
 
-        <button
-          className="w-full cursor-pointer rounded-2xl bg-[var(--color-amber)] py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
-          disabled={loading || name.trim().length < 2}
-          onClick={submit}
-        >
-          {loading ? "Saving…" : "Continue"}
-        </button>
+          <button
+            type="submit"
+            className="flex w-full cursor-pointer items-center justify-center rounded-2xl bg-[var(--color-amber)] py-3 font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={loading || name.trim().length < 2}
+          >
+            {loading ? <Dots variant="onDark" /> : "Continue"}
+          </button>
+        </form>
       </div>
     </main>
   );

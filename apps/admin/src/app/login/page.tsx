@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { Dots } from "@/components/Dots";
 
 const COUNTRY_CODE = "+251";
 const LOCAL_NUMBER_LENGTH = 9;
@@ -20,7 +21,9 @@ export default function LoginPage() {
 
   const phone = COUNTRY_CODE + localNumber;
 
-  async function sendCode() {
+  async function sendCode(e: React.FormEvent) {
+    e.preventDefault();
+    if (loading || localNumber.length < LOCAL_NUMBER_LENGTH) return;
     setError(null);
     setLoading(true);
     const { error: otpError } = await supabase.auth.signInWithOtp({ phone });
@@ -32,7 +35,9 @@ export default function LoginPage() {
     setStep("code");
   }
 
-  async function verifyCode() {
+  async function verifyCode(e: React.FormEvent) {
+    e.preventDefault();
+    if (loading || code.length < 6) return;
     setError(null);
     setLoading(true);
     const { error: verifyError } = await supabase.auth.verifyOtp({
@@ -40,11 +45,13 @@ export default function LoginPage() {
       token: code,
       type: "sms",
     });
-    setLoading(false);
     if (verifyError) {
+      setLoading(false);
       setError(verifyError.message);
       return;
     }
+    // Leave loading=true — the dashboard's loading.tsx takes over the moment
+    // navigation starts, so the spinner stays continuous instead of flickering.
     router.replace("/");
     router.refresh();
   }
@@ -67,13 +74,14 @@ export default function LoginPage() {
         </p>
 
         {step === "phone" ? (
-          <>
+          <form onSubmit={sendCode}>
             <div className="mb-4 flex items-center rounded-2xl border border-white/15 bg-white/8 px-4 py-3">
               <span className="mr-3 font-bold text-white">{COUNTRY_CODE}</span>
               <div className="mr-3 h-5 w-px bg-white/20" />
               <input
                 className="w-full bg-transparent text-white outline-none"
                 inputMode="numeric"
+                autoFocus
                 maxLength={LOCAL_NUMBER_LENGTH}
                 value={localNumber}
                 onChange={(e) =>
@@ -83,37 +91,39 @@ export default function LoginPage() {
             </div>
             {error && <p className="mb-3 text-sm text-red-400">{error}</p>}
             <button
+              type="submit"
               className="w-full cursor-pointer rounded-2xl bg-[var(--color-amber)] py-3 font-bold text-[var(--color-navy)] disabled:cursor-not-allowed disabled:opacity-50"
               disabled={loading || localNumber.length < LOCAL_NUMBER_LENGTH}
-              onClick={sendCode}
             >
-              {loading ? "Sending…" : "Send Code"}
+              {loading ? <Dots variant="onAmber" /> : "Send Code"}
             </button>
-          </>
+          </form>
         ) : (
-          <>
+          <form onSubmit={verifyCode}>
             <input
               className="mb-4 w-full rounded-2xl border border-white/15 bg-white/8 px-4 py-3 text-center text-xl tracking-[0.5em] text-white outline-none"
               inputMode="numeric"
+              autoFocus
               maxLength={6}
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
             />
             {error && <p className="mb-3 text-sm text-red-400">{error}</p>}
             <button
+              type="submit"
               className="mb-4 w-full cursor-pointer rounded-2xl bg-[var(--color-amber)] py-3 font-bold text-[var(--color-navy)] disabled:cursor-not-allowed disabled:opacity-50"
               disabled={loading || code.length < 6}
-              onClick={verifyCode}
             >
-              {loading ? "Verifying…" : "Verify"}
+              {loading ? <Dots variant="onAmber" /> : "Verify"}
             </button>
             <button
+              type="button"
               className="w-full cursor-pointer text-center text-sm text-[#B9C4D0]"
               onClick={() => setStep("phone")}
             >
               Use a different number
             </button>
-          </>
+          </form>
         )}
       </div>
     </main>

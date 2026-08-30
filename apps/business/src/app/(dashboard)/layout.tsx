@@ -1,27 +1,27 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SignOutButton } from "@/components/SignOutButton";
 import { ApplyBusinessForm } from "@/components/ApplyBusinessForm";
+import { Sidebar } from "@/components/Sidebar";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
 type Business = {
   id: string;
   name: string;
+  phone: string;
   applicationStatus: "pending" | "approved" | "rejected";
 } | null;
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
-  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
-  if (claimsError || !claimsData?.claims) {
-    redirect("/login");
-  }
-
   const {
     data: { session },
   } = await supabase.auth.getSession();
+
+  if (!session) {
+    redirect("/login");
+  }
 
   const meRes = await fetch(`${API_URL}/businesses/me`, {
     headers: { Authorization: `Bearer ${session?.access_token}` },
@@ -54,17 +54,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="flex items-center justify-between border-b border-gray-200 px-8 py-4">
-        <nav className="flex items-center gap-6">
-          <span className="font-bold text-[var(--color-navy)]">{business.name}</span>
-          <Link href="/" className="text-sm text-[var(--color-slate)] hover:text-[var(--color-navy)]">
-            Products
-          </Link>
-        </nav>
-        <SignOutButton />
-      </header>
-      {children}
+    <div className="flex min-h-screen bg-gray-50">
+      <Sidebar businessName={business.name} phone={business.phone} />
+      <div className="flex-1 overflow-y-auto">{children}</div>
     </div>
   );
 }

@@ -1,60 +1,27 @@
-"use client";
-
-import { useCallback, useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/supabase/server";
+import { RunnersList, type Application } from "./RunnersList";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
-type Application = {
-  id: string;
-  vehicleType: string;
-  applicationStatus: "pending" | "approved" | "rejected";
-  user: { fullName: string | null; phone: string };
-};
-
-export default function RunnersPage() {
-  const supabase = createClient();
-  const [applications, setApplications] = useState<Application[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [actingId, setActingId] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+async function getApplications(): Promise<{ applications: Application[]; error?: string }> {
+  try {
+    const supabase = await createClient();
     const {
       data: { session },
     } = await supabase.auth.getSession();
-    try {
-      const res = await fetch(`${API_URL}/runners/applications?status=pending`, {
-        headers: { Authorization: `Bearer ${session?.access_token}` },
-        cache: "no-store",
-      });
-      if (!res.ok) throw new Error(`API responded with ${res.status}`);
-      setApplications(await res.json());
-    } catch {
-      setError(`Could not reach backend at ${API_URL}`);
-    } finally {
-      setLoading(false);
-    }
-  }, [supabase]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  async function act(id: string, action: "approve" | "reject") {
-    setActingId(id);
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    await fetch(`${API_URL}/runners/applications/${id}/${action}`, {
-      method: "PATCH",
+    const res = await fetch(`${API_URL}/runners/applications?status=pending`, {
       headers: { Authorization: `Bearer ${session?.access_token}` },
+      cache: "no-store",
     });
-    setActingId(null);
-    await load();
+    if (!res.ok) throw new Error(`API responded with ${res.status}`);
+    return { applications: await res.json() };
+  } catch {
+    return { applications: [], error: `Could not reach backend at ${API_URL}` };
   }
+}
+
+export default async function RunnersPage() {
+  const { applications, error } = await getApplications();
 
   return (
     <main className="p-8 max-w-4xl mx-auto w-full">
@@ -69,45 +36,7 @@ export default function RunnersPage() {
         </div>
       )}
 
-      {!loading && !error && applications.length === 0 && (
-        <p className="text-[var(--color-slate)]">No pending applications.</p>
-      )}
-
-      <div className="space-y-2">
-        {applications.map((app) => (
-          <div
-            key={app.id}
-            className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm"
-          >
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[var(--color-navy)] font-bold text-[var(--color-amber)]">
-              {(app.user.fullName ?? app.user.phone)[0]?.toUpperCase()}
-            </div>
-            <div className="flex-1">
-              <p className="font-medium text-[var(--color-navy)]">{app.user.fullName ?? "Unnamed"}</p>
-              <p className="text-sm text-[var(--color-slate)]">{app.user.phone}</p>
-            </div>
-            <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-[var(--color-slate)]">
-              {app.vehicleType}
-            </span>
-            <div className="flex gap-2">
-              <button
-                onClick={() => act(app.id, "approve")}
-                disabled={actingId === app.id}
-                className="cursor-pointer rounded-lg bg-[var(--color-amber)] px-3 py-1.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Approve
-              </button>
-              <button
-                onClick={() => act(app.id, "reject")}
-                disabled={actingId === app.id}
-                className="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-[var(--color-slate)] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Reject
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
+      <RunnersList initialApplications={applications} apiUrl={API_URL} />
     </main>
   );
 }

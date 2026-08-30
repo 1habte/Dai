@@ -8,14 +8,13 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
-  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
-  if (claimsError || !claimsData?.claims) {
-    redirect("/login");
-  }
-
   const {
     data: { session },
   } = await supabase.auth.getSession();
+
+  if (!session) {
+    redirect("/login");
+  }
 
   const meRes = await fetch(`${API_URL}/auth/me`, {
     headers: { Authorization: `Bearer ${session?.access_token}` },

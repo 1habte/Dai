@@ -71,7 +71,10 @@ export default async function DispatchDashboard() {
 
       <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
         {stats.map((s) => (
-          <div key={s.label} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div
+            key={s.label}
+            className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
+          >
             <p className="text-2xl font-bold text-[var(--color-navy)]">{s.value}</p>
             <p className="text-xs text-[var(--color-slate)]">{s.label}</p>
           </div>
@@ -80,11 +83,11 @@ export default async function DispatchDashboard() {
 
       {!error && errands.length === 0 && <p className="text-[var(--color-slate)]">No errands yet.</p>}
 
-      <div className="space-y-2">
+      <div className="space-y-3">
         {errands.map((errand) => (
           <div
             key={errand.id}
-            className="flex items-center justify-between rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm"
+            className="flex items-center justify-between rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm transition-shadow hover:shadow-md"
           >
             <div>
               <p className="font-medium text-[var(--color-navy)]">{errand.type}</p>
