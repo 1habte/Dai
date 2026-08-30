@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Platform, StyleSheet, View } from "react-native";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -19,13 +20,26 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <SafeAreaProvider>
-      <SessionProvider>
-        <RootNavigator />
-      </SessionProvider>
-    </SafeAreaProvider>
+    <View style={styles.webBackdrop}>
+      <View style={styles.webPhoneFrame}>
+        <SafeAreaProvider>
+          <SessionProvider>
+            <RootNavigator />
+          </SessionProvider>
+        </SafeAreaProvider>
+      </View>
+    </View>
   );
 }
+
+// This is a native mobile app — on web (used only for quick UI iteration,
+// not a real target platform) constrain it to a phone-sized column instead
+// of stretching full-bleed across a desktop browser window.
+const styles = StyleSheet.create({
+  webBackdrop:
+    Platform.OS === "web" ? { flex: 1, backgroundColor: "#1C2126", alignItems: "center" } : { flex: 1 },
+  webPhoneFrame: Platform.OS === "web" ? { flex: 1, width: "100%", maxWidth: 430 } : { flex: 1 },
+});
 
 function RootNavigator() {
   const { session, profile, isLoading } = useSession();

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -39,6 +40,7 @@ export default function CompleteProfileScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
+      <Image source={require("../assets/runnr_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
       <Text style={styles.title}>Who should we call you?</Text>
 
       <TextInput
@@ -73,6 +75,12 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.navy,
     justifyContent: "center",
     paddingHorizontal: 28,
+  },
+  mark: {
+    width: 108,
+    height: 108,
+    alignSelf: "center",
+    marginBottom: 24,
   },
   title: { color: COLORS.white, fontSize: 22, fontWeight: "700", marginBottom: 8 },
   subtitle: { color: "#B9C4D0", fontSize: 13, marginBottom: 28 },

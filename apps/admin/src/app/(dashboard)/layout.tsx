@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SignOutButton } from "@/components/SignOutButton";
+import { CompleteProfileForm } from "@/components/CompleteProfileForm";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
@@ -36,6 +37,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </div>
       </main>
     );
+  }
+
+  if (!profile.fullName) {
+    return <CompleteProfileForm />;
   }
 
   return (
