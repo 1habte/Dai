@@ -5,8 +5,8 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../components/BottomNav";
 import { HeroCarousel, type HeroSlide } from "../../components/HeroCarousel";
+import { PillarSheet, type PillarOption } from "../../components/PillarSheet";
 import { useSession } from "../../context/session";
-import { ErrandType } from "../../lib/errands";
 import { Business, listBusinesses } from "../../lib/businesses";
 
 const COLORS = {
@@ -18,15 +18,65 @@ const COLORS = {
   border: "#E4E7EB",
 };
 
-const CATEGORIES: { icon: keyof typeof Ionicons.glyphMap; label: string; type: ErrandType }[] = [
-  { icon: "book-outline", label: "Books", type: "custom_procurement" },
-  { icon: "restaurant-outline", label: "Food", type: "custom_procurement" },
-  { icon: "color-palette-outline", label: "Cosmetics", type: "custom_procurement" },
-  { icon: "document-text-outline", label: "Documents", type: "document_service" },
-  { icon: "laptop-outline", label: "Electronics", type: "custom_procurement" },
-  { icon: "medical-outline", label: "Medicine", type: "custom_procurement" },
-  { icon: "key-outline", label: "Forgotten\nEssentials", type: "forgotten_essentials" },
-  { icon: "ellipsis-horizontal", label: "See More", type: "multi_stop" },
+const PILLARS: {
+  key: string;
+  word: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  options: PillarOption[];
+}[] = [
+  {
+    key: "do",
+    word: "Do",
+    icon: "hammer-outline",
+    options: [
+      {
+        label: "Queue Holding",
+        type: "queue_holding",
+        hint: "e.g. Stand in line at CBE Bole branch",
+      },
+      {
+        label: "Document Copy & Delivery",
+        type: "document_service",
+        hint: "e.g. Print and bind 20 pages, deliver to my office",
+      },
+      {
+        label: "Shoe Polishing",
+        type: "service_dropoff",
+        hint: "e.g. Pick up my black shoes, get them polished",
+      },
+      { label: "Other", type: "multi_stop", hint: "Describe the task" },
+    ],
+  },
+  {
+    key: "find",
+    word: "Find",
+    icon: "search-outline",
+    options: [
+      {
+        label: "Unlisted Market Item",
+        type: "custom_procurement",
+        hint: "e.g. Berbere spice mix from Merkato",
+      },
+      {
+        label: "Informal Shop or Pharmacy",
+        type: "custom_procurement",
+        hint: "e.g. A specific medicine from a local pharmacy",
+      },
+      { label: "Other", type: "custom_procurement", hint: "Describe what you need" },
+    ],
+  },
+  {
+    key: "send",
+    word: "Send",
+    icon: "paper-plane-outline",
+    options: [
+      {
+        label: "Send a Parcel",
+        type: "parcel_transport",
+        hint: "e.g. Deliver keys to my friend in Bole",
+      },
+    ],
+  },
 ];
 
 function useFadeIn(delay: number) {
@@ -79,6 +129,7 @@ export default function HomeScreen() {
   const ctaAnim = useFadeIn(260);
   const [query, setQuery] = useState("");
   const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [openPillarKey, setOpenPillarKey] = useState<string | null>(null);
 
   useEffect(() => {
     listBusinesses()
@@ -90,6 +141,21 @@ export default function HomeScreen() {
     if (!query.trim()) return;
     router.push({ pathname: "/new-errand", params: { query: query.trim() } });
   }
+
+  function goToOption(option: PillarOption) {
+    setOpenPillarKey(null);
+    router.push({ pathname: "/new-errand", params: { type: option.type, hint: option.hint } });
+  }
+
+  function pressPillar(pillar: (typeof PILLARS)[number]) {
+    if (pillar.options.length === 1) {
+      goToOption(pillar.options[0]);
+    } else {
+      setOpenPillarKey(pillar.key);
+    }
+  }
+
+  const openPillar = PILLARS.find((p) => p.key === openPillarKey);
 
   return (
     <View style={styles.container}>
@@ -165,27 +231,24 @@ export default function HomeScreen() {
 
         <Animated.View style={categoriesAnim}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Categories</Text>
+            <Text style={styles.sectionTitle}>What do you need done?</Text>
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.categoryRail}
-          >
-            {CATEGORIES.map((c) => (
+          <View style={styles.pillarRow}>
+            {PILLARS.map((pillar) => (
               <Pressable
-                key={c.label}
-                style={styles.categoryCard}
-                onPress={() => router.push({ pathname: "/new-errand", params: { type: c.type } })}
+                key={pillar.key}
+                style={styles.pillarCard}
+                onPress={() => pressPillar(pillar)}
               >
-                <View style={styles.categoryIconWrap}>
-                  <Ionicons name={c.icon} size={22} color={COLORS.navy} />
+                <View style={styles.pillarIconWrap}>
+                  <Ionicons name={pillar.icon} size={22} color={COLORS.amber} />
                 </View>
-                <Text style={styles.categoryLabel}>{c.label}</Text>
+                <Text style={styles.pillarBrand}>RUNNR</Text>
+                <Text style={styles.pillarWord}>{pillar.word}</Text>
               </Pressable>
             ))}
-          </ScrollView>
+          </View>
         </Animated.View>
 
         <Animated.View style={ctaAnim}>
@@ -197,6 +260,14 @@ export default function HomeScreen() {
       </ScrollView>
 
       <BottomNav active="home" />
+
+      <PillarSheet
+        visible={!!openPillar}
+        title={openPillar ? `RUNNR ${openPillar.word}` : ""}
+        options={openPillar?.options ?? []}
+        onSelect={goToOption}
+        onClose={() => setOpenPillarKey(null)}
+      />
     </View>
   );
 }
@@ -257,19 +328,28 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   shopName: { color: COLORS.navy, fontSize: 10, fontWeight: "600", textAlign: "center" },
-  categoryRail: { gap: 14, paddingBottom: 4, marginBottom: 16 },
-  categoryCard: { width: 68, alignItems: "center", gap: 6 },
-  categoryIconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
+  pillarRow: { flexDirection: "row", gap: 12, marginBottom: 16 },
+  pillarCard: {
+    flex: 1,
+    alignItems: "center",
     backgroundColor: COLORS.white,
     borderWidth: 1,
     borderColor: COLORS.border,
+    borderRadius: 18,
+    paddingVertical: 18,
+    gap: 4,
+  },
+  pillarIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "rgba(254,86,1,0.12)",
     alignItems: "center",
     justifyContent: "center",
+    marginBottom: 6,
   },
-  categoryLabel: { color: COLORS.navy, fontSize: 10, fontWeight: "600", textAlign: "center" },
+  pillarBrand: { color: COLORS.navy, fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
+  pillarWord: { color: COLORS.amber, fontSize: 16, fontWeight: "800" },
   requestButton: {
     flexDirection: "row",
     alignItems: "center",

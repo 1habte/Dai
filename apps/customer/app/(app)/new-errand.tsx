@@ -28,7 +28,7 @@ const COLORS = {
 const ADDIS_ABABA_CENTER = { lat: 9.005, lng: 38.7635 };
 
 export default function NewErrandScreen() {
-  const params = useLocalSearchParams<{ type?: ErrandType; query?: string }>();
+  const params = useLocalSearchParams<{ type?: ErrandType; query?: string; hint?: string }>();
   const [type, setType] = useState<ErrandType>(params.type ?? "custom_procurement");
   const [description, setDescription] = useState(params.query ?? "");
   const [address, setAddress] = useState("");
@@ -91,6 +91,7 @@ export default function NewErrandScreen() {
         <Text style={styles.label}>Tell us what you need</Text>
         <TextInput
           style={styles.textArea}
+          placeholder={params.hint}
           placeholderTextColor="#9AA6B2"
           multiline
           numberOfLines={4}
