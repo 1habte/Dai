@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Business, createBusinessOrder, getBusiness } from "../../../lib/businesses";
 import { useSession } from "../../../context/session";
 import { LoadingDots } from "../../../components/LoadingDots";
@@ -22,6 +23,7 @@ const COLORS = {
 const ADDIS_ABABA_CENTER = { lat: 9.005, lng: 38.7635 };
 
 export default function BusinessDetailScreen() {
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile } = useSession();
   const [business, setBusiness] = useState<Business | null>(null);
@@ -135,7 +137,7 @@ export default function BusinessDetailScreen() {
       )}
 
       {items.length > 0 && (
-        <View style={styles.footer}>
+        <View style={[styles.footer, { paddingBottom: 20 + insets.bottom }]}>
           {error && <Text style={styles.footerError}>{error}</Text>}
           <Pressable style={styles.orderButton} onPress={placeOrder} disabled={placing}>
             {placing ? (

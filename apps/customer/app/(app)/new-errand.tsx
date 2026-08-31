@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ErrandType, PILLARS, createErrand } from "../../lib/errands";
 import { LoadingDots } from "../../components/LoadingDots";
 import { ScreenHeader } from "../../components/ScreenHeader";
@@ -29,6 +30,7 @@ const COLORS = {
 const ADDIS_ABABA_CENTER = { lat: 9.005, lng: 38.7635 };
 
 export default function NewErrandScreen() {
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ pillar?: string; type?: ErrandType; query?: string }>();
 
   const pillar = PILLARS.find((p) => p.key === params.pillar) ?? PILLARS.find((p) => p.key === "find")!;
@@ -148,7 +150,7 @@ export default function NewErrandScreen() {
         {error && <Text style={styles.error}>{error}</Text>}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: 20 + insets.bottom }]}>
         <Pressable
           style={[styles.submitButton, !canSubmit && styles.submitButtonDisabled]}
           onPress={submit}
