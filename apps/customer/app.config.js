@@ -48,7 +48,12 @@ module.exports = {
           },
         },
       ],
-      [
+      // Omitted entirely (rather than included with an undefined token)
+      // until RNMAPBOX_MAPS_DOWNLOAD_TOKEN is actually set — with the
+      // plugin present but no token, Gradle can't resolve the native
+      // Mapbox dependency and the whole Android build fails, not just
+      // map features.
+      process.env.RNMAPBOX_MAPS_DOWNLOAD_TOKEN && [
         "@rnmapbox/maps",
         {
           // Only needed to download the native Mapbox SDK at build time —
@@ -57,6 +62,6 @@ module.exports = {
           RNMapboxMapsDownloadToken: process.env.RNMAPBOX_MAPS_DOWNLOAD_TOKEN,
         },
       ],
-    ],
+    ].filter(Boolean),
   },
 };
