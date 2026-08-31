@@ -13,14 +13,83 @@ export type ErrandType =
   | "multi_stop"
   | "business_order";
 
-export const ERRAND_TYPES: { value: ErrandType; label: string }[] = [
-  { value: "custom_procurement", label: "Find & Buy" },
-  { value: "forgotten_essentials", label: "Forgotten Item" },
-  { value: "parcel_transport", label: "Parcel" },
-  { value: "document_service", label: "Print / Copy" },
-  { value: "queue_holding", label: "Queue Holding" },
-  { value: "service_dropoff", label: "Service Drop-off" },
-  { value: "multi_stop", label: "Multi-Stop" },
+export interface PillarOption {
+  label: string;
+  type: ErrandType;
+  hint: string;
+}
+
+export interface Pillar {
+  key: "do" | "find" | "send";
+  word: string;
+  tagline: string;
+  icon: "hammer-outline" | "search-outline" | "paper-plane-outline";
+  options: PillarOption[];
+}
+
+// The three top-level entry points on Home, replacing the old flat grid of
+// 8 item categories (Books, Food, Cosmetics, ...) that all funneled into the
+// same handful of backend types anyway. Grouped by job type instead, since
+// that's what actually determines how each request should be fulfilled and
+// (eventually) priced — see the admin Pricing page for what's real today.
+export const PILLARS: Pillar[] = [
+  {
+    key: "do",
+    word: "Do",
+    tagline: "Send someone to do it",
+    icon: "hammer-outline",
+    options: [
+      {
+        label: "Queue Holding",
+        type: "queue_holding",
+        hint: "e.g. Stand in line at CBE Bole branch",
+      },
+      {
+        label: "Document Copy & Delivery",
+        type: "document_service",
+        hint: "e.g. Print and bind 20 pages, deliver to my office",
+      },
+      {
+        label: "Shoe Polishing",
+        type: "service_dropoff",
+        hint: "e.g. Pick up my black shoes, get them polished",
+      },
+      { label: "Other Task", type: "multi_stop", hint: "Describe the task" },
+    ],
+  },
+  {
+    key: "find",
+    word: "Find",
+    tagline: "Buy it from anywhere",
+    icon: "search-outline",
+    options: [
+      {
+        label: "Unlisted Market Item",
+        type: "custom_procurement",
+        hint: "e.g. Berbere spice mix from Merkato",
+      },
+      {
+        label: "Informal Shop or Pharmacy",
+        type: "custom_procurement",
+        hint: "e.g. A specific medicine from a local pharmacy",
+      },
+      { label: "Forgotten Item", type: "forgotten_essentials", hint: "e.g. My keys from home" },
+      { label: "Other", type: "custom_procurement", hint: "Describe what you need" },
+    ],
+  },
+  {
+    key: "send",
+    word: "Send",
+    tagline: "Get it from A to B",
+    icon: "paper-plane-outline",
+    options: [
+      {
+        label: "Send a Parcel",
+        type: "parcel_transport",
+        hint: "e.g. Deliver keys to my friend in Bole",
+      },
+    ],
+  },
 ];
 
 // Matches the backend's CreateErrandDto exactly — apps/backend/src/errands/dto/create-errand.dto.ts.

@@ -5,8 +5,8 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../components/BottomNav";
 import { HeroCarousel, type HeroSlide } from "../../components/HeroCarousel";
-import { PillarSheet, type PillarOption } from "../../components/PillarSheet";
 import { useSession } from "../../context/session";
+import { PILLARS, type Pillar } from "../../lib/errands";
 import { Business, listBusinesses } from "../../lib/businesses";
 
 const COLORS = {
@@ -17,67 +17,6 @@ const COLORS = {
   bg: "#F6F7F9",
   border: "#E4E7EB",
 };
-
-const PILLARS: {
-  key: string;
-  word: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  options: PillarOption[];
-}[] = [
-  {
-    key: "do",
-    word: "Do",
-    icon: "hammer-outline",
-    options: [
-      {
-        label: "Queue Holding",
-        type: "queue_holding",
-        hint: "e.g. Stand in line at CBE Bole branch",
-      },
-      {
-        label: "Document Copy & Delivery",
-        type: "document_service",
-        hint: "e.g. Print and bind 20 pages, deliver to my office",
-      },
-      {
-        label: "Shoe Polishing",
-        type: "service_dropoff",
-        hint: "e.g. Pick up my black shoes, get them polished",
-      },
-      { label: "Other", type: "multi_stop", hint: "Describe the task" },
-    ],
-  },
-  {
-    key: "find",
-    word: "Find",
-    icon: "search-outline",
-    options: [
-      {
-        label: "Unlisted Market Item",
-        type: "custom_procurement",
-        hint: "e.g. Berbere spice mix from Merkato",
-      },
-      {
-        label: "Informal Shop or Pharmacy",
-        type: "custom_procurement",
-        hint: "e.g. A specific medicine from a local pharmacy",
-      },
-      { label: "Other", type: "custom_procurement", hint: "Describe what you need" },
-    ],
-  },
-  {
-    key: "send",
-    word: "Send",
-    icon: "paper-plane-outline",
-    options: [
-      {
-        label: "Send a Parcel",
-        type: "parcel_transport",
-        hint: "e.g. Deliver keys to my friend in Bole",
-      },
-    ],
-  },
-];
 
 function useFadeIn(delay: number) {
   const value = useRef(new Animated.Value(0)).current;
@@ -104,21 +43,53 @@ const HERO_SLIDES: HeroSlide[] = [
     icon: "flash-outline",
     headline: "We find it.\nWe buy it.\nWe deliver it.",
     ctaLabel: "Order Now",
-    onPress: () => router.push("/new-errand"),
+    onPress: () => router.push({ pathname: "/new-errand", params: { pillar: "find" } }),
   },
   {
     icon: "sparkles-outline",
     headline: "Shoes need polishing?\nWe'll handle it.",
     ctaLabel: "Get Started",
-    onPress: () => router.push({ pathname: "/new-errand", params: { type: "service_dropoff" } }),
+    onPress: () =>
+      router.push({
+        pathname: "/new-errand",
+        params: { pillar: "do", type: "service_dropoff" },
+      }),
   },
   {
     icon: "basket-outline",
     headline: "Need groceries or\nmedicine fast?",
     ctaLabel: "Order Now",
-    onPress: () => router.push({ pathname: "/new-errand", params: { type: "custom_procurement" } }),
+    onPress: () => router.push({ pathname: "/new-errand", params: { pillar: "find" } }),
   },
 ];
+
+function PillarCard({ pillar, onPress }: { pillar: Pillar; onPress: () => void }) {
+  const scale = useRef(new Animated.Value(1)).current;
+
+  function pressIn() {
+    Animated.spring(scale, { toValue: 0.94, useNativeDriver: true, speed: 40, bounciness: 6 }).start();
+  }
+  function pressOut() {
+    Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 20, bounciness: 10 }).start();
+  }
+
+  return (
+    <Animated.View style={[styles.pillarCardWrap, { transform: [{ scale }] }]}>
+      <Pressable
+        style={styles.pillarCard}
+        onPress={onPress}
+        onPressIn={pressIn}
+        onPressOut={pressOut}
+      >
+        <View style={styles.pillarIconWrap}>
+          <Ionicons name={pillar.icon} size={24} color={COLORS.amber} />
+        </View>
+        <Text style={styles.pillarBrand}>RUNNR</Text>
+        <Text style={styles.pillarWord}>{pillar.word}</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -129,7 +100,6 @@ export default function HomeScreen() {
   const ctaAnim = useFadeIn(260);
   const [query, setQuery] = useState("");
   const [businesses, setBusinesses] = useState<Business[]>([]);
-  const [openPillarKey, setOpenPillarKey] = useState<string | null>(null);
 
   useEffect(() => {
     listBusinesses()
@@ -139,23 +109,8 @@ export default function HomeScreen() {
 
   function runSearch() {
     if (!query.trim()) return;
-    router.push({ pathname: "/new-errand", params: { query: query.trim() } });
+    router.push({ pathname: "/new-errand", params: { pillar: "find", query: query.trim() } });
   }
-
-  function goToOption(option: PillarOption) {
-    setOpenPillarKey(null);
-    router.push({ pathname: "/new-errand", params: { type: option.type, hint: option.hint } });
-  }
-
-  function pressPillar(pillar: (typeof PILLARS)[number]) {
-    if (pillar.options.length === 1) {
-      goToOption(pillar.options[0]);
-    } else {
-      setOpenPillarKey(pillar.key);
-    }
-  }
-
-  const openPillar = PILLARS.find((p) => p.key === openPillarKey);
 
   return (
     <View style={styles.container}>
@@ -182,7 +137,7 @@ export default function HomeScreen() {
             <Ionicons name="search-outline" size={17} color={COLORS.slate} />
             <TextInput
               style={styles.searchInput}
-              placeholder="What do you need? e.g. a phone charger..."
+              placeholder="What do you need?"
               placeholderTextColor="#9AA6B2"
               value={query}
               onChangeText={setQuery}
@@ -236,23 +191,20 @@ export default function HomeScreen() {
 
           <View style={styles.pillarRow}>
             {PILLARS.map((pillar) => (
-              <Pressable
+              <PillarCard
                 key={pillar.key}
-                style={styles.pillarCard}
-                onPress={() => pressPillar(pillar)}
-              >
-                <View style={styles.pillarIconWrap}>
-                  <Ionicons name={pillar.icon} size={22} color={COLORS.amber} />
-                </View>
-                <Text style={styles.pillarBrand}>RUNNR</Text>
-                <Text style={styles.pillarWord}>{pillar.word}</Text>
-              </Pressable>
+                pillar={pillar}
+                onPress={() => router.push({ pathname: "/new-errand", params: { pillar: pillar.key } })}
+              />
             ))}
           </View>
         </Animated.View>
 
         <Animated.View style={ctaAnim}>
-          <Pressable style={styles.requestButton} onPress={() => router.push("/new-errand")}>
+          <Pressable
+            style={styles.requestButton}
+            onPress={() => router.push({ pathname: "/new-errand", params: { pillar: "find" } })}
+          >
             <Text style={styles.requestButtonText}>Make a Request</Text>
             <Ionicons name="arrow-forward" size={16} color={COLORS.white} />
           </Pressable>
@@ -260,14 +212,6 @@ export default function HomeScreen() {
       </ScrollView>
 
       <BottomNav active="home" />
-
-      <PillarSheet
-        visible={!!openPillar}
-        title={openPillar ? `RUNNR ${openPillar.word}` : ""}
-        options={openPillar?.options ?? []}
-        onSelect={goToOption}
-        onClose={() => setOpenPillarKey(null)}
-      />
     </View>
   );
 }
@@ -329,27 +273,32 @@ const styles = StyleSheet.create({
   },
   shopName: { color: COLORS.navy, fontSize: 10, fontWeight: "600", textAlign: "center" },
   pillarRow: { flexDirection: "row", gap: 12, marginBottom: 16 },
+  pillarCardWrap: { flex: 1 },
   pillarCard: {
-    flex: 1,
     alignItems: "center",
     backgroundColor: COLORS.white,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 18,
-    paddingVertical: 18,
+    paddingVertical: 20,
     gap: 4,
+    shadowColor: "#0B1B2B",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 2,
   },
   pillarIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 48,
+    height: 48,
+    borderRadius: 15,
     backgroundColor: "rgba(254,86,1,0.12)",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 6,
+    marginBottom: 8,
   },
-  pillarBrand: { color: COLORS.navy, fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
-  pillarWord: { color: COLORS.amber, fontSize: 16, fontWeight: "800" },
+  pillarBrand: { color: COLORS.navy, fontSize: 10, fontWeight: "800", letterSpacing: 0.6 },
+  pillarWord: { color: COLORS.amber, fontSize: 17, fontWeight: "800" },
   requestButton: {
     flexDirection: "row",
     alignItems: "center",

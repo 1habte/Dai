@@ -9,8 +9,9 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { ERRAND_TYPES, ErrandType, createErrand } from "../../lib/errands";
+import { ErrandType, PILLARS, createErrand } from "../../lib/errands";
 import { LoadingDots } from "../../components/LoadingDots";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
@@ -28,14 +29,20 @@ const COLORS = {
 const ADDIS_ABABA_CENTER = { lat: 9.005, lng: 38.7635 };
 
 export default function NewErrandScreen() {
-  const params = useLocalSearchParams<{ type?: ErrandType; query?: string; hint?: string }>();
-  const [type, setType] = useState<ErrandType>(params.type ?? "custom_procurement");
+  const params = useLocalSearchParams<{ pillar?: string; type?: ErrandType; query?: string }>();
+
+  const pillar = PILLARS.find((p) => p.key === params.pillar) ?? PILLARS.find((p) => p.key === "find")!;
+  const initialOption =
+    pillar.options.find((o) => o.type === params.type) ?? pillar.options[0];
+
+  const [selectedLabel, setSelectedLabel] = useState(initialOption.label);
   const [description, setDescription] = useState(params.query ?? "");
   const [address, setAddress] = useState("");
   const [maxBudgetEtb, setMaxBudgetEtb] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const selectedOption = pillar.options.find((o) => o.label === selectedLabel) ?? initialOption;
   const canSubmit = description.trim().length > 0 && address.trim().length > 0 && !loading;
 
   async function submit() {
@@ -43,7 +50,7 @@ export default function NewErrandScreen() {
     setLoading(true);
     try {
       const errand = await createErrand({
-        type,
+        type: selectedOption.type,
         inputs: [{ kind: "text", content: description.trim() }],
         stops: [
           {
@@ -69,29 +76,51 @@ export default function NewErrandScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <ScreenHeader title="New Errand" fallbackHref="/" />
+      <ScreenHeader title={`RUNNR ${pillar.word}`} fallbackHref="/" />
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <Text style={styles.label}>What kind of errand?</Text>
-        <View style={styles.chipRow}>
-          {ERRAND_TYPES.map((t) => {
-            const active = t.value === type;
-            return (
-              <Pressable
-                key={t.value}
-                onPress={() => setType(t.value)}
-                style={[styles.chip, active && styles.chipActive]}
-              >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>{t.label}</Text>
-              </Pressable>
-            );
-          })}
+        <View style={styles.pillarBanner}>
+          <View style={styles.pillarIconWrap}>
+            <Ionicons name={pillar.icon} size={20} color={COLORS.amber} />
+          </View>
+          <Text style={styles.pillarTagline}>{pillar.tagline}</Text>
         </View>
+
+        {pillar.options.length > 1 && (
+          <>
+            <Text style={styles.label}>What kind of {pillar.word.toLowerCase()}?</Text>
+            <View style={styles.optionList}>
+              {pillar.options.map((option, i) => {
+                const active = option.label === selectedOption.label;
+                return (
+                  <Pressable
+                    key={option.label}
+                    onPress={() => setSelectedLabel(option.label)}
+                    style={[
+                      styles.optionRow,
+                      i === pillar.options.length - 1 && styles.optionRowLast,
+                      active && styles.optionRowActive,
+                    ]}
+                  >
+                    <Text style={[styles.optionLabel, active && styles.optionLabelActive]}>
+                      {option.label}
+                    </Text>
+                    <Ionicons
+                      name={active ? "radio-button-on" : "radio-button-off"}
+                      size={20}
+                      color={active ? COLORS.amber : "#C7CDD3"}
+                    />
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        )}
 
         <Text style={styles.label}>Tell us what you need</Text>
         <TextInput
           style={styles.textArea}
-          placeholder={params.hint}
+          placeholder={selectedOption.hint}
           placeholderTextColor="#9AA6B2"
           multiline
           numberOfLines={4}
@@ -139,6 +168,26 @@ export default function NewErrandScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   scroll: { padding: 20, paddingBottom: 32 },
+  pillarBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 20,
+  },
+  pillarIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "rgba(254,86,1,0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pillarTagline: { flex: 1, color: COLORS.navy, fontSize: 14, fontWeight: "700" },
   label: {
     color: COLORS.slate,
     fontSize: 11,
@@ -148,18 +197,27 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     marginTop: 6,
   },
-  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
-  chip: {
+  optionList: {
     backgroundColor: COLORS.white,
-    borderWidth: 1.5,
+    borderRadius: 14,
+    borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 999,
-    paddingVertical: 9,
-    paddingHorizontal: 15,
+    overflow: "hidden",
+    marginBottom: 20,
   },
-  chipActive: { backgroundColor: COLORS.navy, borderColor: COLORS.navy },
-  chipText: { color: COLORS.navy, fontSize: 12, fontWeight: "600" },
-  chipTextActive: { color: COLORS.white },
+  optionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  optionRowLast: { borderBottomWidth: 0 },
+  optionRowActive: { backgroundColor: "rgba(254,86,1,0.06)" },
+  optionLabel: { color: COLORS.navy, fontSize: 13.5, fontWeight: "600" },
+  optionLabelActive: { fontWeight: "700" },
   textArea: {
     backgroundColor: COLORS.white,
     borderWidth: 1,

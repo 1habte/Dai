@@ -5,6 +5,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionProvider, useSession } from "../context/session";
 import { BootSplash } from "../components/BootSplash";
+import { ConnectionErrorScreen } from "../components/ConnectionErrorScreen";
 
 // The native splash can only safely show the mark (see splash.png / app.json)
 // — Android's splash rendering silently crops anything wider, regardless of
@@ -46,7 +47,7 @@ const styles = StyleSheet.create({
 });
 
 function RootNavigator() {
-  const { session, profile, isLoading } = useSession();
+  const { session, profile, isLoading, profileLoadFailed, retryProfileLoad } = useSession();
   const [minBootPassed, setMinBootPassed] = useState(false);
 
   useEffect(() => {
@@ -57,6 +58,14 @@ function RootNavigator() {
   const ready = !isLoading && minBootPassed;
 
   if (!ready) return <BootSplash />;
+
+  // A real, signed-in session whose profile we couldn't confirm after
+  // retrying — never guess this means "no name saved yet" (that used to
+  // misroute existing users to complete-profile). Offer a manual retry
+  // instead of silently picking a wrong answer.
+  if (session && !profile && profileLoadFailed) {
+    return <ConnectionErrorScreen onRetry={retryProfileLoad} />;
+  }
 
   const hasCompleteProfile = !!profile?.fullName;
 

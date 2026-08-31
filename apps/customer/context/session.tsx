@@ -17,7 +17,13 @@ const SessionContext = createContext<{
   session: Session | null;
   profile: Profile | null;
   isLoading: boolean;
+  // True only once we've exhausted retries trying to load a real profile for
+  // a real session — distinct from profile simply being null, which used to
+  // also mean "not loaded yet" and "confirmed no profile" at the same time,
+  // silently misrouting to complete-profile whenever a fetch merely failed.
+  profileLoadFailed: boolean;
   refreshProfile: () => Promise<void>;
+  retryProfileLoad: () => Promise<void>;
   signOut: () => Promise<void>;
 } | null>(null);
 
@@ -27,20 +33,39 @@ export function useSession() {
   return value;
 }
 
+// getSession() can trigger a network call to refresh an expired token, and
+// that call has no built-in timeout — if it hangs, the whole boot sequence
+// never proceeds and the boot screen sits there indefinitely. Every other
+// network call in this app already goes through timedFetch's 25s bound;
+// this gives getSession() the same protection.
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timed out")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 export function SessionProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [profileLoadFailed, setProfileLoadFailed] = useState(false);
 
   // Throws on failure — callers decide what a failed refresh means for them.
-  // A silent "treat any failure as no profile" here previously misrouted
-  // users to complete-profile whenever the request merely timed out (e.g.
-  // a cold Render instance taking longer than the request timeout to wake
-  // up), even for accounts that already had a saved name.
   const refreshProfile = useCallback(async () => {
     const data = await apiGet<Profile>("/auth/me");
     // Prisma serializes Decimal fields as strings over JSON.
     setProfile({ ...data, walletBalanceEtb: Number(data.walletBalanceEtb) });
+    setProfileLoadFailed(false);
   }, []);
 
   // The backend may be a cold, sleeping free-tier instance — the first
@@ -63,16 +88,28 @@ export function SessionProvider({ children }: PropsWithChildren) {
     }
   }, [refreshProfile]);
 
+  const retryProfileLoad = useCallback(async () => {
+    setProfileLoadFailed(false);
+    try {
+      await refreshProfileWithRetry();
+    } catch {
+      setProfileLoadFailed(true);
+    }
+  }, [refreshProfileWithRetry]);
+
   useEffect(() => {
     (async () => {
       try {
-        const { data } = await supabase.auth.getSession();
+        const { data } = await withTimeout(supabase.auth.getSession(), 15000);
         setSession(data.session);
         if (data.session) {
           try {
             await refreshProfileWithRetry();
           } catch {
-            setProfile(null);
+            // A real failure, not "no profile yet" — surfaced explicitly so
+            // the UI can offer a retry instead of silently guessing this
+            // means the user has never set a name.
+            setProfileLoadFailed(true);
           }
         }
       } catch {
@@ -86,18 +123,14 @@ export function SessionProvider({ children }: PropsWithChildren) {
     const { data: listener } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
       setSession(newSession);
       if (newSession) {
-        // A failure here shouldn't wipe out an already-loaded, valid
-        // profile from an earlier successful fetch — but if there's no
-        // profile loaded yet (a fresh sign-in), retrying is exactly what
-        // prevents a cold backend from stranding the user on
-        // complete-profile despite already having a saved name.
         try {
           await refreshProfileWithRetry();
         } catch {
-          // ignore — see comment above
+          setProfileLoadFailed(true);
         }
       } else {
         setProfile(null);
+        setProfileLoadFailed(false);
       }
     });
 
@@ -110,7 +143,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
         session,
         profile,
         isLoading,
+        profileLoadFailed,
         refreshProfile,
+        retryProfileLoad,
         signOut: async () => {
           await supabase.auth.signOut();
         },
