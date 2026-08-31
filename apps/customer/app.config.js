@@ -34,9 +34,15 @@ module.exports = {
       [
         "expo-splash-screen",
         {
-          // No image at all — a blank screen in the same color BootSplash
-          // opens with, so the big mark simply appears the instant JS
-          // mounts instead of a small native mark flashing first.
+          // Fully transparent, not omitted — the plugin's Android resource
+          // generation still emits XML referencing a "splashscreen_logo"
+          // drawable even with no image configured, but never creates the
+          // actual file, which fails resource linking at build time
+          // ("resource drawable/splashscreen_logo ... not found"). A real
+          // (invisible) image keeps that generation valid while still
+          // rendering as a blank screen in BootSplash's own background
+          // color, so the big mark appears with no visible logo before it.
+          image: "./assets/splash_blank.png",
           backgroundColor: "#FDF8F0",
         },
       ],
