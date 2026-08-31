@@ -43,25 +43,36 @@ export function SessionProvider({ children }: PropsWithChildren) {
     setProfile({ ...data, walletBalanceEtb: Number(data.walletBalanceEtb) });
   }, []);
 
+  // The backend may be a cold, sleeping free-tier instance — the first
+  // request's 25s timeout may itself be what finishes waking it up, so a
+  // second attempt should land on an already-warm instance and come back
+  // fast. Two attempts, not more: each one can take the full 25s, so this
+  // is already a ~50s worst case. Used both on initial boot AND on every
+  // fresh sign-in — a sign-in that hits a cold backend on its one-and-only
+  // attempt used to leave an existing user's real profile stuck unloaded,
+  // misrouting them to complete-profile as if they were brand new.
+  const refreshProfileWithRetry = useCallback(async () => {
+    const attempts = 2;
+    for (let i = 0; i < attempts; i++) {
+      try {
+        await refreshProfile();
+        return;
+      } catch {
+        if (i === attempts - 1) throw new Error("refreshProfileWithRetry exhausted");
+      }
+    }
+  }, [refreshProfile]);
+
   useEffect(() => {
     (async () => {
       try {
         const { data } = await supabase.auth.getSession();
         setSession(data.session);
         if (data.session) {
-          // The backend may be a cold, sleeping free-tier instance — the
-          // first request's 25s timeout may itself be what finishes waking
-          // it up, so a second attempt should land on an already-warm
-          // instance and come back fast. Two attempts, not more: each one
-          // can take the full 25s, so this is already a ~50s worst case.
-          const attempts = 2;
-          for (let i = 0; i < attempts; i++) {
-            try {
-              await refreshProfile();
-              break;
-            } catch {
-              if (i === attempts - 1) setProfile(null);
-            }
+          try {
+            await refreshProfileWithRetry();
+          } catch {
+            setProfile(null);
           }
         }
       } catch {
@@ -75,11 +86,13 @@ export function SessionProvider({ children }: PropsWithChildren) {
     const { data: listener } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
       setSession(newSession);
       if (newSession) {
-        // A transient failure here shouldn't wipe out an already-loaded,
-        // valid profile — just leave it as-is and let the next successful
-        // refresh (or a user action) correct it.
+        // A failure here shouldn't wipe out an already-loaded, valid
+        // profile from an earlier successful fetch — but if there's no
+        // profile loaded yet (a fresh sign-in), retrying is exactly what
+        // prevents a cold backend from stranding the user on
+        // complete-profile despite already having a saved name.
         try {
-          await refreshProfile();
+          await refreshProfileWithRetry();
         } catch {
           // ignore — see comment above
         }
@@ -89,7 +102,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     });
 
     return () => listener.subscription.unsubscribe();
-  }, [refreshProfile]);
+  }, [refreshProfileWithRetry]);
 
   return (
     <SessionContext
