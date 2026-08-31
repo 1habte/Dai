@@ -1,5 +1,6 @@
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../components/BottomNav";
 import { useSession } from "../../context/session";
 
@@ -13,11 +14,12 @@ const COLORS = {
 };
 
 export default function WalletScreen() {
+  const insets = useSafeAreaInsets();
   const { profile } = useSession();
 
   return (
     <View style={styles.container}>
-      <View style={styles.scroll}>
+      <View style={[styles.scroll, { paddingTop: 20 + insets.top }]}>
         <Text style={styles.title}>Wallet</Text>
 
         <View style={styles.balanceCard}>
@@ -48,7 +50,7 @@ export default function WalletScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { padding: 20, flex: 1 },
+  scroll: { paddingHorizontal: 20, paddingBottom: 20, flex: 1 },
   title: { color: COLORS.navy, fontSize: 19, fontWeight: "800", marginBottom: 18 },
   balanceCard: {
     backgroundColor: COLORS.navy,

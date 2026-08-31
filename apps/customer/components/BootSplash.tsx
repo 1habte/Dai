@@ -9,18 +9,34 @@ const ORIGINAL_WIDTH = 942;
 const MARK_HEIGHT = 362;
 const WORDMARK_HEIGHT = 215;
 
+// The mark holds alone for this long before the wordmark + tagline start
+// writing themselves in — keep _layout.tsx's MIN_BOOT_MS comfortably above
+// REVEAL_DELAY_MS + REVEAL_DURATION_MS or the screen can get swapped away
+// mid-reveal.
+const REVEAL_DELAY_MS = 2000;
+const REVEAL_DURATION_MS = 550;
+
 export function BootSplash() {
   const { width: screenWidth } = useWindowDimensions();
   const wordmarkOpacity = useRef(new Animated.Value(0)).current;
+  const wordmarkTranslateY = useRef(new Animated.Value(8)).current;
 
   useEffect(() => {
-    Animated.timing(wordmarkOpacity, {
-      toValue: 1,
-      duration: 380,
-      delay: 450,
-      useNativeDriver: true,
-    }).start();
-  }, [wordmarkOpacity]);
+    Animated.parallel([
+      Animated.timing(wordmarkOpacity, {
+        toValue: 1,
+        duration: REVEAL_DURATION_MS,
+        delay: REVEAL_DELAY_MS,
+        useNativeDriver: true,
+      }),
+      Animated.timing(wordmarkTranslateY, {
+        toValue: 0,
+        duration: REVEAL_DURATION_MS,
+        delay: REVEAL_DELAY_MS,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [wordmarkOpacity, wordmarkTranslateY]);
 
   const lockupWidth = screenWidth * 0.72;
   const scale = lockupWidth / ORIGINAL_WIDTH;
@@ -39,6 +55,7 @@ export function BootSplash() {
             width: lockupWidth,
             height: WORDMARK_HEIGHT * scale,
             opacity: wordmarkOpacity,
+            transform: [{ translateY: wordmarkTranslateY }],
           }}
           resizeMode="contain"
         />

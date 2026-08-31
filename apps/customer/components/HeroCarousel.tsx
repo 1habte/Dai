@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Image,
+  ImageBackground,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
@@ -56,12 +56,14 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
           scrollEventThrottle={16}
         >
           {slides.map((slide, i) => (
-            <View key={i} style={[styles.slide, { width: cardWidth }]}>
-              <Image
-                source={require("../assets/runner_holding_a_box.jpg")}
-                style={StyleSheet.absoluteFill}
-                resizeMode="cover"
-              />
+            <ImageBackground
+              key={i}
+              source={require("../assets/runner_holding_a_box.jpg")}
+              style={[styles.slide, { width: cardWidth }]}
+              imageStyle={styles.slideImage}
+              resizeMode="cover"
+            >
+              <View style={styles.overlay} />
               <View style={styles.content}>
                 <View style={styles.iconBadge}>
                   <Ionicons name={slide.icon} size={20} color={COLORS.amber} />
@@ -72,7 +74,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
                   <Ionicons name="arrow-forward" size={14} color={COLORS.navy} />
                 </Pressable>
               </View>
-            </View>
+            </ImageBackground>
           ))}
         </ScrollView>
       )}
@@ -92,6 +94,17 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     overflow: "hidden",
     height: 170,
+  },
+  slideImage: {
+    borderRadius: 20,
+  },
+  overlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(3,27,53,0.45)",
   },
   content: {
     flex: 1,

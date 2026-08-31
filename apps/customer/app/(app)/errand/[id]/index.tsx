@@ -1,9 +1,10 @@
 import { useCallback, useState } from "react";
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { ErrandDetail, ErrandStatus, getErrand } from "../../../../lib/errands";
 import { LoadingDots } from "../../../../components/LoadingDots";
+import { ScreenHeader } from "../../../../components/ScreenHeader";
 
 const COLORS = {
   navy: "#031B35",
@@ -106,16 +107,7 @@ export default function ErrandTrackingScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-          hitSlop={10}
-        >
-          <Ionicons name="chevron-back" size={22} color={COLORS.navy} />
-        </Pressable>
-        <Text style={styles.headerTitle}>Order Tracking</Text>
-        <View style={{ width: 22 }} />
-      </View>
+      <ScreenHeader title="Order Tracking" fallbackHref="/" />
 
       {loading ? (
         <View style={styles.centered}>
@@ -279,17 +271,6 @@ export default function ErrandTrackingScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  headerTitle: { color: COLORS.navy, fontSize: 16, fontWeight: "700" },
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   error: { color: "#DC2626", fontSize: 13 },
   scroll: { padding: 20, paddingBottom: 32 },

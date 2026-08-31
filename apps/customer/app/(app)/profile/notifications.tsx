@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { StyleSheet, Switch, Text, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { ScreenHeader } from "../../../components/ScreenHeader";
 
 const COLORS = {
   navy: "#031B35",
@@ -37,13 +36,7 @@ export default function NotificationsScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/profile"))} hitSlop={10}>
-          <Ionicons name="chevron-back" size={22} color={COLORS.navy} />
-        </Pressable>
-        <Text style={styles.headerTitle}>Notifications</Text>
-        <View style={{ width: 22 }} />
-      </View>
+      <ScreenHeader title="Notifications" />
 
       {loaded && (
         <View style={styles.body}>
@@ -77,17 +70,6 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  headerTitle: { color: COLORS.navy, fontSize: 16, fontWeight: "700" },
   body: { padding: 20 },
   row: {
     flexDirection: "row",

@@ -9,10 +9,10 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { ERRAND_TYPES, ErrandType, createErrand } from "../../lib/errands";
 import { LoadingDots } from "../../components/LoadingDots";
+import { ScreenHeader } from "../../components/ScreenHeader";
 
 const COLORS = {
   navy: "#031B35",
@@ -68,16 +68,7 @@ export default function NewErrandScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-          hitSlop={10}
-        >
-          <Ionicons name="chevron-back" size={22} color={COLORS.navy} />
-        </Pressable>
-        <Text style={styles.headerTitle}>New Errand</Text>
-        <View style={{ width: 22 }} />
-      </View>
+      <ScreenHeader title="New Errand" fallbackHref="/" />
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <Text style={styles.label}>What kind of errand?</Text>
@@ -145,17 +136,6 @@ export default function NewErrandScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  headerTitle: { color: COLORS.navy, fontSize: 16, fontWeight: "700" },
   scroll: { padding: 20, paddingBottom: 32 },
   label: {
     color: COLORS.slate,

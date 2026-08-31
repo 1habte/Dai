@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../components/BottomNav";
 import { HeroCarousel, type HeroSlide } from "../../components/HeroCarousel";
 import { useSession } from "../../context/session";
@@ -70,6 +71,7 @@ const HERO_SLIDES: HeroSlide[] = [
 ];
 
 export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
   const { profile } = useSession();
   const headerAnim = useFadeIn(0);
   const heroAnim = useFadeIn(100);
@@ -91,7 +93,10 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.scroll, { paddingTop: 20 + insets.top }]}
+        showsVerticalScrollIndicator={false}
+      >
         <Animated.View style={headerAnim}>
           <Pressable
             style={styles.locationBar}

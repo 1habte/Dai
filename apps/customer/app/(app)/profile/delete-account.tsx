@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
 import { apiDelete } from "../../../lib/api";
 import { useSession } from "../../../context/session";
 import { LoadingDots } from "../../../components/LoadingDots";
+import { ScreenHeader } from "../../../components/ScreenHeader";
 
 const COLORS = {
   navy: "#031B35",
@@ -38,13 +38,7 @@ export default function DeleteAccountScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/profile"))} hitSlop={10}>
-          <Ionicons name="chevron-back" size={22} color={COLORS.navy} />
-        </Pressable>
-        <Text style={styles.headerTitle}>Delete Account</Text>
-        <View style={{ width: 22 }} />
-      </View>
+      <ScreenHeader title="Delete Account" />
 
       <View style={styles.body}>
         <View style={styles.warningIcon}>
@@ -87,17 +81,6 @@ export default function DeleteAccountScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  headerTitle: { color: COLORS.navy, fontSize: 16, fontWeight: "700" },
   body: { padding: 20 },
   warningIcon: {
     width: 56,

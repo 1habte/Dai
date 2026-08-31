@@ -1,6 +1,6 @@
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { ScreenHeader } from "../../../components/ScreenHeader";
 
 const COLORS = {
   navy: "#031B35",
@@ -51,13 +51,7 @@ const CHANNELS: {
 export default function SupportScreen() {
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/profile"))} hitSlop={10}>
-          <Ionicons name="chevron-back" size={22} color={COLORS.navy} />
-        </Pressable>
-        <Text style={styles.headerTitle}>Support</Text>
-        <View style={{ width: 22 }} />
-      </View>
+      <ScreenHeader title="Support" />
 
       <View style={styles.body}>
         <View style={styles.hero}>
@@ -93,17 +87,6 @@ export default function SupportScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  headerTitle: { color: COLORS.navy, fontSize: 16, fontWeight: "700" },
   body: { padding: 20 },
   hero: { alignItems: "center", marginBottom: 28, marginTop: 12 },
   heroIconWrap: {

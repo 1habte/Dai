@@ -12,7 +12,9 @@ import { BootSplash } from "../components/BootSplash";
 // which shows the full branding with no such constraint.
 SplashScreen.preventAutoHideAsync();
 
-const MIN_BOOT_MS = 1500;
+// Must stay above BootSplash's REVEAL_DELAY_MS + REVEAL_DURATION_MS (2000 +
+// 550) or the wordmark/tagline reveal can get cut off mid-animation.
+const MIN_BOOT_MS = 2700;
 
 export default function RootLayout() {
   useEffect(() => {

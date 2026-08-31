@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { supabase } from "../lib/supabase";
 import { LoadingDots } from "../components/LoadingDots";
 
@@ -20,6 +21,7 @@ const COUNTRY_CODE = "+251";
 const LOCAL_NUMBER_LENGTH = 9;
 
 export default function PhoneScreen() {
+  const insets = useSafeAreaInsets();
   const [localNumber, setLocalNumber] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +48,10 @@ export default function PhoneScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <Pressable style={styles.backButton} onPress={() => router.back()}>
+      <Pressable
+        style={[styles.backButton, { top: 20 + insets.top }]}
+        onPress={() => router.back()}
+      >
         <Ionicons name="chevron-back" size={22} color={COLORS.white} />
       </Pressable>
 
@@ -97,7 +102,6 @@ const styles = StyleSheet.create({
   },
   backButton: {
     position: "absolute",
-    top: 60,
     left: 20,
     width: 38,
     height: 38,

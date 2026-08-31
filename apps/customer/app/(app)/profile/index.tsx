@@ -2,6 +2,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Linking } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../../components/BottomNav";
 import { useSession } from "../../../context/session";
 
@@ -39,6 +40,7 @@ function MenuItem({
 }
 
 export default function ProfileScreen() {
+  const insets = useSafeAreaInsets();
   const { profile, signOut } = useSession();
 
   function confirmSignOut() {
@@ -50,7 +52,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: 20 + insets.top }]}>
         <Text style={styles.headerTitle}>Profile</Text>
       </View>
 
@@ -105,7 +107,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   header: {
     paddingHorizontal: 20,
-    paddingTop: 20,
     paddingBottom: 12,
     backgroundColor: COLORS.white,
     borderBottomWidth: 1,

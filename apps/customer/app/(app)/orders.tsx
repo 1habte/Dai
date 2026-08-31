@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../components/BottomNav";
 import { LoadingDots } from "../../components/LoadingDots";
 import { ErrandSummary, listMyErrands } from "../../lib/errands";
@@ -41,6 +42,7 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 export default function OrdersScreen() {
+  const insets = useSafeAreaInsets();
   const [errands, setErrands] = useState<ErrandSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export default function OrdersScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: 20 + insets.top }]}>
         <Text style={styles.headerTitle}>Orders</Text>
       </View>
 
@@ -117,7 +119,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   header: {
     paddingHorizontal: 20,
-    paddingTop: 20,
     paddingBottom: 12,
     backgroundColor: COLORS.white,
     borderBottomWidth: 1,

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { apiPatch } from "../../../lib/api";
 import { useSession } from "../../../context/session";
 import { LoadingDots } from "../../../components/LoadingDots";
+import { ScreenHeader } from "../../../components/ScreenHeader";
 
 const COLORS = {
   navy: "#031B35",
@@ -37,13 +37,7 @@ export default function AddressScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/profile"))} hitSlop={10}>
-          <Ionicons name="chevron-back" size={22} color={COLORS.navy} />
-        </Pressable>
-        <Text style={styles.headerTitle}>Address</Text>
-        <View style={{ width: 22 }} />
-      </View>
+      <ScreenHeader title="Address" />
 
       <View style={styles.body}>
         <Text style={styles.label}>Delivery address</Text>
@@ -72,17 +66,6 @@ export default function AddressScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  headerTitle: { color: COLORS.navy, fontSize: 16, fontWeight: "700" },
   body: { padding: 20 },
   label: { color: COLORS.slate, fontSize: 12, fontWeight: "600", marginBottom: 8 },
   input: {
