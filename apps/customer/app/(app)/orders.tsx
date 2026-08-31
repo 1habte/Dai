@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../components/BottomNav";
 import { LoadingDots } from "../../components/LoadingDots";
 import { ErrandSummary, listMyErrands } from "../../lib/errands";
+import { friendlyErrorMessage } from "../../lib/errorMessage";
 
 const COLORS = {
   navy: "#031B35",
@@ -53,7 +54,7 @@ export default function OrdersScreen() {
       const data = await listMyErrands();
       setErrands(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load your orders");
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not load your orders"));
     } finally {
       setLoading(false);
     }

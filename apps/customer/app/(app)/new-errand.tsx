@@ -13,6 +13,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { ERRAND_TYPES, ErrandType, createErrand } from "../../lib/errands";
 import { LoadingDots } from "../../components/LoadingDots";
 import { ScreenHeader } from "../../components/ScreenHeader";
+import { friendlyErrorMessage } from "../../lib/errorMessage";
 
 const COLORS = {
   navy: "#031B35",
@@ -57,7 +58,7 @@ export default function NewErrandScreen() {
       });
       router.replace({ pathname: "/errand/[id]/confirmed", params: { id: errand.id } });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Something went wrong"));
     } finally {
       setLoading(false);
     }

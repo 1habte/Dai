@@ -12,6 +12,7 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import { supabase } from "../lib/supabase";
 import { LoadingDots } from "../components/LoadingDots";
+import { friendlyErrorMessage } from "../lib/errorMessage";
 
 const COLORS = { navy: "#031B35", amber: "#FE5601", slate: "#6D7278", white: "#FFFFFF" };
 
@@ -31,7 +32,7 @@ export default function VerifyScreen() {
     });
     setLoading(false);
     if (verifyError) {
-      setError(verifyError.message);
+      setError(friendlyErrorMessage(verifyError.message));
       return;
     }
     router.replace("/");

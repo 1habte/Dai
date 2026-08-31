@@ -14,6 +14,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { supabase } from "../lib/supabase";
 import { LoadingDots } from "../components/LoadingDots";
+import { friendlyErrorMessage } from "../lib/errorMessage";
 
 const COLORS = { navy: "#031B35", amber: "#FE5601", slate: "#6D7278", white: "#FFFFFF" };
 
@@ -37,7 +38,7 @@ export default function PhoneScreen() {
     const { error: otpError } = await supabase.auth.signInWithOtp({ phone });
     setLoading(false);
     if (otpError) {
-      setError(otpError.message);
+      setError(friendlyErrorMessage(otpError.message));
       return;
     }
     router.push({ pathname: "/verify", params: { phone } });

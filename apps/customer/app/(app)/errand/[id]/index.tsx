@@ -1,10 +1,11 @@
 import { useCallback, useState } from "react";
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { ErrandDetail, ErrandStatus, getErrand } from "../../../../lib/errands";
 import { LoadingDots } from "../../../../components/LoadingDots";
 import { ScreenHeader } from "../../../../components/ScreenHeader";
+import { friendlyErrorMessage } from "../../../../lib/errorMessage";
 
 const COLORS = {
   navy: "#031B35",
@@ -15,8 +16,6 @@ const COLORS = {
   border: "#E4E7EB",
   green: "#16A34A",
 };
-
-const SUPPORT_EMAIL = "support@qcuts.app";
 
 const STATUS_LABELS: Record<string, string> = {
   requested: "Requested",
@@ -85,7 +84,7 @@ export default function ErrandTrackingScreen() {
       const data = await getErrand(id);
       setErrand(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load this errand");
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not load this errand"));
     } finally {
       setLoading(false);
     }
@@ -104,6 +103,7 @@ export default function ErrandTrackingScreen() {
   const total = errand ? itemsCost + errand.baseSourcingFeeEtb + errand.distanceFeeEtb : 0;
   const ordinal = errand ? STATUS_ORDINAL[errand.status] : -1;
   const isTerminalIssue = errand?.status === "cancelled" || errand?.status === "disputed";
+  const isCompleted = errand?.status === "delivered" || errand?.status === "completed";
 
   return (
     <View style={styles.container}>
@@ -255,14 +255,13 @@ export default function ErrandTrackingScreen() {
             </View>
           )}
 
-          <Pressable
-            style={styles.supportRow}
-            onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=Runnr Order ${errand.id}`)}
-          >
-            <Ionicons name="help-buoy-outline" size={18} color={COLORS.navy} />
-            <Text style={styles.supportText}>Need help with this order?</Text>
-            <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
-          </Pressable>
+          {!isCompleted && (
+            <Pressable style={styles.supportRow} onPress={() => router.push("/profile/support")}>
+              <Ionicons name="help-buoy-outline" size={18} color={COLORS.navy} />
+              <Text style={styles.supportText}>Need help with this order?</Text>
+              <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
+            </Pressable>
+          )}
         </ScrollView>
       )}
     </View>

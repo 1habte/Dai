@@ -12,6 +12,7 @@ import {
 import { apiPatch } from "../lib/api";
 import { useSession } from "../context/session";
 import { LoadingDots } from "../components/LoadingDots";
+import { friendlyErrorMessage } from "../lib/errorMessage";
 
 const COLORS = { navy: "#031B35", amber: "#FE5601", white: "#FFFFFF" };
 
@@ -30,7 +31,7 @@ export default function CompleteProfileScreen() {
       // No explicit navigation — the root layout's Stack.Protected guards react to
       // the refreshed profile and swap to the (app) group automatically.
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : null));
       setLoading(false);
     }
   }

@@ -5,6 +5,7 @@ import { apiDelete } from "../../../lib/api";
 import { useSession } from "../../../context/session";
 import { LoadingDots } from "../../../components/LoadingDots";
 import { ScreenHeader } from "../../../components/ScreenHeader";
+import { friendlyErrorMessage } from "../../../lib/errorMessage";
 
 const COLORS = {
   navy: "#031B35",
@@ -30,7 +31,10 @@ export default function DeleteAccountScreen() {
       await signOut();
     } catch (err) {
       setDeleting(false);
-      Alert.alert("Couldn't delete account", err instanceof Error ? err.message : "Try again later.");
+      Alert.alert(
+        "Couldn't delete account",
+        friendlyErrorMessage(err instanceof Error ? err.message : "Try again later."),
+      );
     }
   }
 

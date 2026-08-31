@@ -5,6 +5,7 @@ import { apiPatch } from "../../../lib/api";
 import { useSession } from "../../../context/session";
 import { LoadingDots } from "../../../components/LoadingDots";
 import { ScreenHeader } from "../../../components/ScreenHeader";
+import { friendlyErrorMessage } from "../../../lib/errorMessage";
 
 const COLORS = {
   navy: "#031B35",
@@ -29,7 +30,7 @@ export default function AddressScreen() {
       await refreshProfile();
       router.back();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save your address");
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not save your address"));
     } finally {
       setLoading(false);
     }

@@ -34,9 +34,9 @@ module.exports = {
       [
         "expo-splash-screen",
         {
-          image: "./assets/splash.png",
-          imageWidth: 300,
-          resizeMode: "contain",
+          // No image at all — a blank screen in the same color BootSplash
+          // opens with, so the big mark simply appears the instant JS
+          // mounts instead of a small native mark flashing first.
           backgroundColor: "#FDF8F0",
         },
       ],

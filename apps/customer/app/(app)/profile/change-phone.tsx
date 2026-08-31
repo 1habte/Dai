@@ -5,6 +5,7 @@ import { supabase } from "../../../lib/supabase";
 import { useSession } from "../../../context/session";
 import { LoadingDots } from "../../../components/LoadingDots";
 import { ScreenHeader } from "../../../components/ScreenHeader";
+import { friendlyErrorMessage } from "../../../lib/errorMessage";
 
 const COLORS = {
   navy: "#031B35",
@@ -34,7 +35,7 @@ export default function ChangePhoneScreen() {
     const { error: updateError } = await supabase.auth.updateUser({ phone });
     setLoading(false);
     if (updateError) {
-      setError(updateError.message);
+      setError(friendlyErrorMessage(updateError.message));
       return;
     }
     setStep("code");
@@ -50,7 +51,7 @@ export default function ChangePhoneScreen() {
     });
     setLoading(false);
     if (verifyError) {
-      setError(verifyError.message);
+      setError(friendlyErrorMessage(verifyError.message));
       return;
     }
     // The phone change itself already succeeded — don't block navigation on

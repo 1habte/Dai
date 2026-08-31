@@ -6,6 +6,7 @@ import { Business, createBusinessOrder, getBusiness } from "../../../lib/busines
 import { useSession } from "../../../context/session";
 import { LoadingDots } from "../../../components/LoadingDots";
 import { ScreenHeader } from "../../../components/ScreenHeader";
+import { friendlyErrorMessage } from "../../../lib/errorMessage";
 
 const COLORS = {
   navy: "#031B35",
@@ -34,7 +35,7 @@ export default function BusinessDetailScreen() {
       setError(null);
       setBusiness(await getBusiness(id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load this business");
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not load this business"));
     } finally {
       setLoading(false);
     }
@@ -70,7 +71,7 @@ export default function BusinessDetailScreen() {
       );
       router.replace({ pathname: "/errand/[id]/confirmed", params: { id: errand.id } });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Something went wrong"));
       setPlacing(false);
     }
   }
