@@ -1,0 +1,62 @@
+module.exports = {
+  expo: {
+    name: "RUNNR",
+    slug: "runnr-customer",
+    version: "1.0.0",
+    scheme: "runnr",
+    orientation: "portrait",
+    icon: "./assets/icon.png",
+    userInterfaceStyle: "light",
+    ios: {
+      supportsTablet: true,
+    },
+    android: {
+      adaptiveIcon: {
+        backgroundColor: "#FFFFFF",
+        foregroundImage: "./assets/android-icon-foreground.png",
+        monochromeImage: "./assets/android-icon-monochrome.png",
+      },
+      predictiveBackGestureEnabled: false,
+      package: "com.habcciko.runnrcustomer",
+    },
+    web: {
+      favicon: "./assets/favicon.png",
+    },
+    experiments: {
+      typedRoutes: true,
+    },
+    extra: {
+      eas: {
+        projectId: "66f37cf4-db42-4e23-b971-6dd60d9d599e",
+      },
+    },
+    plugins: [
+      [
+        "expo-splash-screen",
+        {
+          image: "./assets/splash.png",
+          imageWidth: 300,
+          resizeMode: "contain",
+          backgroundColor: "#FDF8F0",
+        },
+      ],
+      [
+        "expo-build-properties",
+        {
+          android: {
+            usesCleartextTraffic: true,
+          },
+        },
+      ],
+      [
+        "@rnmapbox/maps",
+        {
+          // Only needed to download the native Mapbox SDK at build time —
+          // never the same as the public runtime token used in-app. Read
+          // from an env var (not committed) since this repo is public.
+          RNMapboxMapsDownloadToken: process.env.RNMAPBOX_MAPS_DOWNLOAD_TOKEN,
+        },
+      ],
+    ],
+  },
+};
