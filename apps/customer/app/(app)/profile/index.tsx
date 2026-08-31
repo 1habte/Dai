@@ -14,7 +14,6 @@ const COLORS = {
   border: "#E4E7EB",
 };
 
-const SUPPORT_EMAIL = "support@qcuts.app";
 const BUSINESS_APP_URL = process.env.EXPO_PUBLIC_BUSINESS_APP_URL ?? "http://localhost:3002";
 
 function MenuItem({
@@ -86,7 +85,7 @@ export default function ProfileScreen() {
           <MenuItem
             icon="help-buoy-outline"
             label="Support"
-            onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=Runnr Support`)}
+            onPress={() => router.push("/profile/support")}
             isLast
           />
         </View>

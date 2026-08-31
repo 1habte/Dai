@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { BottomNav } from "../../components/BottomNav";
 import { useSession } from "../../context/session";
@@ -25,6 +25,13 @@ export default function WalletScreen() {
           <Text style={styles.balanceAmount}>
             ETB {(profile?.walletBalanceEtb ?? 0).toLocaleString()}
           </Text>
+          <Pressable
+            style={styles.topUpButton}
+            onPress={() => Alert.alert("Top Up", "Wallet top-up is coming soon.")}
+          >
+            <Ionicons name="add" size={16} color={COLORS.navy} />
+            <Text style={styles.topUpText}>Top Up</Text>
+          </Pressable>
         </View>
 
         <Text style={styles.sectionTitle}>Transaction History</Text>
@@ -50,7 +57,19 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   balanceLabel: { color: "#B9C4D0", fontSize: 12, marginBottom: 6 },
-  balanceAmount: { color: COLORS.white, fontSize: 26, fontWeight: "800" },
+  balanceAmount: { color: COLORS.white, fontSize: 26, fontWeight: "800", marginBottom: 16 },
+  topUpButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    alignSelf: "flex-start",
+    backgroundColor: COLORS.amber,
+    borderRadius: 999,
+    paddingVertical: 9,
+    paddingHorizontal: 18,
+  },
+  topUpText: { color: COLORS.navy, fontSize: 13, fontWeight: "700" },
   sectionTitle: { color: COLORS.navy, fontSize: 14, fontWeight: "700", marginBottom: 12 },
   emptyCard: {
     backgroundColor: COLORS.white,

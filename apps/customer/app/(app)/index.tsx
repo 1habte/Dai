@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { BottomNav } from "../../components/BottomNav";
@@ -92,14 +92,6 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Animated.View style={[styles.topBar, headerAnim]}>
-          <Image
-            source={require("../../assets/runnr_logo_home.png")}
-            style={styles.headerLogo}
-            resizeMode="contain"
-          />
-        </Animated.View>
-
         <Animated.View style={headerAnim}>
           <Pressable
             style={styles.locationBar}
@@ -207,13 +199,6 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   scroll: { padding: 20, paddingBottom: 12 },
-  topBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 18,
-  },
-  headerLogo: { width: 168, height: 48 },
   locationBar: {
     flexDirection: "row",
     alignItems: "center",

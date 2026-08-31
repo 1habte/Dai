@@ -58,7 +58,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
           {slides.map((slide, i) => (
             <View key={i} style={[styles.slide, { width: cardWidth }]}>
               <Image
-                source={require("../assets/runner_holding_a_box.png")}
+                source={require("../assets/runner_holding_a_box.jpg")}
                 style={StyleSheet.absoluteFill}
                 resizeMode="cover"
               />

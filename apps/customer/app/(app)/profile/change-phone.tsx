@@ -53,7 +53,14 @@ export default function ChangePhoneScreen() {
       setError(verifyError.message);
       return;
     }
-    await refreshProfile();
+    // The phone change itself already succeeded — don't block navigation on
+    // this refresh; the profile will pick up the new number next time it
+    // loads even if this particular refresh call fails.
+    try {
+      await refreshProfile();
+    } catch {
+      // ignore — see comment above
+    }
     router.back();
   }
 
