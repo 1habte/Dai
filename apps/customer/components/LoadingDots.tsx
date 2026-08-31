@@ -9,7 +9,7 @@ interface LoadingDotsProps {
   size?: number;
 }
 
-export function LoadingDots({ colors = [NAVY, AMBER, NAVY], size = 8 }: LoadingDotsProps) {
+export function LoadingDots({ colors = [NAVY, AMBER, NAVY], size = 12 }: LoadingDotsProps) {
   const values = useRef(colors.map(() => new Animated.Value(0))).current;
 
   useEffect(() => {
@@ -60,6 +60,6 @@ export function LoadingDots({ colors = [NAVY, AMBER, NAVY], size = 8 }: LoadingD
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 6 },
+  row: { flexDirection: "row", alignItems: "center", gap: 9 },
   dot: {},
 });
