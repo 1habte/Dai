@@ -3,6 +3,9 @@ name: Build Android APK (customer app)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -43,8 +46,13 @@ jobs:
           # runner's disk space on the first attempt.
           ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      # A GitHub Release's assets live in separate storage from Actions
+      # artifacts — this sidesteps the account-wide 500MB artifact/package
+      # storage quota that upload-artifact was hitting.
+      - name: Publish APK as a GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: runnr-customer-apk
-          path: apps/customer/android/app/build/outputs/apk/release/app-release.apk
+          tag_name: android-build-${{ github.run_number }}
+          name: Android build #${{ github.run_number }}
+          prerelease: true
+          files: apps/customer/android/app/build/outputs/apk/release/app-release.apk
