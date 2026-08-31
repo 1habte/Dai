@@ -42,31 +42,39 @@ const TYPE_LABELS: Record<string, string> = {
   business_order: "Shop Order",
 };
 
-const MAIN_STEPS: { status: ErrandStatus; label: string }[] = [
-  { status: "requested", label: "Request Received" },
-  { status: "runner_assigned", label: "Envoy Assigned" },
-  { status: "sourcing", label: "Sourcing Your Item" },
-  { status: "purchased", label: "Item Purchased" },
-  { status: "en_route", label: "On The Way" },
-  { status: "delivered", label: "Delivered" },
+// Four phases, each covering several backend statuses — matches every
+// status onto the nearest visible step so ones that aren't their own step
+// (e.g. escrow_held, sourcing) still light up the tracker sensibly.
+const MAIN_STEPS: { label: string; matches: ErrandStatus[] }[] = [
+  { label: "Request Received", matches: ["requested", "escrow_held"] },
+  {
+    label: "Item Pickup",
+    matches: ["runner_assigned", "sourcing", "awaiting_customer_approval", "purchased"],
+  },
+  { label: "On the Way", matches: ["en_route"] },
+  { label: "Delivered", matches: ["delivered", "completed"] },
 ];
 
-// Maps every backend status onto the nearest step index above, so statuses
-// that aren't their own visible step (e.g. escrow_held) still light up the
-// stepper sensibly without inventing a step that doesn't exist in the UI.
 const STATUS_ORDINAL: Record<ErrandStatus, number> = {
   requested: 0,
   escrow_held: 0,
   runner_assigned: 1,
-  sourcing: 2,
-  awaiting_customer_approval: 3,
-  purchased: 3,
-  en_route: 4,
-  delivered: 5,
-  completed: 5,
+  sourcing: 1,
+  awaiting_customer_approval: 1,
+  purchased: 1,
+  en_route: 2,
+  delivered: 3,
+  completed: 3,
   cancelled: -1,
   disputed: -1,
 };
+
+const PHASE_COPY: { headline: string; subtitle: string }[] = [
+  { headline: "Your request has been received", subtitle: "We're finding the best envoy for you." },
+  { headline: "Your request is being served", subtitle: "Our envoy is on the way to fetch your item." },
+  { headline: "Your item is on the way", subtitle: "Our envoy is delivering to you." },
+  { headline: "Delivered!", subtitle: "Enjoy your item." },
+];
 
 function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
@@ -105,6 +113,20 @@ export default function ErrandTrackingScreen() {
   const isTerminalIssue = errand?.status === "cancelled" || errand?.status === "disputed";
   const isCompleted = errand?.status === "delivered" || errand?.status === "completed";
 
+  const pill = isTerminalIssue
+    ? {
+        icon: errand?.status === "cancelled" ? "close-circle" : "alert-circle",
+        label: errand?.status === "cancelled" ? "Cancelled" : "Disputed",
+        color: "#DC2626",
+      }
+    : ordinal === 3
+      ? { icon: "checkmark-circle", label: "Delivered", color: COLORS.green }
+      : ordinal === 2
+        ? { icon: "navigate", label: "On The Way", color: COLORS.amber }
+        : ordinal === 1
+          ? { icon: "cube", label: "In Progress", color: COLORS.amber }
+          : { icon: "time", label: "Requested", color: COLORS.amber };
+
   return (
     <View style={styles.container}>
       <ScreenHeader title="Order Tracking" fallbackHref="/" />
@@ -122,12 +144,28 @@ export default function ErrandTrackingScreen() {
           contentContainerStyle={styles.scroll}
           refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
         >
-          <View style={styles.statusBadge}>
-            <Text style={styles.statusBadgeText}>{STATUS_LABELS[errand.status] ?? errand.status}</Text>
+          <View style={[styles.statusPill, { backgroundColor: pill.color }]}>
+            <Ionicons name={pill.icon as keyof typeof Ionicons.glyphMap} size={14} color={COLORS.white} />
+            <Text style={styles.statusPillText}>{pill.label}</Text>
           </View>
 
-          <Text style={styles.title}>{TYPE_LABELS[errand.type] ?? errand.type}</Text>
-          {errand.inputs[0] && <Text style={styles.description}>{errand.inputs[0].content}</Text>}
+          {isTerminalIssue ? (
+            <>
+              <Text style={styles.headline}>
+                {errand.status === "cancelled" ? "Request cancelled" : "Request under dispute"}
+              </Text>
+              <Text style={styles.subtitle}>
+                {errand.status === "cancelled"
+                  ? "This request was cancelled."
+                  : "Our support team is reviewing this request."}
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.headline}>{PHASE_COPY[ordinal].headline}</Text>
+              <Text style={styles.subtitle}>{PHASE_COPY[ordinal].subtitle}</Text>
+            </>
+          )}
 
           {errand.business && (
             <View style={styles.card}>
@@ -143,32 +181,34 @@ export default function ErrandTrackingScreen() {
             </View>
           )}
 
-          {isTerminalIssue ? (
-            <View style={[styles.card, styles.issueCard]}>
-              <Ionicons
-                name={errand.status === "cancelled" ? "close-circle-outline" : "alert-circle-outline"}
-                size={20}
-                color="#DC2626"
-              />
-              <Text style={styles.issueText}>
-                {errand.status === "cancelled"
-                  ? "This request was cancelled."
-                  : "This request is under dispute. Our support team is reviewing it."}
-              </Text>
-            </View>
-          ) : (
+          {!isTerminalIssue && (
             <View style={styles.card}>
               {MAIN_STEPS.map((step, i) => {
-                const event = errand.statusEvents.find((e) => e.status === step.status);
+                const event = errand.statusEvents.find((e) => step.matches.includes(e.status));
                 const reached = ordinal >= i;
+                const current = ordinal === i;
                 const isLast = i === MAIN_STEPS.length - 1;
                 return (
-                  <View key={step.status} style={styles.stepRow}>
+                  <View key={step.label} style={styles.stepRow}>
                     <View style={styles.stepIndicatorCol}>
-                      <View style={[styles.stepDot, reached && styles.stepDotReached]}>
-                        {reached && <Ionicons name="checkmark" size={12} color={COLORS.white} />}
+                      <View
+                        style={[
+                          styles.stepDot,
+                          reached && !current && styles.stepDotDone,
+                          current && styles.stepDotCurrent,
+                        ]}
+                      >
+                        {reached && !current && <Ionicons name="checkmark" size={12} color={COLORS.white} />}
                       </View>
-                      {!isLast && <View style={[styles.stepLine, reached && styles.stepLineReached]} />}
+                      {!isLast && (
+                        <View
+                          style={[
+                            styles.stepLine,
+                            ordinal > i && styles.stepLineDone,
+                            ordinal === i && styles.stepLineCurrent,
+                          ]}
+                        />
+                      )}
                     </View>
                     <View style={styles.stepTextCol}>
                       <Text style={[styles.stepLabel, reached && styles.stepLabelReached]}>
@@ -181,6 +221,11 @@ export default function ErrandTrackingScreen() {
               })}
             </View>
           )}
+
+          <View style={styles.card}>
+            <Text style={styles.cardLabel}>{TYPE_LABELS[errand.type] ?? errand.type}</Text>
+            {errand.inputs[0] && <Text style={styles.cardValue}>{errand.inputs[0].content}</Text>}
+          </View>
 
           {errand.runner && (
             <View style={styles.card}>
@@ -257,8 +302,13 @@ export default function ErrandTrackingScreen() {
 
           {!isCompleted && (
             <Pressable style={styles.supportRow} onPress={() => router.push("/profile/support")}>
-              <Ionicons name="help-buoy-outline" size={18} color={COLORS.navy} />
-              <Text style={styles.supportText}>Need help with this order?</Text>
+              <View style={styles.supportIconWrap}>
+                <Ionicons name="shield-checkmark" size={18} color={COLORS.amber} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.supportTitle}>Need Help?</Text>
+                <Text style={styles.supportText}>Contact our support team</Text>
+              </View>
               <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
             </Pressable>
           )}
@@ -273,27 +323,30 @@ const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   error: { color: "#DC2626", fontSize: 13 },
   scroll: { padding: 20, paddingBottom: 32 },
-  statusBadge: {
+  statusPill: {
     alignSelf: "flex-start",
-    backgroundColor: "#FDF1E0",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     borderRadius: 999,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    marginBottom: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    marginBottom: 16,
   },
-  statusBadgeText: { color: COLORS.amber, fontSize: 11, fontWeight: "700" },
-  title: { color: COLORS.navy, fontSize: 18, fontWeight: "800", marginBottom: 4 },
-  description: { color: COLORS.slate, fontSize: 13, marginBottom: 20, lineHeight: 18 },
+  statusPillText: { color: COLORS.white, fontSize: 13, fontWeight: "700" },
+  headline: { color: "#111827", fontSize: 21, fontWeight: "800", marginBottom: 6, lineHeight: 27 },
+  subtitle: { color: COLORS.slate, fontSize: 13.5, marginBottom: 22, lineHeight: 19 },
   card: {
     backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: 18,
+    padding: 18,
     marginBottom: 14,
+    shadowColor: "#0B1B2B",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 2,
   },
-  issueCard: { flexDirection: "row", alignItems: "center", gap: 10, borderColor: "#F3D3D3" },
-  issueText: { flex: 1, color: "#DC2626", fontSize: 13, fontWeight: "600" },
   cardLabel: { color: COLORS.slate, fontSize: 12, marginBottom: 4 },
   cardValue: { color: COLORS.navy, fontSize: 13, fontWeight: "600" },
   row: { flexDirection: "row", justifyContent: "space-between", marginBottom: 8 },
@@ -302,40 +355,42 @@ const styles = StyleSheet.create({
   totalValue: { color: COLORS.amber, fontSize: 15, fontWeight: "800" },
   receiptStatus: { color: COLORS.amber, fontSize: 11, fontWeight: "700", marginTop: 6 },
   stepRow: { flexDirection: "row" },
-  stepIndicatorCol: { alignItems: "center", width: 24 },
+  stepIndicatorCol: { alignItems: "center", width: 28 },
   stepDot: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: COLORS.bg,
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: COLORS.white,
+    borderWidth: 2,
+    borderColor: "#E4E9EF",
     alignItems: "center",
     justifyContent: "center",
   },
-  stepDotReached: { backgroundColor: COLORS.green, borderColor: COLORS.green },
-  stepLine: { width: 1.5, flex: 1, minHeight: 22, backgroundColor: COLORS.border },
-  stepLineReached: { backgroundColor: COLORS.green },
-  stepTextCol: { flex: 1, paddingBottom: 18, paddingLeft: 10 },
-  stepLabel: { color: "#9AA6B2", fontSize: 13, fontWeight: "600" },
-  stepLabelReached: { color: COLORS.navy },
-  stepTime: { color: COLORS.slate, fontSize: 11, marginTop: 2 },
+  stepDotDone: { backgroundColor: COLORS.amber, borderColor: COLORS.amber },
+  stepDotCurrent: { backgroundColor: COLORS.navy, borderColor: COLORS.navy },
+  stepLine: { width: 2, flex: 1, minHeight: 26, backgroundColor: "#E4E9EF" },
+  stepLineDone: { backgroundColor: COLORS.amber },
+  stepLineCurrent: { backgroundColor: COLORS.navy },
+  stepTextCol: { flex: 1, paddingBottom: 20, paddingLeft: 12 },
+  stepLabel: { color: "#9AA6B2", fontSize: 14, fontWeight: "700" },
+  stepLabelReached: { color: "#111827" },
+  stepTime: { color: COLORS.slate, fontSize: 11.5, marginTop: 2 },
   envoyRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   envoyAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: COLORS.navy,
     alignItems: "center",
     justifyContent: "center",
   },
-  envoyAvatarText: { color: COLORS.amber, fontSize: 16, fontWeight: "800" },
+  envoyAvatarText: { color: COLORS.amber, fontSize: 17, fontWeight: "800" },
   envoyName: { color: COLORS.navy, fontSize: 14, fontWeight: "700" },
   envoyPhone: { color: COLORS.slate, fontSize: 12, marginTop: 2 },
   callButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: COLORS.amber,
     alignItems: "center",
     justifyContent: "center",
@@ -346,12 +401,24 @@ const styles = StyleSheet.create({
   supportRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
     backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 14,
+    borderRadius: 18,
     padding: 16,
+    shadowColor: "#0B1B2B",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 2,
   },
-  supportText: { flex: 1, color: COLORS.navy, fontSize: 13, fontWeight: "600" },
+  supportIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: "rgba(254,86,1,0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  supportTitle: { color: COLORS.navy, fontSize: 14, fontWeight: "700" },
+  supportText: { color: COLORS.slate, fontSize: 12.5, marginTop: 1 },
 });

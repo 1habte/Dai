@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Animated, Image, StyleSheet, View, useWindowDimensions } from "react-native";
+import { LoadingDots } from "./LoadingDots";
 
 // Shown right after the native (mark-only) splash hides. The full lockup
 // artwork (mark + wordmark + tagline) is split into two crops so the mark
@@ -10,16 +11,18 @@ const MARK_HEIGHT = 362;
 const WORDMARK_HEIGHT = 215;
 
 // The mark holds alone for this long before the wordmark + tagline start
-// writing themselves in — keep _layout.tsx's MIN_BOOT_MS comfortably above
-// REVEAL_DELAY_MS + REVEAL_DURATION_MS or the screen can get swapped away
-// mid-reveal.
-const REVEAL_DELAY_MS = 2000;
+// writing themselves in. _layout.tsx's MIN_BOOT_MS is set to
+// REVEAL_DELAY_MS + REVEAL_DURATION_MS + a further 2s holding both together,
+// so — when the backend responds quickly — the boot sequence reads as: mark
+// alone (1s), wordmark + tagline write in, both together (2s), then home.
+const REVEAL_DELAY_MS = 1000;
 const REVEAL_DURATION_MS = 550;
 
 export function BootSplash() {
   const { width: screenWidth } = useWindowDimensions();
   const wordmarkOpacity = useRef(new Animated.Value(0)).current;
   const wordmarkTranslateY = useRef(new Animated.Value(8)).current;
+  const loaderOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     Animated.parallel([
@@ -36,7 +39,18 @@ export function BootSplash() {
         useNativeDriver: true,
       }),
     ]).start();
-  }, [wordmarkOpacity, wordmarkTranslateY]);
+
+    // The brand reveal finishes at REVEAL_DELAY_MS + REVEAL_DURATION_MS —
+    // a real "still working" signal starts right after, since a slow
+    // network wait (a cold backend instance can take up to ~50s to
+    // respond) would otherwise sit on an unchanging screen and look frozen.
+    Animated.timing(loaderOpacity, {
+      toValue: 1,
+      duration: 400,
+      delay: REVEAL_DELAY_MS + REVEAL_DURATION_MS + 250,
+      useNativeDriver: true,
+    }).start();
+  }, [wordmarkOpacity, wordmarkTranslateY, loaderOpacity]);
 
   const lockupWidth = screenWidth * 0.72;
   const scale = lockupWidth / ORIGINAL_WIDTH;
@@ -60,6 +74,9 @@ export function BootSplash() {
           resizeMode="contain"
         />
       </View>
+      <Animated.View style={[styles.loader, { opacity: loaderOpacity }]}>
+        <LoadingDots />
+      </Animated.View>
     </View>
   );
 }
@@ -70,5 +87,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#FDF8F0",
     alignItems: "center",
     justifyContent: "center",
+  },
+  loader: {
+    position: "absolute",
+    bottom: 64,
   },
 });

@@ -1,9 +1,11 @@
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../../components/BottomNav";
+import { ConfirmModal } from "../../../components/ConfirmModal";
 import { useSession } from "../../../context/session";
 
 const COLORS = {
@@ -42,13 +44,7 @@ function MenuItem({
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { profile, signOut } = useSession();
-
-  function confirmSignOut() {
-    Alert.alert("Sign out", "Are you sure you want to sign out?", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Sign Out", style: "destructive", onPress: signOut },
-    ]);
-  }
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
 
   return (
     <View style={styles.container}>
@@ -92,13 +88,27 @@ export default function ProfileScreen() {
           />
         </View>
 
-        <Pressable style={styles.signOutButton} onPress={confirmSignOut}>
+        <Pressable style={styles.signOutButton} onPress={() => setConfirmingSignOut(true)}>
           <Ionicons name="log-out-outline" size={18} color="#DC2626" />
           <Text style={styles.signOutText}>Sign Out</Text>
         </Pressable>
       </View>
 
       <BottomNav active="profile" />
+
+      <ConfirmModal
+        visible={confirmingSignOut}
+        icon="log-out-outline"
+        title="Sign out"
+        message="Are you sure you want to sign out?"
+        confirmLabel="Sign Out"
+        danger
+        onConfirm={() => {
+          setConfirmingSignOut(false);
+          signOut();
+        }}
+        onCancel={() => setConfirmingSignOut(false)}
+      />
     </View>
   );
 }

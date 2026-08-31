@@ -15,7 +15,7 @@ export function BottomNav({ active }: { active: Tab }) {
       <Pressable style={styles.item} onPress={() => router.push("/")}>
         <Ionicons
           name={active === "home" ? "home" : "home-outline"}
-          size={22}
+          size={26}
           color={active === "home" ? COLORS.amber : COLORS.inactive}
         />
         <Text style={[styles.label, active === "home" && styles.labelActive]}>Home</Text>
@@ -24,7 +24,7 @@ export function BottomNav({ active }: { active: Tab }) {
       <Pressable style={styles.item} onPress={() => router.push("/orders")}>
         <Ionicons
           name={active === "orders" ? "clipboard" : "clipboard-outline"}
-          size={22}
+          size={26}
           color={active === "orders" ? COLORS.amber : COLORS.inactive}
         />
         <Text style={[styles.label, active === "orders" && styles.labelActive]}>Orders</Text>
@@ -33,7 +33,7 @@ export function BottomNav({ active }: { active: Tab }) {
       <Pressable style={styles.item} onPress={() => router.push("/wallet")}>
         <Ionicons
           name={active === "wallet" ? "wallet" : "wallet-outline"}
-          size={22}
+          size={26}
           color={active === "wallet" ? COLORS.amber : COLORS.inactive}
         />
         <Text style={[styles.label, active === "wallet" && styles.labelActive]}>Wallet</Text>
@@ -42,7 +42,7 @@ export function BottomNav({ active }: { active: Tab }) {
       <Pressable style={styles.item} onPress={() => router.push("/profile")}>
         <Ionicons
           name={active === "profile" ? "person" : "person-outline"}
-          size={22}
+          size={26}
           color={active === "profile" ? COLORS.amber : COLORS.inactive}
         />
         <Text style={[styles.label, active === "profile" && styles.labelActive]}>Profile</Text>

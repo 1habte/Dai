@@ -1,7 +1,11 @@
 import { supabase } from "./supabase";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
-const TIMEOUT_MS = 10000;
+// The deployed backend is on Render's free tier, which spins down after 15
+// minutes idle — the first request after a pause can take 30-60s to wake it
+// back up. 10s was cutting that off mid-wake, turning a slow-but-working
+// request into a hard failure.
+const TIMEOUT_MS = 25000;
 
 if (!API_URL) {
   throw new Error(

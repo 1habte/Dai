@@ -1,7 +1,9 @@
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../components/BottomNav";
+import { ConfirmModal } from "../../components/ConfirmModal";
 import { useSession } from "../../context/session";
 
 const COLORS = {
@@ -16,6 +18,7 @@ const COLORS = {
 export default function WalletScreen() {
   const insets = useSafeAreaInsets();
   const { profile } = useSession();
+  const [showTopUp, setShowTopUp] = useState(false);
 
   return (
     <View style={styles.container}>
@@ -23,14 +26,11 @@ export default function WalletScreen() {
         <Text style={styles.title}>Wallet</Text>
 
         <View style={styles.balanceCard}>
-          <Text style={styles.balanceLabel}>Runnr Balance</Text>
+          <Text style={styles.balanceLabel}>RUNNR Balance</Text>
           <Text style={styles.balanceAmount}>
             ETB {(profile?.walletBalanceEtb ?? 0).toLocaleString()}
           </Text>
-          <Pressable
-            style={styles.topUpButton}
-            onPress={() => Alert.alert("Top Up", "Wallet top-up is coming soon.")}
-          >
+          <Pressable style={styles.topUpButton} onPress={() => setShowTopUp(true)}>
             <Ionicons name="add" size={16} color={COLORS.navy} />
             <Text style={styles.topUpText}>Top Up</Text>
           </Pressable>
@@ -44,6 +44,17 @@ export default function WalletScreen() {
       </View>
 
       <BottomNav active="wallet" />
+
+      <ConfirmModal
+        visible={showTopUp}
+        icon="wallet-outline"
+        title="Top Up"
+        message="Wallet top-up is coming soon."
+        confirmLabel="Got it"
+        cancelLabel={null}
+        onConfirm={() => setShowTopUp(false)}
+        onCancel={() => setShowTopUp(false)}
+      />
     </View>
   );
 }

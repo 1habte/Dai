@@ -104,7 +104,7 @@ export default function HomeScreen() {
           >
             <Ionicons name="location" size={18} color={COLORS.amber} />
             <View style={styles.locationTextCol}>
-              <Text style={styles.locationLabel}>Deliver to</Text>
+              <Text style={styles.locationLabel}>DELIVER TO</Text>
               <Text style={styles.locationValue}>
                 {profile?.address ?? "Add your delivery address"}
               </Text>

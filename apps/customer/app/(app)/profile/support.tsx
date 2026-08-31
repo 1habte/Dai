@@ -44,7 +44,7 @@ const CHANNELS: {
     tint: COLORS.navy,
     label: "Email",
     value: "support@qcuts.app",
-    url: "mailto:support@qcuts.app?subject=Runnr Support",
+    url: "mailto:support@qcuts.app?subject=RUNNR Support",
   },
 ];
 

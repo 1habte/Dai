@@ -49,10 +49,12 @@ export function SessionProvider({ children }: PropsWithChildren) {
         const { data } = await supabase.auth.getSession();
         setSession(data.session);
         if (data.session) {
-          // The backend may be a cold, sleeping free-tier instance that
-          // takes longer than one request's timeout to wake — retry a few
-          // times before concluding the profile genuinely doesn't exist.
-          const attempts = 4;
+          // The backend may be a cold, sleeping free-tier instance — the
+          // first request's 25s timeout may itself be what finishes waking
+          // it up, so a second attempt should land on an already-warm
+          // instance and come back fast. Two attempts, not more: each one
+          // can take the full 25s, so this is already a ~50s worst case.
+          const attempts = 2;
           for (let i = 0; i < attempts; i++) {
             try {
               await refreshProfile();

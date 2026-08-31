@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Runnr for Business",
+  title: "RUNNR for Business",
   description: "Manage your catalog and orders on Runnr",
 };
 
