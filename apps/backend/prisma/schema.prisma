@@ -256,3 +256,12 @@ model ChatMessage {
   attachmentUrl String?
   sentAt        DateTime @default(now())
 }
+
+// Singleton row (id is always the literal "default") holding the admin-editable
+// rates used to price every errand — see PricingService.getConfig().
+model PricingConfig {
+  id                 String   @id @default("default")
+  baseSourcingFeeEtb Decimal  @default(60)
+  feePerKmEtb        Decimal  @default(10)
+  updatedAt          DateTime @updatedAt
+}

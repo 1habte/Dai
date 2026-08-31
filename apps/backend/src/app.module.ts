@@ -10,6 +10,7 @@ import { EscrowModule } from "./escrow/escrow.module";
 import { RunnersModule } from "./runners/runners.module";
 import { BusinessModule } from "./business/business.module";
 import { TrackingModule } from "./tracking/tracking.module";
+import { PricingModule } from "./pricing/pricing.module";
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { TrackingModule } from "./tracking/tracking.module";
     PrismaModule,
     AuthModule,
     UsersModule,
+    PricingModule,
     ErrandsModule,
     EscrowModule,
     RunnersModule,

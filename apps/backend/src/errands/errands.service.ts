@@ -1,10 +1,8 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { PricingService } from "../pricing/pricing.service";
 import { CreateErrandDto } from "./dto/create-errand.dto";
 import type { ErrandStatus } from "@prisma/client";
-
-const BASE_SOURCING_FEE_ETB = 60;
-const FEE_PER_KM_ETB = 10;
 
 const DETAIL_INCLUDE = {
   inputs: true,
@@ -24,17 +22,21 @@ function generateHandoffCode(): string {
 
 @Injectable()
 export class ErrandsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly pricingService: PricingService,
+  ) {}
 
-  create(customerId: string, dto: CreateErrandDto) {
-    const distanceFeeEtb = this.estimateDistanceFee(dto.stops);
+  async create(customerId: string, dto: CreateErrandDto) {
+    const pricing = await this.pricingService.getConfig();
+    const distanceFeeEtb = this.estimateDistanceFee(dto.stops, Number(pricing.feePerKmEtb));
 
     return this.prisma.errand.create({
       data: {
         customerId,
         type: dto.type,
         maxBudgetEtb: dto.maxBudgetEtb,
-        baseSourcingFeeEtb: BASE_SOURCING_FEE_ETB,
+        baseSourcingFeeEtb: Number(pricing.baseSourcingFeeEtb),
         distanceFeeEtb,
         inputs: { create: dto.inputs },
         stops: {
@@ -94,17 +96,21 @@ export class ErrandsService {
       if (!product.inStock) throw new BadRequestException(`${product.name} is out of stock`);
     }
 
-    const distanceFeeEtb = this.estimateDistanceFee([
-      { lat: business.lat, lng: business.lng, order: 1 },
-      { lat: dropoff.lat, lng: dropoff.lng, order: 2 },
-    ]);
+    const pricing = await this.pricingService.getConfig();
+    const distanceFeeEtb = this.estimateDistanceFee(
+      [
+        { lat: business.lat, lng: business.lng, order: 1 },
+        { lat: dropoff.lat, lng: dropoff.lng, order: 2 },
+      ],
+      Number(pricing.feePerKmEtb),
+    );
 
     return this.prisma.errand.create({
       data: {
         customerId,
         businessId,
         type: "business_order",
-        baseSourcingFeeEtb: BASE_SOURCING_FEE_ETB,
+        baseSourcingFeeEtb: Number(pricing.baseSourcingFeeEtb),
         distanceFeeEtb,
         stops: {
           create: [
@@ -201,14 +207,17 @@ export class ErrandsService {
     return this.findOne(errandId);
   }
 
-  /** Naive haversine distance between the first and last stop, priced per km plus a base fee. */
-  private estimateDistanceFee(stops: { lat: number; lng: number; order: number }[]): number {
+  /** Naive haversine distance between the first and last stop, priced per km via the admin-configured rate. */
+  private estimateDistanceFee(
+    stops: { lat: number; lng: number; order: number }[],
+    feePerKmEtb: number,
+  ): number {
     if (stops.length < 2) return 0;
     const sorted = [...stops].sort((a, b) => a.order - b.order);
     const first = sorted[0];
     const last = sorted[sorted.length - 1];
     const km = this.haversineKm(first.lat, first.lng, last.lat, last.lng);
-    return Math.round(km * FEE_PER_KM_ETB);
+    return Math.round(km * feePerKmEtb);
   }
 
   private haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
