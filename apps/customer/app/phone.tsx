@@ -52,7 +52,7 @@ export default function PhoneScreen() {
 
       <Image source={require("../assets/runnr_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
       <Text style={styles.title}>Enter your phone number</Text>
-      <Text style={styles.subtitle}>We&apos;ll send a verification code.</Text>
+      <Text style={styles.subtitle}>We'll send a verification code.</Text>
 
       <View style={styles.inputRow}>
         <Text style={styles.prefix}>{COUNTRY_CODE}</Text>
