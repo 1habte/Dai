@@ -35,38 +35,46 @@ export function BottomNav({ active }: { active: Tab }) {
   return (
     <View style={[styles.bar, { paddingBottom: 12 + insets.bottom }]}>
       <Pressable style={styles.item} onPress={() => router.replace("/")}>
-        <Ionicons
-          name={active === "home" ? "home" : "home-outline"}
-          size={26}
-          color={active === "home" ? COLORS.amber : COLORS.inactive}
-        />
+        <View style={[styles.iconWrap, active === "home" && styles.iconWrapActive]}>
+          <Ionicons
+            name={active === "home" ? "home" : "home-outline"}
+            size={24}
+            color={active === "home" ? COLORS.amber : COLORS.inactive}
+          />
+        </View>
         <Text style={[styles.label, active === "home" && styles.labelActive]}>Home</Text>
       </Pressable>
 
       <Pressable style={styles.item} onPress={() => router.replace("/orders")}>
-        <Ionicons
-          name={active === "orders" ? "clipboard" : "clipboard-outline"}
-          size={26}
-          color={active === "orders" ? COLORS.amber : COLORS.inactive}
-        />
+        <View style={[styles.iconWrap, active === "orders" && styles.iconWrapActive]}>
+          <Ionicons
+            name={active === "orders" ? "receipt" : "receipt-outline"}
+            size={24}
+            color={active === "orders" ? COLORS.amber : COLORS.inactive}
+          />
+        </View>
         <Text style={[styles.label, active === "orders" && styles.labelActive]}>Orders</Text>
       </Pressable>
 
       <Pressable style={styles.item} onPress={() => router.replace("/wallet")}>
-        <Ionicons
-          name={active === "wallet" ? "wallet" : "wallet-outline"}
-          size={26}
-          color={active === "wallet" ? COLORS.amber : COLORS.inactive}
-        />
+        <View style={[styles.iconWrap, active === "wallet" && styles.iconWrapActive]}>
+          <Ionicons
+            name={active === "wallet" ? "card" : "card-outline"}
+            size={24}
+            color={active === "wallet" ? COLORS.amber : COLORS.inactive}
+          />
+        </View>
         <Text style={[styles.label, active === "wallet" && styles.labelActive]}>Wallet</Text>
       </Pressable>
 
       <Pressable style={styles.item} onPress={() => router.replace("/profile")}>
-        <Ionicons
-          name={active === "profile" ? "person" : "person-outline"}
-          size={26}
-          color={active === "profile" ? COLORS.amber : COLORS.inactive}
-        />
+        <View style={[styles.iconWrap, active === "profile" && styles.iconWrapActive]}>
+          <Ionicons
+            name={active === "profile" ? "person" : "person-outline"}
+            size={24}
+            color={active === "profile" ? COLORS.amber : COLORS.inactive}
+          />
+        </View>
         <Text style={[styles.label, active === "profile" && styles.labelActive]}>Profile</Text>
       </Pressable>
     </View>
@@ -84,6 +92,14 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.border,
   },
   item: { alignItems: "center", gap: 3 },
+  iconWrap: {
+    width: 40,
+    height: 32,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconWrapActive: { backgroundColor: "rgba(254,86,1,0.12)" },
   label: { fontSize: 10, fontWeight: "600", color: COLORS.inactive },
   labelActive: { color: COLORS.amber, fontWeight: "700" },
 });
