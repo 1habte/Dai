@@ -135,18 +135,15 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Animated.View style={headerAnim}>
-          <Pressable
-            style={styles.locationBar}
-            onPress={() => !profile?.address && router.push("/profile/address")}
-          >
+          <Pressable style={styles.locationBar} onPress={() => router.push("/profile/address")}>
             <Ionicons name="location" size={18} color={COLORS.amber} />
             <View style={styles.locationTextCol}>
               <Text style={styles.locationLabel}>DELIVER TO</Text>
-              <Text style={styles.locationValue}>
+              <Text style={styles.locationValue} numberOfLines={1}>
                 {profile?.address ?? "Add your delivery address"}
               </Text>
             </View>
-            {!profile?.address && <Ionicons name="chevron-forward" size={16} color={COLORS.slate} />}
+            <Ionicons name="chevron-forward" size={16} color={COLORS.slate} />
           </Pressable>
 
           <View style={styles.searchBar}>

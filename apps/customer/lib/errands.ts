@@ -34,8 +34,13 @@ export interface PillarOption {
   // dropoff since the runner sources the item themselves.
   stops: StopSpec[];
   // Shows an "+ Add another stop" control on New Errand for free-form jobs
-  // (Other Task) or multi-drop courier runs (Send a Parcel).
+  // (Other Task). Send a Parcel offers the same thing through its own
+  // One Way / Round Trip / Multi Stop selector instead (see supportsTripTypes).
   allowExtraStops?: boolean;
+  // Shows a One Way / Round Trip / Multi Stop selector on New Errand instead
+  // of a plain add-stop button — Round Trip appends a third stop that
+  // mirrors the pickup automatically; Multi Stop behaves like allowExtraStops.
+  supportsTripTypes?: boolean;
   // Real branded artwork for this option's row on New Errand. Falls back to
   // a plain Ionicons badge when none is supplied.
   image?: ImageSourcePropType;
@@ -51,6 +56,11 @@ export interface Pillar {
   // instruction) and was cropped to drop its invented "RUNNR Supermarket"
   // sub-brand label, which doesn't exist anywhere else in this app.
   image?: ImageSourcePropType;
+  // New Errand's own header banner — usually the same as `image`, but Send
+  // uses a plain parcel photo here instead of the Home card's rider/door
+  // illustration, since this header is about the item being sent, not the
+  // pillar's brand moment.
+  bannerImage?: ImageSourcePropType;
   options: PillarOption[];
 }
 
@@ -66,11 +76,12 @@ export const PILLARS: Pillar[] = [
     tagline: "Queue holding, shoe polishing, document runs",
     icon: "checkmark-done-outline",
     image: require("../assets/pillar_do.png"),
+    bannerImage: require("../assets/pillar_do.png"),
     options: [
       {
         label: "Queue Holding",
         type: "queue_holding",
-        hint: "e.g. Stand in line at CBE Bole branch",
+        hint: "e.g. Stand in line at the American embassy",
         stops: [{ kind: "service_location", prompt: "Where should we queue?" }],
         image: require("../assets/queue_line.png"),
       },
@@ -109,6 +120,7 @@ export const PILLARS: Pillar[] = [
     tagline: "Groceries, medicine, food, or anything you need",
     icon: "basket-outline",
     image: require("../assets/pillar_find.png"),
+    bannerImage: require("../assets/pillar_find.png"),
     options: [
       {
         label: "Unlisted Market Item",
@@ -118,6 +130,7 @@ export const PILLARS: Pillar[] = [
           { kind: "pickup", prompt: "Buy from (leave blank if you don't mind where)", optional: true },
           { kind: "dropoff", prompt: "Deliver to" },
         ],
+        image: require("../assets/market_place.png"),
       },
       {
         label: "Informal Shop or Pharmacy",
@@ -127,6 +140,7 @@ export const PILLARS: Pillar[] = [
           { kind: "pickup", prompt: "Buy from (leave blank if you don't mind where)", optional: true },
           { kind: "dropoff", prompt: "Deliver to" },
         ],
+        image: require("../assets/pharmacy.png"),
       },
       {
         label: "Buy Gifts & Deliver",
@@ -137,15 +151,6 @@ export const PILLARS: Pillar[] = [
           { kind: "dropoff", prompt: "Deliver to" },
         ],
         image: require("../assets/gift.png"),
-      },
-      {
-        label: "Forgotten Item",
-        type: "forgotten_essentials",
-        hint: "e.g. My keys from home",
-        stops: [
-          { kind: "pickup", prompt: "Item is at" },
-          { kind: "dropoff", prompt: "Deliver to" },
-        ],
       },
       {
         label: "Other",
@@ -164,6 +169,7 @@ export const PILLARS: Pillar[] = [
     tagline: "Parcels and documents delivery",
     icon: "cube-outline",
     image: require("../assets/pillar_send.png"),
+    bannerImage: require("../assets/package.png"),
     options: [
       {
         label: "Send a Parcel",
@@ -173,7 +179,18 @@ export const PILLARS: Pillar[] = [
           { kind: "pickup", prompt: "Pick up from" },
           { kind: "dropoff", prompt: "Deliver to" },
         ],
-        allowExtraStops: true,
+        supportsTripTypes: true,
+        image: require("../assets/package.png"),
+      },
+      {
+        label: "Forgotten Item",
+        type: "forgotten_essentials",
+        hint: "e.g. My keys from home",
+        // No picture supplied for this one yet — falls back to the icon badge.
+        stops: [
+          { kind: "pickup", prompt: "Item is at" },
+          { kind: "dropoff", prompt: "Deliver to" },
+        ],
       },
     ],
   },

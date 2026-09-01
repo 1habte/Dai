@@ -5,7 +5,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../components/BottomNav";
 import { LoadingDots } from "../../components/LoadingDots";
-import { ErrandSummary, listMyErrands } from "../../lib/errands";
+import { ErrandSummary, ErrandStatus, listMyErrands } from "../../lib/errands";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 
 const COLORS = {
@@ -15,6 +15,8 @@ const COLORS = {
   white: "#FFFFFF",
   bg: "#F6F7F9",
   border: "#E4E7EB",
+  green: "#16A34A",
+  red: "#DC2626",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -31,6 +33,14 @@ const STATUS_LABELS: Record<string, string> = {
   disputed: "Disputed",
 };
 
+// Same three-way grouping the tracking screen uses for its status pill —
+// keeps "what state is this order in" reading consistently across the app.
+function statusColor(status: ErrandStatus): string {
+  if (status === "cancelled" || status === "disputed") return COLORS.red;
+  if (status === "delivered" || status === "completed") return COLORS.green;
+  return COLORS.amber;
+}
+
 const TYPE_LABELS: Record<string, string> = {
   custom_procurement: "Find & Buy",
   forgotten_essentials: "Forgotten Item",
@@ -40,6 +50,17 @@ const TYPE_LABELS: Record<string, string> = {
   service_dropoff: "Service Drop-off",
   multi_stop: "Multi-Stop",
   business_order: "Shop Order",
+};
+
+const TYPE_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  custom_procurement: "basket-outline",
+  forgotten_essentials: "key-outline",
+  parcel_transport: "cube-outline",
+  document_service: "document-text-outline",
+  queue_holding: "time-outline",
+  service_dropoff: "sparkles-outline",
+  multi_stop: "git-branch-outline",
+  business_order: "storefront-outline",
 };
 
 export default function OrdersScreen() {
@@ -82,7 +103,14 @@ export default function OrdersScreen() {
         </View>
       ) : errands.length === 0 ? (
         <View style={styles.centered}>
-          <Text style={styles.empty}>No errands yet — make your first request from Home.</Text>
+          <View style={styles.emptyIconWrap}>
+            <Ionicons name="receipt-outline" size={30} color={COLORS.amber} />
+          </View>
+          <Text style={styles.emptyTitle}>No orders yet</Text>
+          <Text style={styles.empty}>Everything you request shows up here.</Text>
+          <Pressable style={styles.emptyButton} onPress={() => router.replace("/")}>
+            <Text style={styles.emptyButtonText}>Make a Request</Text>
+          </Pressable>
         </View>
       ) : (
         <FlatList
@@ -95,17 +123,17 @@ export default function OrdersScreen() {
               style={styles.card}
               onPress={() => router.push({ pathname: "/errand/[id]", params: { id: item.id } })}
             >
-              <View>
+              <View style={styles.cardIconWrap}>
+                <Ionicons name={TYPE_ICONS[item.type] ?? "cube-outline"} size={20} color={COLORS.navy} />
+              </View>
+              <View style={styles.cardTextCol}>
                 <Text style={styles.cardTitle}>{TYPE_LABELS[item.type] ?? item.type}</Text>
-                <Text style={styles.cardMeta}>
-                  {new Date(item.createdAt).toLocaleDateString()}
-                </Text>
+                <Text style={styles.cardMeta}>{new Date(item.createdAt).toLocaleDateString()}</Text>
               </View>
-              <View style={styles.statusBadge}>
-                <Text style={styles.statusBadgeText}>
-                  {STATUS_LABELS[item.status] ?? item.status}
-                </Text>
+              <View style={[styles.statusBadge, { backgroundColor: statusColor(item.status) }]}>
+                <Text style={styles.statusBadgeText}>{STATUS_LABELS[item.status] ?? item.status}</Text>
               </View>
+              <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
             </Pressable>
           )}
         />
@@ -127,26 +155,58 @@ const styles = StyleSheet.create({
   },
   headerTitle: { color: COLORS.navy, fontSize: 18, fontWeight: "800" },
   centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 40 },
-  error: { color: "#DC2626", fontSize: 13, textAlign: "center" },
-  empty: { color: COLORS.slate, fontSize: 13, textAlign: "center" },
-  list: { padding: 20, gap: 10 },
+  error: { color: COLORS.red, fontSize: 13, textAlign: "center" },
+  emptyIconWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    backgroundColor: "rgba(254,86,1,0.1)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  emptyTitle: { color: COLORS.navy, fontSize: 16, fontWeight: "800", marginBottom: 4 },
+  empty: { color: COLORS.slate, fontSize: 13, textAlign: "center", marginBottom: 20 },
+  emptyButton: {
+    backgroundColor: COLORS.amber,
+    borderRadius: 14,
+    paddingVertical: 13,
+    paddingHorizontal: 28,
+  },
+  emptyButtonText: { color: COLORS.white, fontSize: 13.5, fontWeight: "700" },
+  list: { padding: 20, gap: 12 },
   card: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 12,
     backgroundColor: COLORS.white,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 14,
+    shadowColor: "#0B1B2B",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 2,
   },
+  cardIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: COLORS.bg,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  cardTextCol: { flex: 1 },
   cardTitle: { color: COLORS.navy, fontSize: 13, fontWeight: "700" },
   cardMeta: { color: "#9AA6B2", fontSize: 11, marginTop: 3 },
   statusBadge: {
-    backgroundColor: "#FDF1E0",
     borderRadius: 999,
     paddingVertical: 5,
     paddingHorizontal: 10,
+    flexShrink: 0,
   },
-  statusBadgeText: { color: COLORS.amber, fontSize: 11, fontWeight: "700" },
+  statusBadgeText: { color: COLORS.white, fontSize: 10.5, fontWeight: "700" },
 });

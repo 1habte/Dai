@@ -14,13 +14,16 @@ export async function autocompleteAddress(query: string): Promise<AddressSuggest
   const trimmed = query.trim();
   if (trimmed.length < 3) return [];
 
-  const token = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN;
-  const params = new URLSearchParams({
-    access_token: token ?? "",
-    proximity: "38.7635,9.005",
-    country: "et",
-    limit: "5",
-  });
+  const token = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? "";
+  // Built by hand rather than URLSearchParams — Hermes (React Native's JS
+  // engine) doesn't provide that as a global, so this was silently throwing
+  // on every keystroke and never showing a single suggestion.
+  const params = [
+    `access_token=${encodeURIComponent(token)}`,
+    "proximity=38.7635,9.005",
+    "country=et",
+    "limit=5",
+  ].join("&");
 
   const res = await fetch(
     `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(trimmed)}.json?${params}`,

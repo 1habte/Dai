@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ErrandType, PILLARS, StopKind, createErrand } from "../../lib/errands";
@@ -29,6 +30,13 @@ const COLORS = {
   bg: "#F6F7F9",
   border: "#E4E7EB",
 };
+
+type TripType = "one_way" | "round" | "multi_stop";
+const TRIP_TYPES: { key: TripType; label: string }[] = [
+  { key: "one_way", label: "One Way" },
+  { key: "round", label: "Round Trip" },
+  { key: "multi_stop", label: "Multi Stop" },
+];
 
 interface StopState {
   kind: StopKind;
@@ -55,6 +63,7 @@ export default function NewErrandScreen() {
 
   const [description, setDescription] = useState(params.query ?? "");
   const [stops, setStops] = useState<StopState[]>(() => initialOption.stops.map((s) => emptyStop(s.kind)));
+  const [tripType, setTripType] = useState<TripType>("one_way");
   const [suggestions, setSuggestions] = useState<Record<number, AddressSuggestion[]>>({});
   const [adjustingIndex, setAdjustingIndex] = useState<number | null>(null);
   const [busyIndex, setBusyIndex] = useState<number | null>(null);
@@ -63,6 +72,8 @@ export default function NewErrandScreen() {
   const [error, setError] = useState<string | null>(null);
   const debounceRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
 
+  const requiredCount = selectedOption.stops.length;
+
   // Each option has its own fixed set of required stops (a pickup + dropoff
   // for Shoe Polishing, a single drop-off for a "buy it for me" request,
   // etc.) — switching options starts the stop list over from that shape.
@@ -70,9 +81,50 @@ export default function NewErrandScreen() {
     setStops(selectedOption.stops.map((s) => emptyStop(s.kind)));
     setSuggestions({});
     setAdjustingIndex(null);
+    setTripType("one_way");
   }, [selectedOption]);
 
-  const requiredCount = selectedOption.stops.length;
+  // Round Trip's return stop always mirrors the pickup — it's not something
+  // the customer edits directly, so keep it in sync whenever the pickup
+  // changes instead of letting it go stale.
+  useEffect(() => {
+    if (tripType !== "round") return;
+    const pickup = stops[0];
+    if (!pickup) return;
+    setStops((prev) => {
+      if (prev.length < requiredCount + 1) return prev;
+      const returnStop = prev[requiredCount];
+      if (returnStop.lat === pickup.lat && returnStop.lng === pickup.lng) return prev;
+      return prev.map((s, i) =>
+        i === requiredCount
+          ? { ...s, lat: pickup.lat, lng: pickup.lng, label: pickup.label ? `Return to ${pickup.label}` : "" }
+          : s,
+      );
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tripType, stops[0]?.lat, stops[0]?.lng, stops[0]?.label]);
+
+  function handleTripTypeChange(next: TripType) {
+    setTripType(next);
+    setStops((prev) => {
+      const base = prev.slice(0, requiredCount);
+      if (next === "round") {
+        const pickup = base[0];
+        return [
+          ...base,
+          {
+            kind: "dropoff",
+            lat: pickup?.lat ?? null,
+            lng: pickup?.lng ?? null,
+            label: pickup?.label ? `Return to ${pickup.label}` : "",
+            query: "",
+          },
+        ];
+      }
+      return base;
+    });
+  }
+
   const canSubmit =
     description.trim().length > 0 &&
     !loading &&
@@ -158,6 +210,9 @@ export default function NewErrandScreen() {
     }
   }
 
+  const showAddStop =
+    selectedOption.allowExtraStops || (selectedOption.supportsTripTypes && tripType === "multi_stop");
+
   return (
     <KeyboardAvoidingView
       style={styles.container}
@@ -166,11 +221,17 @@ export default function NewErrandScreen() {
       <ScreenHeader title={`RUNNR ${pillar.word}`} fallbackHref="/" />
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={styles.pillarBanner}>
-          <View style={styles.pillarIconWrap}>
-            <Ionicons name={pillar.icon} size={20} color={COLORS.amber} />
-          </View>
-          <Text style={styles.pillarTagline}>{pillar.tagline}</Text>
+        <View style={styles.banner}>
+          {pillar.bannerImage ? (
+            <Image source={pillar.bannerImage} style={styles.bannerImage} resizeMode="cover" />
+          ) : (
+            <View style={styles.bannerFallback}>
+              <Ionicons name={pillar.icon} size={26} color={COLORS.amber} />
+            </View>
+          )}
+          <LinearGradient colors={["transparent", "rgba(3,27,53,0.85)"]} style={styles.bannerOverlay}>
+            <Text style={styles.bannerTagline}>{pillar.tagline}</Text>
+          </LinearGradient>
         </View>
 
         {pillar.options.length > 1 && (
@@ -189,18 +250,20 @@ export default function NewErrandScreen() {
                       active && styles.optionRowActive,
                     ]}
                   >
-                    {option.image && (
+                    {option.image ? (
                       <Image source={option.image} style={styles.optionThumb} resizeMode="cover" />
+                    ) : (
+                      <View style={styles.optionThumbFallback}>
+                        <Ionicons name={pillar.icon} size={20} color={COLORS.amber} />
+                      </View>
                     )}
                     <View style={styles.optionTextCol}>
                       <Text style={[styles.optionLabel, active && styles.optionLabelActive]}>
                         {option.label}
                       </Text>
-                      {option.image && (
-                        <Text style={styles.optionHint} numberOfLines={1}>
-                          {option.hint}
-                        </Text>
-                      )}
+                      <Text style={styles.optionHint} numberOfLines={1}>
+                        {option.hint}
+                      </Text>
                     </View>
                     <Ionicons
                       name={active ? "radio-button-on" : "radio-button-off"}
@@ -226,14 +289,35 @@ export default function NewErrandScreen() {
           onChangeText={setDescription}
         />
 
+        {selectedOption.supportsTripTypes && (
+          <>
+            <Text style={styles.label}>Trip type</Text>
+            <View style={styles.tripTypeRow}>
+              {TRIP_TYPES.map((t) => {
+                const active = tripType === t.key;
+                return (
+                  <Pressable
+                    key={t.key}
+                    style={[styles.tripTypeButton, active && styles.tripTypeButtonActive]}
+                    onPress={() => handleTripTypeChange(t.key)}
+                  >
+                    <Text style={[styles.tripTypeText, active && styles.tripTypeTextActive]}>{t.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        )}
+
         <Text style={styles.label}>
           {requiredCount > 1 || stops.length > requiredCount ? "Locations" : "Location"}
         </Text>
         <View style={styles.stopList}>
           {stops.map((stop, index) => {
             const spec = selectedOption.stops[index];
-            const prompt = spec?.prompt ?? "Additional stop";
-            const removable = index >= requiredCount;
+            const isAutoReturnStop = selectedOption.supportsTripTypes && tripType === "round" && index === requiredCount;
+            const prompt = spec?.prompt ?? (isAutoReturnStop ? "Return to pickup" : "Additional stop");
+            const removable = index >= requiredCount && !isAutoReturnStop;
             const busy = busyIndex === index;
             const rowSuggestions = suggestions[index] ?? [];
             const isSet = stop.lat != null;
@@ -258,7 +342,14 @@ export default function NewErrandScreen() {
                   )}
                 </View>
 
-                {isSet ? (
+                {isAutoReturnStop ? (
+                  <View style={styles.resolvedRow}>
+                    <Ionicons name="repeat" size={14} color={COLORS.amber} />
+                    <Text style={styles.resolvedText} numberOfLines={2}>
+                      {stop.label || "Set your pickup location above first"}
+                    </Text>
+                  </View>
+                ) : isSet ? (
                   <>
                     <View style={styles.resolvedRow}>
                       <Ionicons name="location" size={14} color={COLORS.amber} />
@@ -284,22 +375,13 @@ export default function NewErrandScreen() {
                   </>
                 ) : (
                   <>
-                    <View style={styles.searchRow}>
-                      <TextInput
-                        style={styles.searchInput}
-                        placeholder="Search an address"
-                        placeholderTextColor="#9AA6B2"
-                        value={stop.query}
-                        onChangeText={(text) => onQueryChange(index, text)}
-                      />
-                      <Pressable
-                        style={styles.locationButton}
-                        onPress={() => useCurrentLocationFor(index)}
-                        disabled={busy}
-                      >
-                        {busy ? <LoadingDots size={4} /> : <Ionicons name="locate" size={16} color={COLORS.white} />}
-                      </Pressable>
-                    </View>
+                    <TextInput
+                      style={styles.searchInput}
+                      placeholder="Search an address"
+                      placeholderTextColor="#9AA6B2"
+                      value={stop.query}
+                      onChangeText={(text) => onQueryChange(index, text)}
+                    />
                     {rowSuggestions.length > 0 && (
                       <View style={styles.suggestionList}>
                         {rowSuggestions.map((s) => (
@@ -316,13 +398,27 @@ export default function NewErrandScreen() {
                         ))}
                       </View>
                     )}
+                    <Pressable
+                      style={styles.locationButton}
+                      onPress={() => useCurrentLocationFor(index)}
+                      disabled={busy}
+                    >
+                      {busy ? (
+                        <LoadingDots size={5} />
+                      ) : (
+                        <>
+                          <Ionicons name="locate" size={15} color={COLORS.amber} />
+                          <Text style={styles.locationButtonText}>Use my current location</Text>
+                        </>
+                      )}
+                    </Pressable>
                   </>
                 )}
               </View>
             );
           })}
 
-          {selectedOption.allowExtraStops && (
+          {showAddStop && (
             <Pressable style={styles.addStopButton} onPress={addStop}>
               <Ionicons name="add-circle-outline" size={18} color={COLORS.amber} />
               <Text style={styles.addStopButtonText}>Add another stop</Text>
@@ -361,27 +457,32 @@ export default function NewErrandScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { padding: 20, paddingBottom: 32 },
-  pillarBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 16,
-    padding: 14,
+  scroll: { padding: 20, paddingBottom: 60 },
+  banner: {
+    height: 150,
+    borderRadius: 18,
+    overflow: "hidden",
     marginBottom: 20,
+    backgroundColor: COLORS.white,
   },
-  pillarIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "rgba(254,86,1,0.12)",
+  bannerImage: { width: "100%", height: "100%" },
+  bannerFallback: {
+    width: "100%",
+    height: "100%",
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: "rgba(254,86,1,0.1)",
   },
-  pillarTagline: { flex: 1, color: COLORS.navy, fontSize: 14, fontWeight: "700" },
+  bannerOverlay: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 16,
+    paddingTop: 30,
+    paddingBottom: 14,
+  },
+  bannerTagline: { color: COLORS.white, fontSize: 15, fontWeight: "800" },
   label: {
     color: COLORS.slate,
     fontSize: 11,
@@ -403,14 +504,31 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingVertical: 12,
+    paddingVertical: 14,
     paddingHorizontal: 16,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
   optionRowLast: { borderBottomWidth: 0 },
   optionRowActive: { backgroundColor: "rgba(254,86,1,0.06)" },
-  optionThumb: { width: 44, height: 44, borderRadius: 12, backgroundColor: COLORS.bg, flexShrink: 0 },
+  optionThumb: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    flexShrink: 0,
+  },
+  optionThumbFallback: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: "rgba(254,86,1,0.1)",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
   optionTextCol: { flex: 1 },
   optionLabel: { color: COLORS.navy, fontSize: 13.5, fontWeight: "600" },
   optionLabelActive: { fontWeight: "700" },
@@ -428,6 +546,19 @@ const styles = StyleSheet.create({
     minHeight: 90,
     marginBottom: 4,
   },
+  tripTypeRow: { flexDirection: "row", gap: 8, marginBottom: 20 },
+  tripTypeButton: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 11,
+    borderRadius: 12,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  tripTypeButtonActive: { backgroundColor: COLORS.navy, borderColor: COLORS.navy },
+  tripTypeText: { color: COLORS.navy, fontSize: 12.5, fontWeight: "700" },
+  tripTypeTextActive: { color: COLORS.white },
   input: {
     backgroundColor: COLORS.white,
     borderWidth: 1,
@@ -438,7 +569,7 @@ const styles = StyleSheet.create({
     color: COLORS.navy,
     marginBottom: 4,
   },
-  stopList: { gap: 12, marginBottom: 8 },
+  stopList: { gap: 14, marginBottom: 10 },
   stopCard: {
     backgroundColor: COLORS.white,
     borderWidth: 1,
@@ -468,9 +599,7 @@ const styles = StyleSheet.create({
   resolvedText: { flex: 1, color: COLORS.navy, fontSize: 12.5, fontWeight: "600" },
   stopActionsRow: { flexDirection: "row", gap: 18 },
   stopActionText: { color: COLORS.amber, fontSize: 12, fontWeight: "700" },
-  searchRow: { flexDirection: "row", gap: 8 },
   searchInput: {
-    flex: 1,
     backgroundColor: COLORS.bg,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -481,13 +610,19 @@ const styles = StyleSheet.create({
     color: COLORS.navy,
   },
   locationButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: COLORS.navy,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 7,
+    alignSelf: "flex-start",
+    backgroundColor: "rgba(254,86,1,0.1)",
+    borderWidth: 1,
+    borderColor: "rgba(254,86,1,0.3)",
+    borderRadius: 999,
+    paddingVertical: 9,
+    paddingHorizontal: 16,
   },
+  locationButtonText: { color: COLORS.amber, fontSize: 12.5, fontWeight: "700" },
   suggestionList: {
     borderWidth: 1,
     borderColor: COLORS.border,
