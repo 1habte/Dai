@@ -25,7 +25,8 @@ export function ConnectionErrorScreen({ onRetry }: { onRetry: () => Promise<void
       </View>
       <Text style={styles.title}>Couldn't connect</Text>
       <Text style={styles.subtitle}>
-        We couldn't reach the server. Check your connection and try again.
+        Our server may still be waking up — this can take a little while. Check your connection
+        and try again.
       </Text>
       <Pressable style={styles.button} onPress={retry} disabled={retrying}>
         {retrying ? <LoadingDots colors={[COLORS.navy, COLORS.navy, COLORS.navy]} /> : (

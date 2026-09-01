@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useEffect, useState, type PropsWithChildren } from "react";
+import { createContext, use, useCallback, useEffect, useRef, useState, type PropsWithChildren } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
 import { apiGet } from "../lib/api";
@@ -68,23 +68,42 @@ export function SessionProvider({ children }: PropsWithChildren) {
     setProfileLoadFailed(false);
   }, []);
 
-  // The backend may be a cold, sleeping free-tier instance — the first
-  // request's 25s timeout may itself be what finishes waking it up, so a
-  // second attempt should land on an already-warm instance and come back
-  // fast. Two attempts, not more: each one can take the full 25s, so this
-  // is already a ~50s worst case. Used both on initial boot AND on every
-  // fresh sign-in — a sign-in that hits a cold backend on its one-and-only
-  // attempt used to leave an existing user's real profile stuck unloaded,
-  // misrouting them to complete-profile as if they were brand new.
+  // Supabase's onAuthStateChange fires an "INITIAL_SESSION" event the
+  // instant it's subscribed to, IN ADDITION to the manual getSession() call
+  // in the bootstrap effect below — both used to independently call
+  // refreshProfileWithRetry at the same time on every boot, hammering a
+  // cold backend with two concurrent 2-attempt retry cycles that could
+  // interleave and stomp on each other's result. A single in-flight promise
+  // means every caller shares the same attempt instead of racing.
+  const inFlightRef = useRef<Promise<void> | null>(null);
+
+  // The backend may be a cold, sleeping free-tier instance — cold starts
+  // have been observed taking well over a minute in practice, longer than
+  // the original 2-attempt/50s budget accounted for. Three attempts at 25s
+  // gives ~75s of real patience before concluding this is a genuine failure
+  // rather than "still waking up" — and because every caller shares the one
+  // in-flight attempt (see above), this budget is spent once per boot/sign-in,
+  // not once per caller.
   const refreshProfileWithRetry = useCallback(async () => {
-    const attempts = 2;
-    for (let i = 0; i < attempts; i++) {
-      try {
-        await refreshProfile();
-        return;
-      } catch {
-        if (i === attempts - 1) throw new Error("refreshProfileWithRetry exhausted");
+    if (inFlightRef.current) return inFlightRef.current;
+
+    const attempt = (async () => {
+      const attempts = 3;
+      for (let i = 0; i < attempts; i++) {
+        try {
+          await refreshProfile();
+          return;
+        } catch {
+          if (i === attempts - 1) throw new Error("refreshProfileWithRetry exhausted");
+        }
       }
+    })();
+
+    inFlightRef.current = attempt;
+    try {
+      await attempt;
+    } finally {
+      inFlightRef.current = null;
     }
   }, [refreshProfile]);
 

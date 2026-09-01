@@ -23,7 +23,7 @@ export interface Pillar {
   key: "do" | "find" | "send";
   word: string;
   tagline: string;
-  icon: "hammer-outline" | "search-outline" | "paper-plane-outline";
+  icon: "checkmark-done-outline" | "basket-outline" | "cube-outline";
   options: PillarOption[];
 }
 
@@ -37,7 +37,7 @@ export const PILLARS: Pillar[] = [
     key: "do",
     word: "Do",
     tagline: "Send someone to do it",
-    icon: "hammer-outline",
+    icon: "checkmark-done-outline",
     options: [
       {
         label: "Queue Holding",
@@ -61,7 +61,7 @@ export const PILLARS: Pillar[] = [
     key: "find",
     word: "Find",
     tagline: "Buy it from anywhere",
-    icon: "search-outline",
+    icon: "basket-outline",
     options: [
       {
         label: "Unlisted Market Item",
@@ -81,7 +81,7 @@ export const PILLARS: Pillar[] = [
     key: "send",
     word: "Send",
     tagline: "Get it from A to B",
-    icon: "paper-plane-outline",
+    icon: "cube-outline",
     options: [
       {
         label: "Send a Parcel",
