@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -74,18 +74,33 @@ function PillarCard({ pillar, onPress }: { pillar: Pillar; onPress: () => void }
   }
 
   return (
-    <Animated.View style={[styles.pillarCardWrap, { transform: [{ scale }] }]}>
+    <Animated.View style={{ transform: [{ scale }] }}>
       <Pressable
         style={styles.pillarCard}
         onPress={onPress}
         onPressIn={pressIn}
         onPressOut={pressOut}
       >
-        <View style={styles.pillarIconWrap}>
-          <Ionicons name={pillar.icon} size={24} color={COLORS.amber} />
+        <View style={styles.pillarMedia}>
+          {pillar.image ? (
+            <Image source={pillar.image} style={styles.pillarImage} resizeMode="cover" />
+          ) : (
+            <View style={styles.pillarIconWrap}>
+              <Ionicons name={pillar.icon} size={30} color={COLORS.amber} />
+            </View>
+          )}
         </View>
-        <Text style={styles.pillarBrand}>RUNNR</Text>
-        <Text style={styles.pillarWord}>{pillar.word}</Text>
+        <View style={styles.pillarContent}>
+          <View>
+            <Text style={styles.pillarBrandRow}>
+              RUNNR <Text style={styles.pillarWord}>{pillar.word}</Text>
+            </Text>
+            <Text style={styles.pillarTagline}>{pillar.tagline}</Text>
+          </View>
+          <View style={styles.pillarArrow}>
+            <Ionicons name="arrow-forward" size={16} color={COLORS.white} />
+          </View>
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -97,7 +112,6 @@ export default function HomeScreen() {
   const headerAnim = useFadeIn(0);
   const heroAnim = useFadeIn(100);
   const categoriesAnim = useFadeIn(180);
-  const ctaAnim = useFadeIn(260);
   const [query, setQuery] = useState("");
   const [businesses, setBusinesses] = useState<Business[]>([]);
 
@@ -189,7 +203,7 @@ export default function HomeScreen() {
             <Text style={styles.sectionTitle}>What do you need done?</Text>
           </View>
 
-          <View style={styles.pillarRow}>
+          <View style={styles.pillarList}>
             {PILLARS.map((pillar) => (
               <PillarCard
                 key={pillar.key}
@@ -198,16 +212,6 @@ export default function HomeScreen() {
               />
             ))}
           </View>
-        </Animated.View>
-
-        <Animated.View style={ctaAnim}>
-          <Pressable
-            style={styles.requestButton}
-            onPress={() => router.push({ pathname: "/new-errand", params: { pillar: "find" } })}
-          >
-            <Text style={styles.requestButtonText}>Make a Request</Text>
-            <Ionicons name="arrow-forward" size={16} color={COLORS.white} />
-          </Pressable>
         </Animated.View>
       </ScrollView>
 
@@ -272,42 +276,49 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   shopName: { color: COLORS.navy, fontSize: 10, fontWeight: "600", textAlign: "center" },
-  pillarRow: { flexDirection: "row", gap: 12, marginBottom: 16 },
-  pillarCardWrap: { flex: 1 },
+  pillarList: { gap: 14, marginBottom: 16 },
   pillarCard: {
-    alignItems: "center",
+    flexDirection: "row",
+    height: 136,
     backgroundColor: COLORS.white,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 18,
-    paddingVertical: 20,
-    gap: 4,
+    borderRadius: 22,
+    overflow: "hidden",
     shadowColor: "#0B1B2B",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 14,
+    elevation: 3,
   },
+  pillarMedia: {
+    width: 128,
+    height: "100%",
+    backgroundColor: COLORS.bg,
+  },
+  pillarImage: { width: "100%", height: "100%" },
   pillarIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 15,
-    backgroundColor: "rgba(254,86,1,0.12)",
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
+    backgroundColor: "rgba(254,86,1,0.1)",
   },
-  pillarBrand: { color: COLORS.navy, fontSize: 10, fontWeight: "800", letterSpacing: 0.6 },
-  pillarWord: { color: COLORS.amber, fontSize: 17, fontWeight: "800" },
-  requestButton: {
+  pillarContent: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: COLORS.amber,
-    borderRadius: 14,
-    paddingVertical: 15,
-    marginBottom: 16,
+    justifyContent: "space-between",
+    paddingHorizontal: 18,
   },
-  requestButtonText: { color: COLORS.white, fontSize: 14, fontWeight: "700" },
+  pillarBrandRow: { color: COLORS.navy, fontSize: 15, fontWeight: "800", letterSpacing: 0.3 },
+  pillarWord: { color: COLORS.amber, fontSize: 15, fontWeight: "800" },
+  pillarTagline: { color: COLORS.slate, fontSize: 12.5, fontWeight: "500", marginTop: 4 },
+  pillarArrow: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.navy,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

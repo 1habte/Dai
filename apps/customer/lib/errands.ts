@@ -1,3 +1,4 @@
+import type { ImageSourcePropType } from "react-native";
 import { apiGet, apiPatch, apiPost } from "./api";
 
 // Hand-declared to match the Prisma `ErrandType` enum exactly — @runnr/types'
@@ -24,6 +25,11 @@ export interface Pillar {
   word: string;
   tagline: string;
   icon: "checkmark-done-outline" | "basket-outline" | "cube-outline";
+  // Real branded photography for the Home screen pillar cards. Find has none
+  // yet — the illustration we were given uses off-brand colors and invented
+  // sub-brand names ("RUNNR Supermarket" etc.) that don't exist in this app,
+  // so it falls back to the icon badge below until a real one is supplied.
+  image?: ImageSourcePropType;
   options: PillarOption[];
 }
 
@@ -38,6 +44,7 @@ export const PILLARS: Pillar[] = [
     word: "Do",
     tagline: "Send someone to do it",
     icon: "checkmark-done-outline",
+    image: require("../assets/pillar_do.png"),
     options: [
       {
         label: "Queue Holding",
@@ -82,6 +89,7 @@ export const PILLARS: Pillar[] = [
     word: "Send",
     tagline: "Get it from A to B",
     icon: "cube-outline",
+    image: require("../assets/pillar_send.png"),
     options: [
       {
         label: "Send a Parcel",
