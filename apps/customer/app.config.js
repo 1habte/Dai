@@ -54,6 +54,13 @@ module.exports = {
           },
         },
       ],
+      [
+        "expo-location",
+        {
+          locationWhenInUsePermission:
+            "RUNNR uses your location to fill in your pickup or drop-off address automatically.",
+        },
+      ],
       // Omitted entirely (rather than included with an undefined token)
       // until RNMAPBOX_MAPS_DOWNLOAD_TOKEN is actually set — with the
       // plugin present but no token, Gradle can't resolve the native

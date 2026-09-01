@@ -13,6 +13,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ErrandType, PILLARS, createErrand } from "../../lib/errands";
+import { getCurrentLocation } from "../../lib/location";
 import { LoadingDots } from "../../components/LoadingDots";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
@@ -40,6 +41,8 @@ export default function NewErrandScreen() {
   const [selectedLabel, setSelectedLabel] = useState(initialOption.label);
   const [description, setDescription] = useState(params.query ?? "");
   const [address, setAddress] = useState("");
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locating, setLocating] = useState(false);
   const [maxBudgetEtb, setMaxBudgetEtb] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,10 +50,25 @@ export default function NewErrandScreen() {
   const selectedOption = pillar.options.find((o) => o.label === selectedLabel) ?? initialOption;
   const canSubmit = description.trim().length > 0 && address.trim().length > 0 && !loading;
 
+  async function useCurrentLocation() {
+    setError(null);
+    setLocating(true);
+    try {
+      const location = await getCurrentLocation();
+      setCoords({ lat: location.lat, lng: location.lng });
+      setAddress(location.label);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not get your location");
+    } finally {
+      setLocating(false);
+    }
+  }
+
   async function submit() {
     setError(null);
     setLoading(true);
     try {
+      const dropoff = coords ?? ADDIS_ABABA_CENTER;
       const errand = await createErrand({
         type: selectedOption.type,
         inputs: [{ kind: "text", content: description.trim() }],
@@ -58,8 +76,8 @@ export default function NewErrandScreen() {
           {
             order: 1,
             type: "dropoff",
-            lat: ADDIS_ABABA_CENTER.lat,
-            lng: ADDIS_ABABA_CENTER.lng,
+            lat: dropoff.lat,
+            lng: dropoff.lng,
             label: address.trim(),
           },
         ],
@@ -135,8 +153,24 @@ export default function NewErrandScreen() {
           style={styles.input}
           placeholderTextColor="#9AA6B2"
           value={address}
-          onChangeText={setAddress}
+          onChangeText={(text) => {
+            setAddress(text);
+            // Editing by hand after using GPS means the coordinates no
+            // longer match what's typed — fall back to the city-center
+            // placeholder rather than silently keeping a stale location.
+            setCoords(null);
+          }}
         />
+        <Pressable style={styles.locationButton} onPress={useCurrentLocation} disabled={locating}>
+          {locating ? (
+            <LoadingDots size={5} />
+          ) : (
+            <>
+              <Ionicons name="locate" size={15} color={COLORS.amber} />
+              <Text style={styles.locationButtonText}>Use my current location</Text>
+            </>
+          )}
+        </Pressable>
 
         <Text style={styles.label}>Max budget for the item (optional)</Text>
         <TextInput
@@ -242,6 +276,15 @@ const styles = StyleSheet.create({
     color: COLORS.navy,
     marginBottom: 4,
   },
+  locationButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    alignSelf: "flex-start",
+    paddingVertical: 8,
+    marginBottom: 4,
+  },
+  locationButtonText: { color: COLORS.amber, fontSize: 12.5, fontWeight: "700" },
   error: { color: "#DC2626", fontSize: 12, marginTop: 10 },
   footer: {
     padding: 20,

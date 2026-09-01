@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { apiPatch } from "../../../lib/api";
 import { useSession } from "../../../context/session";
+import { getCurrentLocation } from "../../../lib/location";
 import { LoadingDots } from "../../../components/LoadingDots";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { friendlyErrorMessage } from "../../../lib/errorMessage";
@@ -20,7 +22,21 @@ export default function AddressScreen() {
   const { profile, refreshProfile } = useSession();
   const [address, setAddress] = useState(profile?.address ?? "");
   const [loading, setLoading] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function useCurrentLocation() {
+    setError(null);
+    setLocating(true);
+    try {
+      const location = await getCurrentLocation();
+      setAddress(location.label);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not get your location");
+    } finally {
+      setLocating(false);
+    }
+  }
 
   async function save() {
     setError(null);
@@ -49,6 +65,16 @@ export default function AddressScreen() {
           multiline
           numberOfLines={3}
         />
+        <Pressable style={styles.locationButton} onPress={useCurrentLocation} disabled={locating}>
+          {locating ? (
+            <LoadingDots size={5} />
+          ) : (
+            <>
+              <Ionicons name="locate" size={15} color={COLORS.amber} />
+              <Text style={styles.locationButtonText}>Use my current location</Text>
+            </>
+          )}
+        </Pressable>
         {error && <Text style={styles.error}>{error}</Text>}
 
         <Pressable
@@ -81,6 +107,15 @@ const styles = StyleSheet.create({
     textAlignVertical: "top",
     marginBottom: 16,
   },
+  locationButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    alignSelf: "flex-start",
+    paddingVertical: 8,
+    marginBottom: 8,
+  },
+  locationButtonText: { color: COLORS.amber, fontSize: 12.5, fontWeight: "700" },
   error: { color: "#DC2626", fontSize: 13, marginBottom: 12 },
   button: {
     backgroundColor: COLORS.amber,
