@@ -19,6 +19,10 @@ export type StopKind = "pickup" | "dropoff" | "service_location";
 export interface StopSpec {
   kind: StopKind;
   prompt: string;
+  // For "buy it for me" requests where the customer may not care where the
+  // runner sources the item ("just get me a pizza") — an unset optional
+  // stop is simply left off the request instead of blocking submission.
+  optional?: boolean;
 }
 
 export interface PillarOption {
@@ -104,7 +108,7 @@ export const PILLARS: Pillar[] = [
   {
     key: "find",
     word: "Find",
-    tagline: "Groceries, medicine, or anything you forgot",
+    tagline: "Groceries, medicine, food, or anything you need",
     icon: "basket-outline",
     image: require("../assets/pillar_find.png"),
     options: [
@@ -112,32 +116,54 @@ export const PILLARS: Pillar[] = [
         label: "Unlisted Market Item",
         type: "custom_procurement",
         hint: "e.g. Berbere spice mix from Merkato",
-        stops: [{ kind: "dropoff", prompt: "Deliver to" }],
+        stops: [
+          { kind: "pickup", prompt: "Buy from (leave blank if you don't mind where)", optional: true },
+          { kind: "dropoff", prompt: "Deliver to" },
+        ],
       },
       {
         label: "Informal Shop or Pharmacy",
         type: "custom_procurement",
         hint: "e.g. A specific medicine from a local pharmacy",
-        stops: [{ kind: "dropoff", prompt: "Deliver to" }],
+        stops: [
+          { kind: "pickup", prompt: "Buy from (leave blank if you don't mind where)", optional: true },
+          { kind: "dropoff", prompt: "Deliver to" },
+        ],
+      },
+      {
+        label: "Buy Gifts & Deliver",
+        type: "custom_procurement",
+        hint: "e.g. A birthday gift for my sister in Bole",
+        stops: [
+          { kind: "pickup", prompt: "Buy from (leave blank if you don't mind where)", optional: true },
+          { kind: "dropoff", prompt: "Deliver to" },
+        ],
+        image: require("../assets/option_gift.png"),
       },
       {
         label: "Forgotten Item",
         type: "forgotten_essentials",
         hint: "e.g. My keys from home",
-        stops: [{ kind: "dropoff", prompt: "Deliver to" }],
+        stops: [
+          { kind: "pickup", prompt: "Item is at" },
+          { kind: "dropoff", prompt: "Deliver to" },
+        ],
       },
       {
         label: "Other",
         type: "custom_procurement",
         hint: "Describe what you need",
-        stops: [{ kind: "dropoff", prompt: "Deliver to" }],
+        stops: [
+          { kind: "pickup", prompt: "Buy from (leave blank if you don't mind where)", optional: true },
+          { kind: "dropoff", prompt: "Deliver to" },
+        ],
       },
     ],
   },
   {
     key: "send",
     word: "Send",
-    tagline: "Parcels and documents, door to door",
+    tagline: "Parcels and documents delivery",
     icon: "cube-outline",
     image: require("../assets/pillar_send.png"),
     options: [

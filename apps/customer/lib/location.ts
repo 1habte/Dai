@@ -41,20 +41,3 @@ export async function reverseGeocode(lat: number, lng: number): Promise<Location
   const label = (await reverseGeocodeLabel(lat, lng)) ?? `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
   return { lat, lng, label };
 }
-
-// Forward geocoding via the OS's native geocoder (Google Play services on
-// Android, Apple's on iOS) — no Mapbox Geocoding API call needed, keeping
-// Mapbox usage limited to map tile rendering. Returns null rather than
-// throwing when nothing matches, so callers can show "No results" inline.
-export async function searchAddress(query: string): Promise<LocationResult | null> {
-  const trimmed = query.trim();
-  if (!trimmed) return null;
-
-  const results = await Location.geocodeAsync(trimmed);
-  const [match] = results;
-  if (!match) return null;
-
-  const { latitude: lat, longitude: lng } = match;
-  const label = (await reverseGeocodeLabel(lat, lng)) ?? trimmed;
-  return { lat, lng, label };
-}

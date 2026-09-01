@@ -107,10 +107,19 @@ export function SessionProvider({ children }: PropsWithChildren) {
     }
   }, [refreshProfile]);
 
+  // Used to be setProfileLoadFailed(false) *before* awaiting the retry —
+  // that cleared the "couldn't connect" screen immediately on tapping Try
+  // Again, and since profile was still null at that instant, the router
+  // guard below had nothing to go on but "session exists, no profile" for
+  // the whole ~75s retry window, which is exactly the guard that means
+  // "show complete-profile." Users saw their own name-entry screen flash up
+  // on every retry, even though the fetch quietly succeeded moments later.
+  // Now profileLoadFailed only changes once the retry actually resolves, so
+  // ConnectionErrorScreen (with its own spinner) stays up the whole time.
   const retryProfileLoad = useCallback(async () => {
-    setProfileLoadFailed(false);
     try {
       await refreshProfileWithRetry();
+      setProfileLoadFailed(false);
     } catch {
       setProfileLoadFailed(true);
     }

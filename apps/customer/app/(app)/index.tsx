@@ -91,11 +91,13 @@ function PillarCard({ pillar, onPress }: { pillar: Pillar; onPress: () => void }
           )}
         </View>
         <View style={styles.pillarContent}>
-          <View>
+          <View style={styles.pillarTextCol}>
             <Text style={styles.pillarBrandRow}>
               RUNNR <Text style={styles.pillarWord}>{pillar.word}</Text>
             </Text>
-            <Text style={styles.pillarTagline}>{pillar.tagline}</Text>
+            <Text style={styles.pillarTagline} numberOfLines={2}>
+              {pillar.tagline}
+            </Text>
           </View>
           <View style={styles.pillarArrow}>
             <Ionicons name="arrow-forward" size={16} color={COLORS.white} />
@@ -307,9 +309,10 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 10,
     paddingHorizontal: 18,
   },
+  pillarTextCol: { flex: 1 },
   pillarBrandRow: { color: COLORS.navy, fontSize: 15, fontWeight: "800", letterSpacing: 0.3 },
   pillarWord: { color: COLORS.amber, fontSize: 15, fontWeight: "800" },
   pillarTagline: { color: COLORS.slate, fontSize: 12.5, fontWeight: "500", marginTop: 4 },
@@ -320,5 +323,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.navy,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
 });

@@ -15,19 +15,15 @@ export interface PickerStop {
   kind: StopKind;
 }
 
+// Read-only overview of an errand's stops (and, if assigned, the runner's
+// last-known position) — used on the tracking screen. New Errand's own
+// location entry uses per-stop search + AdjustablePinMap instead, not this.
 export function LocationPickerMap({
   stops,
-  activeIndex = -1,
-  onMapPress,
   runnerLocation = null,
-  height = 260,
+  height = 200,
 }: {
   stops: PickerStop[];
-  activeIndex?: number;
-  onMapPress?: (lat: number, lng: number) => void;
-  // Last-known position from the errand's most recent fetch — not a live
-  // subscription, so this is only ever a single static point, never
-  // animated or polled. Rendered distinctly from pickup/dropoff pins.
   runnerLocation?: { lat: number; lng: number } | null;
   height?: number;
 }) {
@@ -43,16 +39,11 @@ export function LocationPickerMap({
     <View style={[styles.container, { height }]}>
       <MapView
         style={styles.map}
-        styleURL={Mapbox.StyleURL.Street}
+        styleURL={Mapbox.StyleURL.Light}
         scaleBarEnabled={false}
-        onPress={
-          onMapPress
-            ? (feature) => {
-                const [lng, lat] = (feature.geometry as GeoJSON.Point).coordinates;
-                onMapPress(lat, lng);
-              }
-            : undefined
-        }
+        compassEnabled={false}
+        attributionEnabled={false}
+        logoEnabled={false}
       >
         {boundsPoints.length >= 2 ? (
           <Camera
@@ -74,13 +65,7 @@ export function LocationPickerMap({
 
         {placed.map((stop) => (
           <MarkerView key={stop.index} coordinate={[stop.lng, stop.lat]} anchor={{ x: 0.5, y: 0.5 }}>
-            <View
-              style={[
-                styles.pin,
-                { backgroundColor: stop.kind === "dropoff" ? COLORS.amber : COLORS.navy },
-                stop.index === activeIndex && styles.pinActive,
-              ]}
-            >
+            <View style={[styles.pin, { backgroundColor: stop.kind === "dropoff" ? COLORS.amber : COLORS.navy }]}>
               <Text style={styles.pinText}>{stop.index + 1}</Text>
             </View>
           </MarkerView>
@@ -115,7 +100,6 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
     elevation: 3,
   },
-  pinActive: { borderColor: COLORS.amber, transform: [{ scale: 1.15 }] },
   runnerPin: { backgroundColor: COLORS.slate },
   pinText: { color: COLORS.white, fontSize: 12, fontWeight: "800" },
 });
