@@ -186,11 +186,11 @@ export const PILLARS: Pillar[] = [
         label: "Forgotten Item",
         type: "forgotten_essentials",
         hint: "e.g. My keys from home",
-        // No picture supplied for this one yet — falls back to the icon badge.
         stops: [
           { kind: "pickup", prompt: "Item is at" },
           { kind: "dropoff", prompt: "Deliver to" },
         ],
+        image: require("../assets/keyandid.png"),
       },
     ],
   },
