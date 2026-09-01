@@ -39,10 +39,10 @@ export interface Pillar {
   word: string;
   tagline: string;
   icon: "checkmark-done-outline" | "basket-outline" | "cube-outline";
-  // Real branded photography for the Home screen pillar cards. Find has none
-  // yet — the illustration we were given uses off-brand colors and invented
-  // sub-brand names ("RUNNR Supermarket" etc.) that don't exist in this app,
-  // so it falls back to the icon badge below until a real one is supplied.
+  // Home screen pillar card imagery. Do/Send are real branded photography;
+  // Find's source illustration uses off-brand green (kept as-is per explicit
+  // instruction) and was cropped to drop its invented "RUNNR Supermarket"
+  // sub-brand label, which doesn't exist anywhere else in this app.
   image?: ImageSourcePropType;
   options: PillarOption[];
 }
@@ -98,6 +98,7 @@ export const PILLARS: Pillar[] = [
     word: "Find",
     tagline: "Groceries, medicine, or anything you forgot",
     icon: "basket-outline",
+    image: require("../assets/pillar_find.png"),
     options: [
       {
         label: "Unlisted Market Item",
