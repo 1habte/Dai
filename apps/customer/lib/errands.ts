@@ -32,6 +32,11 @@ export interface PillarOption {
   // Shows an "+ Add another stop" control on New Errand for free-form jobs
   // (Other Task) or multi-drop courier runs (Send a Parcel).
   allowExtraStops?: boolean;
+  // Real branded artwork for this option's row on New Errand — cropped from
+  // the same illustrations supplied for the Home pillar cards where a match
+  // exists (RUNNR_Do.png's own feature-card row). Falls back to a plain
+  // Ionicons badge when none is supplied.
+  image?: ImageSourcePropType;
 }
 
 export interface Pillar {
@@ -65,6 +70,7 @@ export const PILLARS: Pillar[] = [
         type: "queue_holding",
         hint: "e.g. Stand in line at CBE Bole branch",
         stops: [{ kind: "service_location", prompt: "Where should we queue?" }],
+        image: require("../assets/option_queue.png"),
       },
       {
         label: "Document Copy & Delivery",
@@ -74,6 +80,7 @@ export const PILLARS: Pillar[] = [
           { kind: "pickup", prompt: "Pick up documents from" },
           { kind: "dropoff", prompt: "Deliver copies to" },
         ],
+        image: require("../assets/option_document.png"),
       },
       {
         label: "Shoe Polishing",
@@ -83,6 +90,7 @@ export const PILLARS: Pillar[] = [
           { kind: "pickup", prompt: "Pick up shoes from" },
           { kind: "dropoff", prompt: "Deliver back to" },
         ],
+        image: require("../assets/option_shoe.png"),
       },
       {
         label: "Other Task",

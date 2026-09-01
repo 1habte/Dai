@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -176,9 +177,19 @@ export default function NewErrandScreen() {
                       active && styles.optionRowActive,
                     ]}
                   >
-                    <Text style={[styles.optionLabel, active && styles.optionLabelActive]}>
-                      {option.label}
-                    </Text>
+                    {option.image && (
+                      <Image source={option.image} style={styles.optionThumb} resizeMode="cover" />
+                    )}
+                    <View style={styles.optionTextCol}>
+                      <Text style={[styles.optionLabel, active && styles.optionLabelActive]}>
+                        {option.label}
+                      </Text>
+                      {option.image && (
+                        <Text style={styles.optionHint} numberOfLines={1}>
+                          {option.hint}
+                        </Text>
+                      )}
+                    </View>
                     <Ionicons
                       name={active ? "radio-button-on" : "radio-button-off"}
                       size={20}
@@ -363,16 +374,19 @@ const styles = StyleSheet.create({
   optionRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 14,
+    gap: 12,
+    paddingVertical: 12,
     paddingHorizontal: 16,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
   optionRowLast: { borderBottomWidth: 0 },
   optionRowActive: { backgroundColor: "rgba(254,86,1,0.06)" },
+  optionThumb: { width: 44, height: 44, borderRadius: 12, backgroundColor: COLORS.bg },
+  optionTextCol: { flex: 1 },
   optionLabel: { color: COLORS.navy, fontSize: 13.5, fontWeight: "600" },
   optionLabelActive: { fontWeight: "700" },
+  optionHint: { color: COLORS.slate, fontSize: 11.5, marginTop: 2 },
   textArea: {
     backgroundColor: COLORS.white,
     borderWidth: 1,
