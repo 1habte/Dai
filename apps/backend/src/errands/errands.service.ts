@@ -1,8 +1,34 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { PricingService } from "../pricing/pricing.service";
+import type { PricingConfig } from "@prisma/client";
 import { CreateErrandDto } from "./dto/create-errand.dto";
-import type { ErrandStatus } from "@prisma/client";
+import type { ErrandStatus, ErrandType } from "@prisma/client";
+
+// Mirrors the customer app's Do/Find/Send grouping (apps/customer/lib/errands.ts)
+// so each errand type is priced by the rates for the pillar it actually
+// belongs to, instead of one flat rate for everything.
+const TYPE_TO_PILLAR: Record<ErrandType, "do" | "find" | "send"> = {
+  queue_holding: "do",
+  document_service: "do",
+  service_dropoff: "do",
+  multi_stop: "do",
+  custom_procurement: "find",
+  forgotten_essentials: "find",
+  business_order: "find",
+  parcel_transport: "send",
+};
+
+function ratesForType(pricing: PricingConfig, type: ErrandType): { baseFeeEtb: number; feePerKmEtb: number } {
+  const pillar = TYPE_TO_PILLAR[type];
+  if (pillar === "do") {
+    return { baseFeeEtb: Number(pricing.doBaseFeeEtb), feePerKmEtb: Number(pricing.doFeePerKmEtb) };
+  }
+  if (pillar === "send") {
+    return { baseFeeEtb: Number(pricing.sendBaseFeeEtb), feePerKmEtb: Number(pricing.sendFeePerKmEtb) };
+  }
+  return { baseFeeEtb: Number(pricing.findBaseFeeEtb), feePerKmEtb: Number(pricing.findFeePerKmEtb) };
+}
 
 const DETAIL_INCLUDE = {
   inputs: true,
@@ -29,14 +55,15 @@ export class ErrandsService {
 
   async create(customerId: string, dto: CreateErrandDto) {
     const pricing = await this.pricingService.getConfig();
-    const distanceFeeEtb = this.estimateDistanceFee(dto.stops, Number(pricing.feePerKmEtb));
+    const rates = ratesForType(pricing, dto.type);
+    const distanceFeeEtb = this.estimateDistanceFee(dto.stops, rates.feePerKmEtb);
 
     return this.prisma.errand.create({
       data: {
         customerId,
         type: dto.type,
         maxBudgetEtb: dto.maxBudgetEtb,
-        baseSourcingFeeEtb: Number(pricing.baseSourcingFeeEtb),
+        baseSourcingFeeEtb: rates.baseFeeEtb,
         distanceFeeEtb,
         inputs: { create: dto.inputs },
         stops: {
@@ -97,12 +124,13 @@ export class ErrandsService {
     }
 
     const pricing = await this.pricingService.getConfig();
+    const rates = ratesForType(pricing, "business_order");
     const distanceFeeEtb = this.estimateDistanceFee(
       [
         { lat: business.lat, lng: business.lng, order: 1 },
         { lat: dropoff.lat, lng: dropoff.lng, order: 2 },
       ],
-      Number(pricing.feePerKmEtb),
+      rates.feePerKmEtb,
     );
 
     return this.prisma.errand.create({
@@ -110,7 +138,7 @@ export class ErrandsService {
         customerId,
         businessId,
         type: "business_order",
-        baseSourcingFeeEtb: Number(pricing.baseSourcingFeeEtb),
+        baseSourcingFeeEtb: rates.baseFeeEtb,
         distanceFeeEtb,
         stops: {
           create: [

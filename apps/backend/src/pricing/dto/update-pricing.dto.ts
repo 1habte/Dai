@@ -4,10 +4,30 @@ export class UpdatePricingDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
-  baseSourcingFeeEtb?: number;
+  doBaseFeeEtb?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
-  feePerKmEtb?: number;
+  doFeePerKmEtb?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  findBaseFeeEtb?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  findFeePerKmEtb?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  sendBaseFeeEtb?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  sendFeePerKmEtb?: number;
 }

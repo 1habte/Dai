@@ -258,10 +258,17 @@ model ChatMessage {
 }
 
 // Singleton row (id is always the literal "default") holding the admin-editable
-// rates used to price every errand — see PricingService.getConfig().
+// rates used to price every errand — see PricingService.getConfig(). One
+// base fee + per-km rate per pillar (Do / Find / Send), since each covers a
+// different kind of job — see TYPE_TO_PILLAR in errands.service.ts for which
+// ErrandType maps to which pillar's rates.
 model PricingConfig {
-  id                 String   @id @default("default")
-  baseSourcingFeeEtb Decimal  @default(60)
-  feePerKmEtb        Decimal  @default(10)
-  updatedAt          DateTime @updatedAt
+  id              String   @id @default("default")
+  doBaseFeeEtb    Decimal  @default(50)
+  doFeePerKmEtb   Decimal  @default(8)
+  findBaseFeeEtb  Decimal  @default(60)
+  findFeePerKmEtb Decimal  @default(10)
+  sendBaseFeeEtb  Decimal  @default(40)
+  sendFeePerKmEtb Decimal  @default(12)
+  updatedAt       DateTime @updatedAt
 }
