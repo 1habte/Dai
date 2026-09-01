@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -12,8 +12,9 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ErrandType, PILLARS, createErrand } from "../../lib/errands";
-import { getCurrentLocation } from "../../lib/location";
+import { ErrandType, PILLARS, StopKind, createErrand } from "../../lib/errands";
+import { getCurrentLocation, reverseGeocode, searchAddress } from "../../lib/location";
+import { LocationPickerMap } from "../../components/LocationPickerMap";
 import { LoadingDots } from "../../components/LoadingDots";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
@@ -27,8 +28,13 @@ const COLORS = {
   border: "#E4E7EB",
 };
 
-// Placeholder city-center coordinate — no geocoding is wired up yet (see project plan, Phase 4).
-const ADDIS_ABABA_CENTER = { lat: 9.005, lng: 38.7635 };
+interface StopState {
+  kind: StopKind;
+  lat: number | null;
+  lng: number | null;
+  label: string;
+  query: string;
+}
 
 export default function NewErrandScreen() {
   const insets = useSafeAreaInsets();
@@ -39,48 +45,96 @@ export default function NewErrandScreen() {
     pillar.options.find((o) => o.type === params.type) ?? pillar.options[0];
 
   const [selectedLabel, setSelectedLabel] = useState(initialOption.label);
+  const selectedOption = pillar.options.find((o) => o.label === selectedLabel) ?? initialOption;
+
   const [description, setDescription] = useState(params.query ?? "");
-  const [address, setAddress] = useState("");
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [locating, setLocating] = useState(false);
+  const [stops, setStops] = useState<StopState[]>(() =>
+    initialOption.stops.map((spec) => ({ kind: spec.kind, lat: null, lng: null, label: "", query: "" })),
+  );
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [busyIndex, setBusyIndex] = useState<number | null>(null);
   const [maxBudgetEtb, setMaxBudgetEtb] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const selectedOption = pillar.options.find((o) => o.label === selectedLabel) ?? initialOption;
-  const canSubmit = description.trim().length > 0 && address.trim().length > 0 && !loading;
+  // Each option has its own fixed set of required stops (a pickup + dropoff
+  // for Shoe Polishing, a single drop-off for a "buy it for me" request,
+  // etc.) — switching options starts the stop list over from that shape.
+  useEffect(() => {
+    setStops(
+      selectedOption.stops.map((spec) => ({ kind: spec.kind, lat: null, lng: null, label: "", query: "" })),
+    );
+    setActiveIndex(0);
+  }, [selectedOption]);
 
-  async function useCurrentLocation() {
+  const requiredCount = selectedOption.stops.length;
+  const canSubmit = description.trim().length > 0 && stops.every((s) => s.lat != null && s.lng != null) && !loading;
+
+  function updateStop(index: number, patch: Partial<StopState>) {
+    setStops((prev) => prev.map((s, i) => (i === index ? { ...s, ...patch } : s)));
+  }
+
+  async function useCurrentLocationFor(index: number) {
     setError(null);
-    setLocating(true);
+    setBusyIndex(index);
     try {
-      const location = await getCurrentLocation();
-      setCoords({ lat: location.lat, lng: location.lng });
-      setAddress(location.label);
+      const loc = await getCurrentLocation();
+      updateStop(index, { lat: loc.lat, lng: loc.lng, label: loc.label, query: loc.label });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not get your location");
     } finally {
-      setLocating(false);
+      setBusyIndex(null);
     }
+  }
+
+  async function searchFor(index: number) {
+    const query = stops[index].query;
+    if (!query.trim()) return;
+    setError(null);
+    setBusyIndex(index);
+    try {
+      const result = await searchAddress(query);
+      if (!result) {
+        setError("Couldn't find that address — try a different search, or drop a pin on the map.");
+      } else {
+        updateStop(index, { lat: result.lat, lng: result.lng, label: result.label, query: result.label });
+      }
+    } catch {
+      setError("Couldn't find that address — try a different search, or drop a pin on the map.");
+    } finally {
+      setBusyIndex(null);
+    }
+  }
+
+  function onMapPress(lat: number, lng: number) {
+    updateStop(activeIndex, { lat, lng });
+    reverseGeocode(lat, lng).then((loc) => updateStop(activeIndex, { label: loc.label, query: loc.label }));
+  }
+
+  function addStop() {
+    setStops((prev) => [...prev, { kind: "dropoff", lat: null, lng: null, label: "", query: "" }]);
+    setActiveIndex(stops.length);
+  }
+
+  function removeStop(index: number) {
+    setStops((prev) => prev.filter((_, i) => i !== index));
+    setActiveIndex((prev) => (prev >= index ? Math.max(0, prev - 1) : prev));
   }
 
   async function submit() {
     setError(null);
     setLoading(true);
     try {
-      const dropoff = coords ?? ADDIS_ABABA_CENTER;
       const errand = await createErrand({
         type: selectedOption.type,
         inputs: [{ kind: "text", content: description.trim() }],
-        stops: [
-          {
-            order: 1,
-            type: "dropoff",
-            lat: dropoff.lat,
-            lng: dropoff.lng,
-            label: address.trim(),
-          },
-        ],
+        stops: stops.map((stop, i) => ({
+          order: i + 1,
+          type: stop.kind,
+          lat: stop.lat!,
+          lng: stop.lng!,
+          label: stop.label,
+        })),
         maxBudgetEtb: maxBudgetEtb ? Number(maxBudgetEtb) : undefined,
       });
       router.replace({ pathname: "/errand/[id]/confirmed", params: { id: errand.id } });
@@ -148,31 +202,96 @@ export default function NewErrandScreen() {
           onChangeText={setDescription}
         />
 
-        <Text style={styles.label}>Drop-off location</Text>
-        <TextInput
-          style={styles.input}
-          placeholderTextColor="#9AA6B2"
-          value={address}
-          onChangeText={(text) => {
-            setAddress(text);
-            // Editing by hand after using GPS means the coordinates no
-            // longer match what's typed — fall back to the city-center
-            // placeholder rather than silently keeping a stale location.
-            setCoords(null);
-          }}
-        />
-        <Pressable style={styles.locationButton} onPress={useCurrentLocation} disabled={locating}>
-          {locating ? (
-            <LoadingDots size={5} />
-          ) : (
-            <>
-              <Ionicons name="locate" size={15} color={COLORS.amber} />
-              <Text style={styles.locationButtonText}>Use my current location</Text>
-            </>
-          )}
-        </Pressable>
+        <Text style={styles.label}>
+          {requiredCount > 1 || stops.length > requiredCount ? "Locations" : "Location"}
+        </Text>
+        <View style={styles.stopList}>
+          {stops.map((stop, index) => {
+            const active = index === activeIndex;
+            const spec = selectedOption.stops[index];
+            const prompt = spec?.prompt ?? "Additional stop";
+            const removable = index >= requiredCount;
+            const busy = busyIndex === index;
+            return (
+              <Pressable
+                key={index}
+                onPress={() => setActiveIndex(index)}
+                style={[styles.stopCard, active && styles.stopCardActive]}
+              >
+                <View style={styles.stopHeaderRow}>
+                  <View style={[styles.stopBadge, { backgroundColor: stop.kind === "dropoff" ? COLORS.amber : COLORS.navy }]}>
+                    <Text style={styles.stopBadgeText}>{index + 1}</Text>
+                  </View>
+                  <Text style={styles.stopPrompt}>{prompt}</Text>
+                  {removable && (
+                    <Pressable onPress={() => removeStop(index)} hitSlop={8}>
+                      <Ionicons name="close-circle" size={20} color="#C7CDD3" />
+                    </Pressable>
+                  )}
+                </View>
 
-        <Text style={styles.label}>Max budget for the item (optional)</Text>
+                {stop.lat != null && (
+                  <View style={styles.resolvedRow}>
+                    <Ionicons name="location" size={14} color={COLORS.amber} />
+                    <Text style={styles.resolvedText} numberOfLines={2}>
+                      {stop.label}
+                    </Text>
+                  </View>
+                )}
+
+                <View style={styles.searchRow}>
+                  <TextInput
+                    style={styles.searchInput}
+                    placeholder="Search an address"
+                    placeholderTextColor="#9AA6B2"
+                    value={stop.query}
+                    onChangeText={(text) => updateStop(index, { query: text })}
+                    onSubmitEditing={() => searchFor(index)}
+                    returnKeyType="search"
+                  />
+                  <Pressable style={styles.searchButton} onPress={() => searchFor(index)} disabled={busy}>
+                    {busy ? (
+                      <LoadingDots size={4} />
+                    ) : (
+                      <Ionicons name="search" size={16} color={COLORS.white} />
+                    )}
+                  </Pressable>
+                </View>
+
+                <Pressable
+                  style={styles.locationButton}
+                  onPress={() => useCurrentLocationFor(index)}
+                  disabled={busy}
+                >
+                  {busy ? (
+                    <LoadingDots size={5} />
+                  ) : (
+                    <>
+                      <Ionicons name="locate" size={15} color={COLORS.amber} />
+                      <Text style={styles.locationButtonText}>Use my current location</Text>
+                    </>
+                  )}
+                </Pressable>
+              </Pressable>
+            );
+          })}
+
+          {selectedOption.allowExtraStops && (
+            <Pressable style={styles.addStopButton} onPress={addStop}>
+              <Ionicons name="add-circle-outline" size={18} color={COLORS.amber} />
+              <Text style={styles.addStopButtonText}>Add another stop</Text>
+            </Pressable>
+          )}
+        </View>
+
+        <Text style={styles.mapHint}>Tap the map to set the highlighted stop</Text>
+        <LocationPickerMap
+          stops={stops.map((s) => ({ lat: s.lat, lng: s.lng, kind: s.kind }))}
+          activeIndex={activeIndex}
+          onMapPress={onMapPress}
+        />
+
+        <Text style={[styles.label, { marginTop: 20 }]}>Max budget for the item (optional)</Text>
         <TextInput
           style={styles.input}
           placeholderTextColor="#9AA6B2"
@@ -276,6 +395,55 @@ const styles = StyleSheet.create({
     color: COLORS.navy,
     marginBottom: 4,
   },
+  stopList: { gap: 12, marginBottom: 12 },
+  stopCard: {
+    backgroundColor: COLORS.white,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    padding: 14,
+    gap: 10,
+  },
+  stopCardActive: { borderColor: COLORS.amber },
+  stopHeaderRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  stopBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stopBadgeText: { color: COLORS.white, fontSize: 11, fontWeight: "800" },
+  stopPrompt: { flex: 1, color: COLORS.navy, fontSize: 13.5, fontWeight: "700" },
+  resolvedRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 6,
+    backgroundColor: "rgba(254,86,1,0.06)",
+    borderRadius: 10,
+    padding: 8,
+  },
+  resolvedText: { flex: 1, color: COLORS.navy, fontSize: 12.5, fontWeight: "600" },
+  searchRow: { flexDirection: "row", gap: 8 },
+  searchInput: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+    color: COLORS.navy,
+  },
+  searchButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: COLORS.navy,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   locationButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -286,11 +454,23 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(254,86,1,0.3)",
     borderRadius: 999,
-    paddingVertical: 9,
-    paddingHorizontal: 16,
-    marginBottom: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
   },
-  locationButtonText: { color: COLORS.amber, fontSize: 12.5, fontWeight: "700" },
+  locationButtonText: { color: COLORS.amber, fontSize: 12, fontWeight: "700" },
+  addStopButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderWidth: 1.5,
+    borderColor: "rgba(254,86,1,0.35)",
+    borderStyle: "dashed",
+    borderRadius: 14,
+    paddingVertical: 12,
+  },
+  addStopButtonText: { color: COLORS.amber, fontSize: 13, fontWeight: "700" },
+  mapHint: { color: COLORS.slate, fontSize: 11.5, fontWeight: "600", marginBottom: 8 },
   error: { color: "#DC2626", fontSize: 12, marginTop: 10 },
   footer: {
     padding: 20,

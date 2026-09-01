@@ -235,17 +235,18 @@ export class ErrandsService {
     return this.findOne(errandId);
   }
 
-  /** Naive haversine distance between the first and last stop, priced per km via the admin-configured rate. */
+  /** Sum of haversine distances between each consecutive stop, priced per km via the admin-configured rate. */
   private estimateDistanceFee(
     stops: { lat: number; lng: number; order: number }[],
     feePerKmEtb: number,
   ): number {
     if (stops.length < 2) return 0;
     const sorted = [...stops].sort((a, b) => a.order - b.order);
-    const first = sorted[0];
-    const last = sorted[sorted.length - 1];
-    const km = this.haversineKm(first.lat, first.lng, last.lat, last.lng);
-    return Math.round(km * feePerKmEtb);
+    let totalKm = 0;
+    for (let i = 1; i < sorted.length; i++) {
+      totalKm += this.haversineKm(sorted[i - 1].lat, sorted[i - 1].lng, sorted[i].lat, sorted[i].lng);
+    }
+    return Math.round(totalKm * feePerKmEtb);
   }
 
   private haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {

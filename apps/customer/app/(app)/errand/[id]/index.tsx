@@ -3,6 +3,7 @@ import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View 
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { ErrandDetail, ErrandStatus, getErrand } from "../../../../lib/errands";
+import { LocationPickerMap } from "../../../../components/LocationPickerMap";
 import { LoadingDots } from "../../../../components/LoadingDots";
 import { ScreenHeader } from "../../../../components/ScreenHeader";
 import { friendlyErrorMessage } from "../../../../lib/errorMessage";
@@ -166,6 +167,21 @@ export default function ErrandTrackingScreen() {
               <Text style={styles.subtitle}>{PHASE_COPY[ordinal].subtitle}</Text>
             </>
           )}
+
+          <View style={styles.mapCard}>
+            <LocationPickerMap
+              stops={errand.stops.map((s) => ({ lat: s.lat, lng: s.lng, kind: s.type }))}
+              runnerLocation={
+                errand.runner?.currentLat != null && errand.runner?.currentLng != null
+                  ? { lat: errand.runner.currentLat, lng: errand.runner.currentLng }
+                  : null
+              }
+              height={200}
+            />
+            {errand.runner?.currentLat != null && (
+              <Text style={styles.mapCaption}>Runner's last known location — refresh to update</Text>
+            )}
+          </View>
 
           {errand.business && (
             <View style={styles.card}>
@@ -347,6 +363,18 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 2,
   },
+  mapCard: {
+    borderRadius: 18,
+    overflow: "hidden",
+    marginBottom: 14,
+    backgroundColor: COLORS.white,
+    shadowColor: "#0B1B2B",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 2,
+  },
+  mapCaption: { color: COLORS.slate, fontSize: 11, fontWeight: "600", padding: 10, textAlign: "center" },
   cardLabel: { color: COLORS.slate, fontSize: 12, marginBottom: 4 },
   cardValue: { color: COLORS.navy, fontSize: 13, fontWeight: "600" },
   row: { flexDirection: "row", justifyContent: "space-between", marginBottom: 8 },

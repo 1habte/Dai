@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
+import Mapbox from "@rnmapbox/maps";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionProvider, useSession } from "../context/session";
 import { BootSplash } from "../components/BootSplash";
 import { ConnectionErrorScreen } from "../components/ConnectionErrorScreen";
+
+Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? "");
 
 // The native splash can only safely show the mark (see splash.png / app.json)
 // — Android's splash rendering silently crops anything wider, regardless of
@@ -27,6 +31,10 @@ export default function RootLayout() {
   return (
     <View style={styles.webBackdrop}>
       <View style={styles.webPhoneFrame}>
+        {/* Every screen here has a light background — "dark" keeps status
+            bar icons/text visible instead of the default light-on-light,
+            which used to leave only the battery/signal numbers legible. */}
+        <StatusBar style="dark" />
         <SafeAreaProvider>
           <SessionProvider>
             <RootNavigator />

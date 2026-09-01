@@ -14,10 +14,24 @@ export type ErrandType =
   | "multi_stop"
   | "business_order";
 
+export type StopKind = "pickup" | "dropoff" | "service_location";
+
+export interface StopSpec {
+  kind: StopKind;
+  prompt: string;
+}
+
 export interface PillarOption {
   label: string;
   type: ErrandType;
   hint: string;
+  // Ordered, required stops this option needs — e.g. Shoe Polishing needs a
+  // real pickup and dropoff, while a "buy it for me" option only needs a
+  // dropoff since the runner sources the item themselves.
+  stops: StopSpec[];
+  // Shows an "+ Add another stop" control on New Errand for free-form jobs
+  // (Other Task) or multi-drop courier runs (Send a Parcel).
+  allowExtraStops?: boolean;
 }
 
 export interface Pillar {
@@ -42,7 +56,7 @@ export const PILLARS: Pillar[] = [
   {
     key: "do",
     word: "Do",
-    tagline: "Send someone to do it",
+    tagline: "Queue holding, shoe polishing, document runs",
     icon: "checkmark-done-outline",
     image: require("../assets/pillar_do.png"),
     options: [
@@ -50,44 +64,71 @@ export const PILLARS: Pillar[] = [
         label: "Queue Holding",
         type: "queue_holding",
         hint: "e.g. Stand in line at CBE Bole branch",
+        stops: [{ kind: "service_location", prompt: "Where should we queue?" }],
       },
       {
         label: "Document Copy & Delivery",
         type: "document_service",
         hint: "e.g. Print and bind 20 pages, deliver to my office",
+        stops: [
+          { kind: "pickup", prompt: "Pick up documents from" },
+          { kind: "dropoff", prompt: "Deliver copies to" },
+        ],
       },
       {
         label: "Shoe Polishing",
         type: "service_dropoff",
         hint: "e.g. Pick up my black shoes, get them polished",
+        stops: [
+          { kind: "pickup", prompt: "Pick up shoes from" },
+          { kind: "dropoff", prompt: "Deliver back to" },
+        ],
       },
-      { label: "Other Task", type: "multi_stop", hint: "Describe the task" },
+      {
+        label: "Other Task",
+        type: "multi_stop",
+        hint: "Describe the task",
+        stops: [{ kind: "service_location", prompt: "Starting location" }],
+        allowExtraStops: true,
+      },
     ],
   },
   {
     key: "find",
     word: "Find",
-    tagline: "Buy it from anywhere",
+    tagline: "Groceries, medicine, or anything you forgot",
     icon: "basket-outline",
     options: [
       {
         label: "Unlisted Market Item",
         type: "custom_procurement",
         hint: "e.g. Berbere spice mix from Merkato",
+        stops: [{ kind: "dropoff", prompt: "Deliver to" }],
       },
       {
         label: "Informal Shop or Pharmacy",
         type: "custom_procurement",
         hint: "e.g. A specific medicine from a local pharmacy",
+        stops: [{ kind: "dropoff", prompt: "Deliver to" }],
       },
-      { label: "Forgotten Item", type: "forgotten_essentials", hint: "e.g. My keys from home" },
-      { label: "Other", type: "custom_procurement", hint: "Describe what you need" },
+      {
+        label: "Forgotten Item",
+        type: "forgotten_essentials",
+        hint: "e.g. My keys from home",
+        stops: [{ kind: "dropoff", prompt: "Deliver to" }],
+      },
+      {
+        label: "Other",
+        type: "custom_procurement",
+        hint: "Describe what you need",
+        stops: [{ kind: "dropoff", prompt: "Deliver to" }],
+      },
     ],
   },
   {
     key: "send",
     word: "Send",
-    tagline: "Get it from A to B",
+    tagline: "Parcels and documents, door to door",
     icon: "cube-outline",
     image: require("../assets/pillar_send.png"),
     options: [
@@ -95,6 +136,11 @@ export const PILLARS: Pillar[] = [
         label: "Send a Parcel",
         type: "parcel_transport",
         hint: "e.g. Deliver keys to my friend in Bole",
+        stops: [
+          { kind: "pickup", prompt: "Pick up from" },
+          { kind: "dropoff", prompt: "Deliver to" },
+        ],
+        allowExtraStops: true,
       },
     ],
   },
@@ -152,7 +198,12 @@ export interface ErrandDetail extends ErrandSummary {
   inputs: { id: string; kind: string; content: string }[];
   receipt: { photoUrl: string; declaredAmountEtb: number; approvedByCustomer: boolean } | null;
   statusEvents: { status: ErrandStatus; createdAt: string }[];
-  runner: { id: string; user: { fullName: string | null; phone: string } } | null;
+  runner: {
+    id: string;
+    user: { fullName: string | null; phone: string };
+    currentLat: number | null;
+    currentLng: number | null;
+  } | null;
   business: { id: string; name: string } | null;
   orderItems: {
     id: string;
