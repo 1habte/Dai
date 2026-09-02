@@ -2,11 +2,24 @@ import { useCallback, useState } from "react";
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { ErrandDetail, ErrandStatus, getErrand } from "../../../../lib/errands";
+import {
+  ErrandDetail,
+  ErrandStatus,
+  approveReceipt,
+  cancelErrand,
+  getErrand,
+  rateRunner,
+  rejectReceipt,
+} from "../../../../lib/errands";
 import { LocationPickerMap } from "../../../../components/LocationPickerMap";
 import { LoadingDots } from "../../../../components/LoadingDots";
 import { ScreenHeader } from "../../../../components/ScreenHeader";
+import { ConfirmModal } from "../../../../components/ConfirmModal";
 import { friendlyErrorMessage } from "../../../../lib/errorMessage";
+
+// Mirrors the backend's own cancellable-statuses check — only used to decide
+// whether to show the button at all; the backend still enforces this for real.
+const CANCELLABLE_STATUSES: ErrandStatus[] = ["requested", "escrow_held", "runner_assigned", "sourcing"];
 
 const COLORS = {
   navy: "#031B35",
@@ -86,6 +99,10 @@ export default function ErrandTrackingScreen() {
   const [errand, setErrand] = useState<ErrandDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState<"cancel" | "reject" | null>(null);
+  const [ratingDraft, setRatingDraft] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -104,6 +121,19 @@ export default function ErrandTrackingScreen() {
       load();
     }, [load]),
   );
+
+  async function runAction(action: () => Promise<ErrandDetail>) {
+    setActionError(null);
+    setSubmitting(true);
+    try {
+      const updated = await action();
+      setErrand(updated);
+    } catch (err) {
+      setActionError(friendlyErrorMessage(err instanceof Error ? err.message : "Something went wrong"));
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   const dropoff = errand?.stops.find((s) => s.type === "dropoff") ?? errand?.stops[0];
   const itemsCost = errand?.business
@@ -145,43 +175,86 @@ export default function ErrandTrackingScreen() {
           contentContainerStyle={styles.scroll}
           refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
         >
-          <View style={[styles.statusPill, { backgroundColor: pill.color }]}>
-            <Ionicons name={pill.icon as keyof typeof Ionicons.glyphMap} size={14} color={COLORS.white} />
-            <Text style={styles.statusPillText}>{pill.label}</Text>
-          </View>
+          <View style={styles.card}>
+            <View style={[styles.statusPill, { backgroundColor: pill.color }]}>
+              <Ionicons name={pill.icon as keyof typeof Ionicons.glyphMap} size={14} color={COLORS.white} />
+              <Text style={styles.statusPillText}>{pill.label}</Text>
+            </View>
 
-          {isTerminalIssue ? (
-            <>
-              <Text style={styles.headline}>
-                {errand.status === "cancelled" ? "Request cancelled" : "Request under dispute"}
-              </Text>
-              <Text style={styles.subtitle}>
-                {errand.status === "cancelled"
-                  ? "This request was cancelled."
-                  : "Our support team is reviewing this request."}
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text style={styles.headline}>{PHASE_COPY[ordinal].headline}</Text>
-              <Text style={styles.subtitle}>{PHASE_COPY[ordinal].subtitle}</Text>
-            </>
-          )}
+            {isTerminalIssue ? (
+              <>
+                <Text style={styles.headline}>
+                  {errand.status === "cancelled" ? "Request cancelled" : "Request under dispute"}
+                </Text>
+                <Text style={[styles.subtitle, { marginBottom: 0 }]}>
+                  {errand.status === "cancelled"
+                    ? "This request was cancelled."
+                    : "Our support team is reviewing this request."}
+                </Text>
+              </>
+            ) : (
+              <>
+                <Text style={styles.headline}>{PHASE_COPY[ordinal].headline}</Text>
+                <Text style={styles.subtitle}>{PHASE_COPY[ordinal].subtitle}</Text>
 
-          <View style={styles.mapCard}>
-            <LocationPickerMap
-              stops={errand.stops.map((s) => ({ lat: s.lat, lng: s.lng, kind: s.type }))}
-              runnerLocation={
-                errand.runner?.currentLat != null && errand.runner?.currentLng != null
-                  ? { lat: errand.runner.currentLat, lng: errand.runner.currentLng }
-                  : null
-              }
-              height={200}
-            />
-            {errand.runner?.currentLat != null && (
-              <Text style={styles.mapCaption}>Runner's last known location — refresh to update</Text>
+                <View style={styles.timelineDivider} />
+
+                {MAIN_STEPS.map((step, i) => {
+                  const event = errand.statusEvents.find((e) => step.matches.includes(e.status));
+                  const reached = ordinal >= i;
+                  const current = ordinal === i;
+                  const isLast = i === MAIN_STEPS.length - 1;
+                  return (
+                    <View key={step.label} style={styles.stepRow}>
+                      <View style={styles.stepIndicatorCol}>
+                        <View
+                          style={[
+                            styles.stepDot,
+                            reached && !current && styles.stepDotDone,
+                            current && styles.stepDotCurrent,
+                          ]}
+                        >
+                          {reached && !current && <Ionicons name="checkmark" size={12} color={COLORS.white} />}
+                        </View>
+                        {!isLast && (
+                          <View
+                            style={[
+                              styles.stepLine,
+                              ordinal > i && styles.stepLineDone,
+                              ordinal === i && styles.stepLineCurrent,
+                            ]}
+                          />
+                        )}
+                      </View>
+                      <View style={styles.stepTextCol}>
+                        <Text style={[styles.stepLabel, reached && styles.stepLabelReached]}>
+                          {step.label}
+                        </Text>
+                        {event && <Text style={styles.stepTime}>{formatTime(event.createdAt)}</Text>}
+                      </View>
+                    </View>
+                  );
+                })}
+              </>
             )}
           </View>
+
+          {!isCompleted && (
+            <View style={styles.mapCard}>
+              <LocationPickerMap
+                stops={errand.stops.map((s) => ({ lat: s.lat, lng: s.lng, kind: s.type }))}
+                runnerLocation={
+                  errand.runner?.currentLat != null && errand.runner?.currentLng != null
+                    ? { lat: errand.runner.currentLat, lng: errand.runner.currentLng }
+                    : null
+                }
+                height={200}
+              />
+              {errand.runner?.currentLat != null && (
+                <Text style={styles.mapCaption}>Runner's last known location — refresh to update</Text>
+              )}
+            </View>
+          )}
 
           {errand.business && (
             <View style={styles.card}>
@@ -194,47 +267,6 @@ export default function ErrandTrackingScreen() {
                   <Text style={styles.cardValue}>{item.quantity * item.unitPriceEtb} ETB</Text>
                 </View>
               ))}
-            </View>
-          )}
-
-          {!isTerminalIssue && (
-            <View style={styles.card}>
-              {MAIN_STEPS.map((step, i) => {
-                const event = errand.statusEvents.find((e) => step.matches.includes(e.status));
-                const reached = ordinal >= i;
-                const current = ordinal === i;
-                const isLast = i === MAIN_STEPS.length - 1;
-                return (
-                  <View key={step.label} style={styles.stepRow}>
-                    <View style={styles.stepIndicatorCol}>
-                      <View
-                        style={[
-                          styles.stepDot,
-                          reached && !current && styles.stepDotDone,
-                          current && styles.stepDotCurrent,
-                        ]}
-                      >
-                        {reached && !current && <Ionicons name="checkmark" size={12} color={COLORS.white} />}
-                      </View>
-                      {!isLast && (
-                        <View
-                          style={[
-                            styles.stepLine,
-                            ordinal > i && styles.stepLineDone,
-                            ordinal === i && styles.stepLineCurrent,
-                          ]}
-                        />
-                      )}
-                    </View>
-                    <View style={styles.stepTextCol}>
-                      <Text style={[styles.stepLabel, reached && styles.stepLabelReached]}>
-                        {step.label}
-                      </Text>
-                      {event && <Text style={styles.stepTime}>{formatTime(event.createdAt)}</Text>}
-                    </View>
-                  </View>
-                );
-              })}
             </View>
           )}
 
@@ -313,7 +345,84 @@ export default function ErrandTrackingScreen() {
               <Text style={styles.receiptStatus}>
                 {errand.receipt.approvedByCustomer ? "Approved" : "Awaiting your approval"}
               </Text>
+              {!errand.receipt.approvedByCustomer && !isTerminalIssue && (
+                <View style={styles.receiptActionsRow}>
+                  <Pressable
+                    style={styles.receiptRejectButton}
+                    onPress={() => setConfirmOpen("reject")}
+                    disabled={submitting}
+                  >
+                    <Text style={styles.receiptRejectText}>Reject</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.receiptApproveButton}
+                    onPress={() => runAction(() => approveReceipt(errand.id))}
+                    disabled={submitting}
+                  >
+                    {submitting ? (
+                      <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+                    ) : (
+                      <Text style={styles.receiptApproveText}>Approve</Text>
+                    )}
+                  </Pressable>
+                </View>
+              )}
             </View>
+          )}
+
+          {isCompleted && errand.runner && (
+            <View style={styles.card}>
+              <Text style={styles.cardLabel}>Rate Your Envoy</Text>
+              {errand.customerRating != null ? (
+                <View style={styles.starsRow}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Ionicons
+                      key={n}
+                      name={n <= errand.customerRating! ? "star" : "star-outline"}
+                      size={26}
+                      color={COLORS.amber}
+                    />
+                  ))}
+                </View>
+              ) : (
+                <>
+                  <View style={styles.starsRow}>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Pressable key={n} onPress={() => setRatingDraft(n)} hitSlop={4}>
+                        <Ionicons
+                          name={n <= ratingDraft ? "star" : "star-outline"}
+                          size={30}
+                          color={COLORS.amber}
+                        />
+                      </Pressable>
+                    ))}
+                  </View>
+                  <Pressable
+                    style={[styles.submitRatingButton, ratingDraft === 0 && styles.submitRatingButtonDisabled]}
+                    onPress={() => runAction(() => rateRunner(errand.id, ratingDraft))}
+                    disabled={ratingDraft === 0 || submitting}
+                  >
+                    {submitting ? (
+                      <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+                    ) : (
+                      <Text style={styles.submitRatingText}>Submit Rating</Text>
+                    )}
+                  </Pressable>
+                </>
+              )}
+            </View>
+          )}
+
+          {actionError && <Text style={styles.error}>{actionError}</Text>}
+
+          {CANCELLABLE_STATUSES.includes(errand.status) && (
+            <Pressable
+              style={styles.cancelRow}
+              onPress={() => setConfirmOpen("cancel")}
+              disabled={submitting}
+            >
+              <Text style={styles.cancelRowText}>Cancel Request</Text>
+            </Pressable>
           )}
 
           {!isCompleted && (
@@ -330,6 +439,28 @@ export default function ErrandTrackingScreen() {
           )}
         </ScrollView>
       )}
+
+      <ConfirmModal
+        visible={confirmOpen != null}
+        icon={confirmOpen === "cancel" ? "close-circle-outline" : "alert-circle-outline"}
+        danger
+        title={confirmOpen === "cancel" ? "Cancel this request?" : "Reject this receipt?"}
+        message={
+          confirmOpen === "cancel"
+            ? "This can't be undone. Your envoy will be notified right away."
+            : "This sends the errand to our support team to review — it won't be approved automatically."
+        }
+        confirmLabel={confirmOpen === "cancel" ? "Cancel Request" : "Reject"}
+        cancelLabel="Never mind"
+        onCancel={() => setConfirmOpen(null)}
+        onConfirm={() => {
+          const action = confirmOpen;
+          setConfirmOpen(null);
+          if (!errand) return;
+          if (action === "cancel") runAction(() => cancelErrand(errand.id));
+          if (action === "reject") runAction(() => rejectReceipt(errand.id));
+        }}
+      />
     </View>
   );
 }
@@ -351,7 +482,8 @@ const styles = StyleSheet.create({
   },
   statusPillText: { color: COLORS.white, fontSize: 13, fontWeight: "700" },
   headline: { color: "#111827", fontSize: 21, fontWeight: "800", marginBottom: 6, lineHeight: 27 },
-  subtitle: { color: COLORS.slate, fontSize: 13.5, marginBottom: 22, lineHeight: 19 },
+  subtitle: { color: COLORS.slate, fontSize: 13.5, marginBottom: 16, lineHeight: 19 },
+  timelineDivider: { height: 1, backgroundColor: COLORS.border, marginBottom: 16 },
   card: {
     backgroundColor: COLORS.white,
     borderRadius: 18,
@@ -449,4 +581,34 @@ const styles = StyleSheet.create({
   },
   supportTitle: { color: COLORS.navy, fontSize: 14, fontWeight: "700" },
   supportText: { color: COLORS.slate, fontSize: 12.5, marginTop: 1 },
+  receiptActionsRow: { flexDirection: "row", gap: 10, marginTop: 14 },
+  receiptRejectButton: {
+    flex: 1,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingVertical: 11,
+    alignItems: "center",
+  },
+  receiptRejectText: { color: COLORS.slate, fontSize: 13, fontWeight: "700" },
+  receiptApproveButton: {
+    flex: 1,
+    backgroundColor: COLORS.green,
+    borderRadius: 12,
+    paddingVertical: 11,
+    alignItems: "center",
+  },
+  receiptApproveText: { color: COLORS.white, fontSize: 13, fontWeight: "700" },
+  starsRow: { flexDirection: "row", gap: 6, marginTop: 4, marginBottom: 4 },
+  submitRatingButton: {
+    backgroundColor: COLORS.amber,
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: "center",
+    marginTop: 12,
+  },
+  submitRatingButtonDisabled: { opacity: 0.5 },
+  submitRatingText: { color: COLORS.white, fontSize: 13, fontWeight: "700" },
+  cancelRow: { alignItems: "center", paddingVertical: 14, marginBottom: 4 },
+  cancelRowText: { color: "#DC2626", fontSize: 13, fontWeight: "700" },
 });

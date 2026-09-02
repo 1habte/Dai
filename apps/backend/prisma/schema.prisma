@@ -132,6 +132,10 @@ model RunnerProfile {
   user             User        @relation(fields: [userId], references: [id])
   isOnline         Boolean     @default(false)
   rating           Float       @default(5.0)
+  // Needed to fold a new rating into the running average correctly
+  // (newAvg = (rating*ratingCount + newRating) / (ratingCount+1)) — without
+  // it every new rating would be weighted as if it were the only one.
+  ratingCount      Int         @default(0)
   floatBalanceEtb  Decimal     @default(0)
   currentLat       Float?
   currentLng       Float?
@@ -156,6 +160,9 @@ model Errand {
   baseSourcingFeeEtb Decimal      @default(0)
   distanceFeeEtb     Decimal      @default(0)
   waitTimeFeeEtb     Decimal?
+  // Set once, by the customer, after the errand completes — also doubles as
+  // the "have they already rated this?" check, so this can only happen once.
+  customerRating     Int?
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
 

@@ -130,41 +130,38 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingTop: 20 + insets.top }]}
-        showsVerticalScrollIndicator={false}
-      >
-        <Animated.View style={headerAnim}>
-          <Pressable style={styles.locationBar} onPress={() => router.push("/profile/address")}>
-            <Ionicons name="location" size={18} color={COLORS.amber} />
-            <View style={styles.locationTextCol}>
-              <Text style={styles.locationLabel}>DELIVER TO</Text>
-              <Text style={styles.locationValue} numberOfLines={1}>
-                {profile?.address ?? "Add your delivery address"}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={COLORS.slate} />
-          </Pressable>
-
-          <View style={styles.searchBar}>
-            <Ionicons name="search-outline" size={17} color={COLORS.slate} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="What do you need?"
-              placeholderTextColor="#9AA6B2"
-              value={query}
-              onChangeText={setQuery}
-              onSubmitEditing={runSearch}
-              returnKeyType="search"
-            />
-            {query.length > 0 && (
-              <Pressable onPress={() => setQuery("")} hitSlop={8}>
-                <Ionicons name="close-circle" size={17} color="#C7CDD3" />
-              </Pressable>
-            )}
+      <Animated.View style={[styles.fixedHeader, headerAnim, { paddingTop: 20 + insets.top }]}>
+        <Pressable style={styles.locationBar} onPress={() => router.push("/profile/address")}>
+          <Ionicons name="location" size={18} color={COLORS.amber} />
+          <View style={styles.locationTextCol}>
+            <Text style={styles.locationLabel}>DELIVER TO</Text>
+            <Text style={styles.locationValue} numberOfLines={1}>
+              {profile?.address ?? "Add your delivery address"}
+            </Text>
           </View>
-        </Animated.View>
+          <Ionicons name="chevron-forward" size={16} color={COLORS.slate} />
+        </Pressable>
 
+        <View style={styles.searchBar}>
+          <Ionicons name="search-outline" size={17} color={COLORS.slate} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="What do you need?"
+            placeholderTextColor="#9AA6B2"
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={runSearch}
+            returnKeyType="search"
+          />
+          {query.length > 0 && (
+            <Pressable onPress={() => setQuery("")} hitSlop={8}>
+              <Ionicons name="close-circle" size={17} color="#C7CDD3" />
+            </Pressable>
+          )}
+        </View>
+      </Animated.View>
+
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Animated.View style={heroAnim}>
           <HeroCarousel slides={HERO_SLIDES} />
         </Animated.View>
@@ -221,7 +218,8 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { padding: 20, paddingBottom: 12 },
+  fixedHeader: { paddingHorizontal: 20, backgroundColor: COLORS.bg },
+  scroll: { paddingHorizontal: 20, paddingBottom: 12 },
   locationBar: {
     flexDirection: "row",
     alignItems: "center",

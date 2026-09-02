@@ -17,7 +17,8 @@ export interface PickerStop {
 
 // Read-only overview of an errand's stops (and, if assigned, the runner's
 // last-known position) — used on the tracking screen. New Errand's own
-// location entry uses per-stop search + AdjustablePinMap instead, not this.
+// location entry uses LocationSearchModal's full-screen search-then-map
+// flow instead, not this.
 export function LocationPickerMap({
   stops,
   runnerLocation = null,

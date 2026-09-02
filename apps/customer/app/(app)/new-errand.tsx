@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -15,9 +15,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ErrandType, PILLARS, StopKind, createErrand } from "../../lib/errands";
-import { getCurrentLocation, reverseGeocode } from "../../lib/location";
-import { autocompleteAddress, AddressSuggestion } from "../../lib/mapboxSearch";
-import { AdjustablePinMap } from "../../components/AdjustablePinMap";
+import { LocationSearchModal, PickedLocation } from "../../components/LocationSearchModal";
 import { LoadingDots } from "../../components/LoadingDots";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
@@ -64,13 +62,11 @@ export default function NewErrandScreen() {
   const [description, setDescription] = useState(params.query ?? "");
   const [stops, setStops] = useState<StopState[]>(() => initialOption.stops.map((s) => emptyStop(s.kind)));
   const [tripType, setTripType] = useState<TripType>("one_way");
-  const [suggestions, setSuggestions] = useState<Record<number, AddressSuggestion[]>>({});
-  const [adjustingIndex, setAdjustingIndex] = useState<number | null>(null);
-  const [busyIndex, setBusyIndex] = useState<number | null>(null);
+  const [pickingIndex, setPickingIndex] = useState<number | null>(null);
+  const [pickingInitialCenter, setPickingInitialCenter] = useState<PickedLocation | null>(null);
   const [maxBudgetEtb, setMaxBudgetEtb] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const debounceRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
 
   const requiredCount = selectedOption.stops.length;
 
@@ -79,8 +75,7 @@ export default function NewErrandScreen() {
   // etc.) — switching options starts the stop list over from that shape.
   useEffect(() => {
     setStops(selectedOption.stops.map((s) => emptyStop(s.kind)));
-    setSuggestions({});
-    setAdjustingIndex(null);
+    setPickingIndex(null);
     setTripType("one_way");
   }, [selectedOption]);
 
@@ -134,46 +129,22 @@ export default function NewErrandScreen() {
     setStops((prev) => prev.map((s, i) => (i === index ? { ...s, ...patch } : s)));
   }
 
-  function onQueryChange(index: number, text: string) {
-    updateStop(index, { query: text });
-    if (debounceRef.current[index]) clearTimeout(debounceRef.current[index]);
-    if (text.trim().length < 3) {
-      setSuggestions((prev) => ({ ...prev, [index]: [] }));
-      return;
+  function openSearchFor(index: number) {
+    setPickingInitialCenter(null);
+    setPickingIndex(index);
+  }
+
+  function openAdjustFor(index: number) {
+    const stop = stops[index];
+    setPickingInitialCenter(stop.lat != null ? { lat: stop.lat, lng: stop.lng!, label: stop.label } : null);
+    setPickingIndex(index);
+  }
+
+  function onLocationPicked(result: PickedLocation) {
+    if (pickingIndex != null) {
+      updateStop(pickingIndex, { lat: result.lat, lng: result.lng, label: result.label, query: result.label });
     }
-    debounceRef.current[index] = setTimeout(async () => {
-      const results = await autocompleteAddress(text);
-      setSuggestions((prev) => ({ ...prev, [index]: results }));
-    }, 350);
-  }
-
-  function selectSuggestion(index: number, suggestion: AddressSuggestion) {
-    updateStop(index, { lat: suggestion.lat, lng: suggestion.lng, label: suggestion.label, query: suggestion.label });
-    setSuggestions((prev) => ({ ...prev, [index]: [] }));
-  }
-
-  function clearStop(index: number) {
-    updateStop(index, { lat: null, lng: null, label: "", query: "" });
-    setAdjustingIndex((prev) => (prev === index ? null : prev));
-  }
-
-  async function useCurrentLocationFor(index: number) {
-    setError(null);
-    setBusyIndex(index);
-    try {
-      const loc = await getCurrentLocation();
-      updateStop(index, { lat: loc.lat, lng: loc.lng, label: loc.label, query: loc.label });
-      setSuggestions((prev) => ({ ...prev, [index]: [] }));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not get your location");
-    } finally {
-      setBusyIndex(null);
-    }
-  }
-
-  function onAdjustPin(index: number, lat: number, lng: number) {
-    updateStop(index, { lat, lng });
-    reverseGeocode(lat, lng).then((loc) => updateStop(index, { label: loc.label, query: loc.label }));
+    setPickingIndex(null);
   }
 
   function addStop() {
@@ -182,7 +153,6 @@ export default function NewErrandScreen() {
 
   function removeStop(index: number) {
     setStops((prev) => prev.filter((_, i) => i !== index));
-    setAdjustingIndex((prev) => (prev === index ? null : prev));
   }
 
   async function submit() {
@@ -318,10 +288,7 @@ export default function NewErrandScreen() {
             const isAutoReturnStop = selectedOption.supportsTripTypes && tripType === "round" && index === requiredCount;
             const prompt = spec?.prompt ?? (isAutoReturnStop ? "Return to pickup" : "Additional stop");
             const removable = index >= requiredCount && !isAutoReturnStop;
-            const busy = busyIndex === index;
-            const rowSuggestions = suggestions[index] ?? [];
             const isSet = stop.lat != null;
-            const isAdjusting = adjustingIndex === index;
 
             return (
               <View key={index} style={styles.stopCard}>
@@ -358,61 +325,19 @@ export default function NewErrandScreen() {
                       </Text>
                     </View>
                     <View style={styles.stopActionsRow}>
-                      <Pressable onPress={() => clearStop(index)}>
+                      <Pressable onPress={() => openSearchFor(index)}>
                         <Text style={styles.stopActionText}>Change</Text>
                       </Pressable>
-                      <Pressable onPress={() => setAdjustingIndex(isAdjusting ? null : index)}>
-                        <Text style={styles.stopActionText}>{isAdjusting ? "Done" : "Adjust pin"}</Text>
+                      <Pressable onPress={() => openAdjustFor(index)}>
+                        <Text style={styles.stopActionText}>Adjust pin</Text>
                       </Pressable>
                     </View>
-                    {isAdjusting && (
-                      <AdjustablePinMap
-                        lat={stop.lat!}
-                        lng={stop.lng!}
-                        onChange={(lat, lng) => onAdjustPin(index, lat, lng)}
-                      />
-                    )}
                   </>
                 ) : (
-                  <>
-                    <TextInput
-                      style={styles.searchInput}
-                      placeholder="Search an address"
-                      placeholderTextColor="#9AA6B2"
-                      value={stop.query}
-                      onChangeText={(text) => onQueryChange(index, text)}
-                    />
-                    {rowSuggestions.length > 0 && (
-                      <View style={styles.suggestionList}>
-                        {rowSuggestions.map((s) => (
-                          <Pressable
-                            key={s.id}
-                            style={styles.suggestionRow}
-                            onPress={() => selectSuggestion(index, s)}
-                          >
-                            <Ionicons name="location-outline" size={14} color={COLORS.slate} />
-                            <Text style={styles.suggestionText} numberOfLines={2}>
-                              {s.label}
-                            </Text>
-                          </Pressable>
-                        ))}
-                      </View>
-                    )}
-                    <Pressable
-                      style={styles.locationButton}
-                      onPress={() => useCurrentLocationFor(index)}
-                      disabled={busy}
-                    >
-                      {busy ? (
-                        <LoadingDots size={5} />
-                      ) : (
-                        <>
-                          <Ionicons name="locate" size={15} color={COLORS.amber} />
-                          <Text style={styles.locationButtonText}>Use my current location</Text>
-                        </>
-                      )}
-                    </Pressable>
-                  </>
+                  <Pressable style={styles.searchTrigger} onPress={() => openSearchFor(index)}>
+                    <Ionicons name="search" size={16} color={COLORS.slate} />
+                    <Text style={styles.searchTriggerText}>Search an address</Text>
+                  </Pressable>
                 )}
               </View>
             );
@@ -451,6 +376,14 @@ export default function NewErrandScreen() {
           )}
         </Pressable>
       </View>
+
+      <LocationSearchModal
+        visible={pickingIndex != null}
+        prompt={pickingIndex != null ? (selectedOption.stops[pickingIndex]?.prompt ?? "Additional stop") : ""}
+        initialCenter={pickingInitialCenter}
+        onCancel={() => setPickingIndex(null)}
+        onConfirm={onLocationPicked}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -599,46 +532,18 @@ const styles = StyleSheet.create({
   resolvedText: { flex: 1, color: COLORS.navy, fontSize: 12.5, fontWeight: "600" },
   stopActionsRow: { flexDirection: "row", gap: 18 },
   stopActionText: { color: COLORS.amber, fontSize: 12, fontWeight: "700" },
-  searchInput: {
+  searchTrigger: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
     backgroundColor: COLORS.bg,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 13,
-    color: COLORS.navy,
+    paddingVertical: 12,
   },
-  locationButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 7,
-    alignSelf: "flex-start",
-    backgroundColor: "rgba(254,86,1,0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(254,86,1,0.3)",
-    borderRadius: 999,
-    paddingVertical: 9,
-    paddingHorizontal: 16,
-  },
-  locationButtonText: { color: COLORS.amber, fontSize: 12.5, fontWeight: "700" },
-  suggestionList: {
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    overflow: "hidden",
-  },
-  suggestionRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  suggestionText: { flex: 1, color: COLORS.navy, fontSize: 12.5 },
+  searchTriggerText: { color: COLORS.slate, fontSize: 13 },
   addStopButton: {
     flexDirection: "row",
     alignItems: "center",

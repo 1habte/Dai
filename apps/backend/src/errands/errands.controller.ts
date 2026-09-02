@@ -48,6 +48,30 @@ export class ErrandsController {
     return this.errandsService.updateStatus(id, status);
   }
 
+  @Patch(":id/cancel")
+  cancel(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
+    return this.errandsService.cancel(id, user.id);
+  }
+
+  @Patch(":id/receipt/approve")
+  approveReceipt(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
+    return this.errandsService.approveReceipt(id, user.id);
+  }
+
+  @Patch(":id/receipt/reject")
+  rejectReceipt(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
+    return this.errandsService.rejectReceipt(id, user.id);
+  }
+
+  @Post(":id/rating")
+  rateRunner(
+    @Param("id") id: string,
+    @CurrentUser() user: SupabaseUser,
+    @Body("rating") rating: number,
+  ) {
+    return this.errandsService.rateRunner(id, user.id, rating);
+  }
+
   @Patch(":id/stops/:stopId/verify-handoff")
   verifyHandoff(
     @Param("id") id: string,

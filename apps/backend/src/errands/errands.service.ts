@@ -204,6 +204,85 @@ export class ErrandsService {
     });
   }
 
+  private readonly CANCELLABLE_STATUSES: ErrandStatus[] = [
+    "requested",
+    "escrow_held",
+    "runner_assigned",
+    "sourcing",
+  ];
+
+  /** Only the owning customer can cancel, and only before a runner is already out delivering. */
+  async cancel(errandId: string, customerId: string) {
+    const errand = await this.findOne(errandId);
+    if (errand.customerId !== customerId) {
+      throw new ForbiddenException("You can only cancel your own errands");
+    }
+    if (!this.CANCELLABLE_STATUSES.includes(errand.status)) {
+      throw new BadRequestException(`An errand that is "${errand.status}" can no longer be cancelled`);
+    }
+    return this.updateStatus(errandId, "cancelled");
+  }
+
+  /** Only the owning customer can approve their own receipt. */
+  async approveReceipt(errandId: string, customerId: string) {
+    const errand = await this.findOne(errandId);
+    if (errand.customerId !== customerId) {
+      throw new ForbiddenException("You can only approve receipts on your own errands");
+    }
+    if (!errand.receipt) throw new NotFoundException("This errand has no receipt to approve");
+    if (errand.receipt.approvedByCustomer) return errand;
+
+    await this.prisma.receiptProof.update({
+      where: { errandId },
+      data: { approvedByCustomer: true, approvedAt: new Date() },
+    });
+    return this.findOne(errandId);
+  }
+
+  /** Rejecting a receipt hands the errand to support rather than silently reverting anything. */
+  async rejectReceipt(errandId: string, customerId: string) {
+    const errand = await this.findOne(errandId);
+    if (errand.customerId !== customerId) {
+      throw new ForbiddenException("You can only reject receipts on your own errands");
+    }
+    if (!errand.receipt) throw new NotFoundException("This errand has no receipt to reject");
+
+    return this.updateStatus(errandId, "disputed");
+  }
+
+  private readonly RATEABLE_STATUSES: ErrandStatus[] = ["delivered", "completed"];
+
+  /** One rating per errand — folds into the runner's running average rather than overwriting it. */
+  async rateRunner(errandId: string, customerId: string, rating: number) {
+    if (rating < 1 || rating > 5) throw new BadRequestException("Rating must be between 1 and 5");
+
+    const errand = await this.findOne(errandId);
+    if (errand.customerId !== customerId) {
+      throw new ForbiddenException("You can only rate your own errands");
+    }
+    if (!errand.runnerId) throw new BadRequestException("This errand has no assigned envoy to rate");
+    if (!this.RATEABLE_STATUSES.includes(errand.status)) {
+      throw new BadRequestException("You can only rate an envoy after the errand is delivered");
+    }
+    if (errand.customerRating != null) {
+      throw new BadRequestException("You've already rated this errand");
+    }
+
+    const runner = await this.prisma.runnerProfile.findUniqueOrThrow({ where: { id: errand.runnerId } });
+    const newCount = runner.ratingCount + 1;
+    const newAverage = (runner.rating * runner.ratingCount + rating) / newCount;
+
+    await this.prisma.$transaction([
+      this.prisma.runnerProfile.update({
+        where: { id: runner.id },
+        data: { rating: newAverage, ratingCount: newCount },
+      }),
+      this.prisma.errand.update({ where: { id: errandId }, data: { customerRating: rating } }),
+    ]);
+
+    return this.findOne(errandId);
+  }
+
   /**
    * Called by the assigned runner to confirm a handoff at a stop (e.g. the
    * customer reads out the code on delivery). Advances the errand to

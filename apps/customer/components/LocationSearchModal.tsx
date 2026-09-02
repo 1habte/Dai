@@ -1,0 +1,343 @@
+import { useEffect, useRef, useState } from "react";
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import Mapbox, { MapView } from "@rnmapbox/maps";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { getCurrentLocation, reverseGeocode } from "../lib/location";
+import { autocompleteAddress, AddressSuggestion } from "../lib/mapboxSearch";
+import { LoadingDots } from "./LoadingDots";
+
+const COLORS = {
+  navy: "#031B35",
+  amber: "#FE5601",
+  slate: "#6D7278",
+  white: "#FFFFFF",
+  bg: "#F6F7F9",
+  border: "#E4E7EB",
+};
+
+export interface PickedLocation {
+  lat: number;
+  lng: number;
+  label: string;
+}
+
+// Full-screen search → map-adjust flow, matching how Yango/Uber-style apps
+// do it: the keyboard covering an inline suggestions list (what this
+// replaced) made half the results unreachable. The map phase uses a pin
+// fixed at screen-center with the map panning underneath it, rather than a
+// draggable marker — reading the map's own center on settle is far less
+// fiddly on a small screen than trying to grab a small marker precisely.
+export function LocationSearchModal({
+  visible,
+  prompt,
+  initialCenter = null,
+  onCancel,
+  onConfirm,
+}: {
+  visible: boolean;
+  prompt: string;
+  // When set, opens straight into the map-adjust phase on this point instead
+  // of search — used by "Adjust pin" on an already-resolved stop.
+  initialCenter?: PickedLocation | null;
+  onCancel: () => void;
+  onConfirm: (result: PickedLocation) => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const [phase, setPhase] = useState<"search" | "map">("search");
+  const [query, setQuery] = useState("");
+  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
+  const [locating, setLocating] = useState(false);
+  const [center, setCenter] = useState<PickedLocation | null>(null);
+  const [resolving, setResolving] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    if (initialCenter) {
+      setPhase("map");
+      setCenter(initialCenter);
+    } else {
+      setPhase("search");
+      setCenter(null);
+    }
+    setQuery("");
+    setSuggestions([]);
+  }, [visible, initialCenter]);
+
+  function onQueryChange(text: string) {
+    setQuery(text);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (text.trim().length < 3) {
+      setSuggestions([]);
+      return;
+    }
+    debounceRef.current = setTimeout(async () => {
+      setSuggestions(await autocompleteAddress(text));
+    }, 350);
+  }
+
+  function pickSuggestion(s: AddressSuggestion) {
+    setCenter({ lat: s.lat, lng: s.lng, label: s.label });
+    setPhase("map");
+  }
+
+  async function useCurrentLocation() {
+    setLocating(true);
+    try {
+      const loc = await getCurrentLocation();
+      setCenter(loc);
+      setPhase("map");
+    } catch {
+      // Silently ignored — the search box is still right there as a fallback.
+    } finally {
+      setLocating(false);
+    }
+  }
+
+  async function onMapSettled(lat: number, lng: number) {
+    setCenter((prev) => (prev ? { ...prev, lat, lng } : { lat, lng, label: "" }));
+    setResolving(true);
+    try {
+      const loc = await reverseGeocode(lat, lng);
+      setCenter({ lat, lng, label: loc.label });
+    } finally {
+      setResolving(false);
+    }
+  }
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onCancel} statusBarTranslucent>
+      <View style={[styles.container, { paddingTop: insets.top }]}>
+        {phase === "search" ? (
+          <>
+            <View style={styles.searchHeader}>
+              <Pressable onPress={onCancel} hitSlop={10}>
+                <Ionicons name="arrow-back" size={22} color={COLORS.navy} />
+              </Pressable>
+              <Text style={styles.searchHeaderTitle} numberOfLines={1}>
+                {prompt}
+              </Text>
+            </View>
+
+            <View style={styles.searchInputRow}>
+              <Ionicons name="search" size={17} color={COLORS.slate} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search an address"
+                placeholderTextColor="#9AA6B2"
+                value={query}
+                onChangeText={onQueryChange}
+                autoFocus
+                returnKeyType="search"
+              />
+            </View>
+
+            <Pressable style={styles.currentLocationRow} onPress={useCurrentLocation} disabled={locating}>
+              {locating ? (
+                <LoadingDots size={5} />
+              ) : (
+                <>
+                  <Ionicons name="locate" size={17} color={COLORS.amber} />
+                  <Text style={styles.currentLocationText}>Use my current location</Text>
+                </>
+              )}
+            </Pressable>
+
+            <View style={styles.suggestionList}>
+              {suggestions.map((s) => (
+                <Pressable key={s.id} style={styles.suggestionRow} onPress={() => pickSuggestion(s)}>
+                  <Ionicons name="location-outline" size={16} color={COLORS.slate} />
+                  <Text style={styles.suggestionText} numberOfLines={2}>
+                    {s.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        ) : (
+          <>
+            <MapView
+              style={styles.map}
+              styleURL={Mapbox.StyleURL.Street}
+              scaleBarEnabled={false}
+              compassEnabled={false}
+              attributionEnabled={false}
+              logoEnabled={false}
+              onRegionDidChange={(feature) => {
+                const [lng, lat] = feature.geometry.coordinates;
+                onMapSettled(lat, lng);
+              }}
+            >
+              {center && (
+                <Mapbox.Camera centerCoordinate={[center.lng, center.lat]} zoomLevel={16} animationDuration={0} />
+              )}
+            </MapView>
+
+            <View pointerEvents="none" style={styles.centerPinWrap}>
+              <View style={styles.centerPin} />
+              <View style={styles.centerPinStem} />
+            </View>
+
+            <View style={[styles.mapTopBar, { top: insets.top + 10 }]}>
+              <Pressable
+                style={styles.mapBackButton}
+                onPress={() => (initialCenter ? onCancel() : setPhase("search"))}
+              >
+                <Ionicons name="arrow-back" size={20} color={COLORS.navy} />
+              </Pressable>
+            </View>
+
+            <Text style={styles.mapHint}>Move the map so the pin marks the exact spot</Text>
+
+            <View style={[styles.mapBottomBar, { paddingBottom: 16 + insets.bottom }]}>
+              <View style={styles.resolvedRow}>
+                <Ionicons name="location" size={15} color={COLORS.amber} />
+                {resolving ? (
+                  <LoadingDots size={5} />
+                ) : (
+                  <Text style={styles.resolvedText} numberOfLines={2}>
+                    {center?.label || "Locating…"}
+                  </Text>
+                )}
+              </View>
+              <Pressable
+                style={[styles.confirmButton, (!center || resolving) && styles.confirmButtonDisabled]}
+                onPress={() => center && onConfirm(center)}
+                disabled={!center || resolving}
+              >
+                <Text style={styles.confirmButtonText}>Confirm Location</Text>
+              </Pressable>
+            </View>
+          </>
+        )}
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: COLORS.white },
+  searchHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+  },
+  searchHeaderTitle: { flex: 1, color: COLORS.navy, fontSize: 16, fontWeight: "800" },
+  searchInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginHorizontal: 20,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 14,
+  },
+  searchInput: { flex: 1, color: COLORS.navy, fontSize: 14 },
+  currentLocationRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    marginHorizontal: 20,
+    backgroundColor: "rgba(254,86,1,0.1)",
+    borderWidth: 1,
+    borderColor: "rgba(254,86,1,0.3)",
+    borderRadius: 999,
+    paddingVertical: 11,
+    marginBottom: 16,
+  },
+  currentLocationText: { color: COLORS.amber, fontSize: 13.5, fontWeight: "700" },
+  suggestionList: { paddingHorizontal: 20 },
+  suggestionRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  suggestionText: { flex: 1, color: COLORS.navy, fontSize: 13.5 },
+  map: { flex: 1 },
+  centerPinWrap: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  centerPin: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: COLORS.amber,
+    borderWidth: 3,
+    borderColor: COLORS.white,
+    marginBottom: 34,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
+    elevation: 4,
+  },
+  centerPinStem: {
+    position: "absolute",
+    top: "50%",
+    width: 3,
+    height: 16,
+    marginTop: -1,
+    backgroundColor: COLORS.amber,
+    borderRadius: 2,
+  },
+  mapTopBar: { position: "absolute", left: 16 },
+  mapBackButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.white,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  mapHint: {
+    position: "absolute",
+    alignSelf: "center",
+    top: 60,
+    backgroundColor: "rgba(3,27,53,0.85)",
+    color: COLORS.white,
+    fontSize: 11.5,
+    fontWeight: "600",
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  mapBottomBar: {
+    backgroundColor: COLORS.white,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+  resolvedRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginBottom: 14, minHeight: 20 },
+  resolvedText: { flex: 1, color: COLORS.navy, fontSize: 13, fontWeight: "600" },
+  confirmButton: { backgroundColor: COLORS.amber, borderRadius: 14, paddingVertical: 15, alignItems: "center" },
+  confirmButtonDisabled: { opacity: 0.5 },
+  confirmButtonText: { color: COLORS.white, fontSize: 14, fontWeight: "700" },
+});

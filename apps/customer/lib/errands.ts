@@ -231,6 +231,7 @@ export interface ErrandSummary {
   maxBudgetEtb: number | null;
   baseSourcingFeeEtb: number;
   distanceFeeEtb: number;
+  customerRating: number | null;
   createdAt: string;
 }
 
@@ -305,4 +306,20 @@ export async function getErrand(id: string) {
 
 export function updateErrandStatus(id: string, status: ErrandStatus) {
   return apiPatch<ErrandDetail>(`/errands/${id}/status`, { status });
+}
+
+export async function cancelErrand(id: string) {
+  return normalizeErrand(await apiPatch<ErrandDetail>(`/errands/${id}/cancel`, {}));
+}
+
+export async function approveReceipt(id: string) {
+  return normalizeErrand(await apiPatch<ErrandDetail>(`/errands/${id}/receipt/approve`, {}));
+}
+
+export async function rejectReceipt(id: string) {
+  return normalizeErrand(await apiPatch<ErrandDetail>(`/errands/${id}/receipt/reject`, {}));
+}
+
+export async function rateRunner(id: string, rating: number) {
+  return normalizeErrand(await apiPost<ErrandDetail>(`/errands/${id}/rating`, { rating }));
 }
