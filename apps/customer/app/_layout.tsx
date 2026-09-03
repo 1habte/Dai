@@ -17,11 +17,15 @@ Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? "");
 // which shows the full branding with no such constraint.
 SplashScreen.preventAutoHideAsync();
 
-// BootSplash's REVEAL_DELAY_MS (1000) + REVEAL_DURATION_MS (550) + a further
-// 2s holding the full reveal before navigating on — mark alone, then wordmark
-// + tagline write in, then both together, then home (when the backend
-// responds quickly; a slow one just extends this floor, it never cuts short).
-const MIN_BOOT_MS = 1000 + 550 + 2000;
+// This is a FLOOR, not a delay before loading starts — SessionProvider's own
+// session/profile fetch begins the instant it mounts, in parallel with this
+// timer and the BootSplash animation, since both live as siblings under
+// RootLayout rather than one waiting on the other. `ready` below only holds
+// the splash up until whichever finishes last: if the backend responds fast,
+// this timer is what's actually being waited on (mark alone, wordmark +
+// tagline write in, brief hold); if the backend is slow, this floor is a
+// no-op and BootSplash just stays up until the real fetch resolves.
+const MIN_BOOT_MS = 300 + 300 + 400;
 
 export default function RootLayout() {
   useEffect(() => {

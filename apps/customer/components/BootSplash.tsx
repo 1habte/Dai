@@ -12,11 +12,12 @@ const WORDMARK_HEIGHT = 215;
 
 // The mark holds alone for this long before the wordmark + tagline start
 // writing themselves in. _layout.tsx's MIN_BOOT_MS is set to
-// REVEAL_DELAY_MS + REVEAL_DURATION_MS + a further 2s holding both together,
-// so — when the backend responds quickly — the boot sequence reads as: mark
-// alone (1s), wordmark + tagline write in, both together (2s), then home.
-const REVEAL_DELAY_MS = 1000;
-const REVEAL_DURATION_MS = 550;
+// REVEAL_DELAY_MS + REVEAL_DURATION_MS + a further short hold, so — when the
+// backend responds quickly — the whole boot sequence is a quick ~1s flash
+// (mark alone, wordmark + tagline write in, brief hold) rather than a
+// lingering brand moment.
+const REVEAL_DELAY_MS = 300;
+const REVEAL_DURATION_MS = 300;
 
 export function BootSplash() {
   const { width: screenWidth } = useWindowDimensions();
@@ -46,8 +47,8 @@ export function BootSplash() {
     // respond) would otherwise sit on an unchanging screen and look frozen.
     Animated.timing(loaderOpacity, {
       toValue: 1,
-      duration: 400,
-      delay: REVEAL_DELAY_MS + REVEAL_DURATION_MS + 250,
+      duration: 300,
+      delay: REVEAL_DELAY_MS + REVEAL_DURATION_MS + 150,
       useNativeDriver: true,
     }).start();
   }, [wordmarkOpacity, wordmarkTranslateY, loaderOpacity]);
