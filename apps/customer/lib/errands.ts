@@ -75,15 +75,15 @@ export const PILLARS: Pillar[] = [
     word: "Do",
     tagline: "Queue holding, shoe polishing, document runs",
     icon: "checkmark-done-outline",
-    image: require("../assets/pillar_do.png"),
-    bannerImage: require("../assets/pillar_do.png"),
+    image: require("../assets/pillar_do.jpg"),
+    bannerImage: require("../assets/pillar_do.jpg"),
     options: [
       {
         label: "Queue Holding",
         type: "queue_holding",
         hint: "e.g. Stand in line at the American embassy",
         stops: [{ kind: "service_location", prompt: "Where should we queue?" }],
-        image: require("../assets/queue_line.png"),
+        image: require("../assets/queue_line.jpg"),
       },
       {
         label: "Document Copy & Delivery",
@@ -93,7 +93,7 @@ export const PILLARS: Pillar[] = [
           { kind: "pickup", prompt: "Pick up documents from" },
           { kind: "dropoff", prompt: "Deliver copies to" },
         ],
-        image: require("../assets/document.png"),
+        image: require("../assets/document.jpg"),
       },
       {
         label: "Shoe Polishing",
@@ -103,7 +103,7 @@ export const PILLARS: Pillar[] = [
           { kind: "pickup", prompt: "Pick up shoes from" },
           { kind: "dropoff", prompt: "Deliver back to" },
         ],
-        image: require("../assets/shoes.png"),
+        image: require("../assets/shoes.jpg"),
       },
       {
         label: "Other Task",
@@ -119,8 +119,8 @@ export const PILLARS: Pillar[] = [
     word: "Find",
     tagline: "Groceries, medicine, food, or anything you need",
     icon: "basket-outline",
-    image: require("../assets/pillar_find.png"),
-    bannerImage: require("../assets/pillar_find.png"),
+    image: require("../assets/pillar_find.jpg"),
+    bannerImage: require("../assets/pillar_find.jpg"),
     options: [
       {
         label: "Unlisted Market Item",
@@ -130,7 +130,7 @@ export const PILLARS: Pillar[] = [
           { kind: "pickup", prompt: "Buy from (leave blank if you don't mind where)", optional: true },
           { kind: "dropoff", prompt: "Deliver to" },
         ],
-        image: require("../assets/market_place.png"),
+        image: require("../assets/market_place.jpg"),
       },
       {
         label: "Informal Shop or Pharmacy",
@@ -140,7 +140,7 @@ export const PILLARS: Pillar[] = [
           { kind: "pickup", prompt: "Buy from (leave blank if you don't mind where)", optional: true },
           { kind: "dropoff", prompt: "Deliver to" },
         ],
-        image: require("../assets/pharmacy.png"),
+        image: require("../assets/pharmacy.jpg"),
       },
       {
         label: "Buy Gifts & Deliver",
@@ -150,7 +150,7 @@ export const PILLARS: Pillar[] = [
           { kind: "pickup", prompt: "Buy from (leave blank if you don't mind where)", optional: true },
           { kind: "dropoff", prompt: "Deliver to" },
         ],
-        image: require("../assets/gift.png"),
+        image: require("../assets/gift.jpg"),
       },
       {
         label: "Other",
@@ -168,7 +168,7 @@ export const PILLARS: Pillar[] = [
     word: "Send",
     tagline: "Parcels and documents delivery",
     icon: "cube-outline",
-    image: require("../assets/pillar_send.png"),
+    image: require("../assets/pillar_send.jpg"),
     bannerImage: require("../assets/package.png"),
     options: [
       {
@@ -190,7 +190,7 @@ export const PILLARS: Pillar[] = [
           { kind: "pickup", prompt: "Item is at" },
           { kind: "dropoff", prompt: "Deliver to" },
         ],
-        image: require("../assets/keyandid.png"),
+        image: require("../assets/keyandid.jpg"),
       },
     ],
   },
