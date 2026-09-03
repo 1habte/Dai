@@ -1,3 +1,4 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -8,15 +9,6 @@ import { getCurrentLocation } from "../../../lib/location";
 import { LoadingDots } from "../../../components/LoadingDots";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { friendlyErrorMessage } from "../../../lib/errorMessage";
-
-const COLORS = {
-  navy: "#031B35",
-  amber: "#FE5601",
-  slate: "#6D7278",
-  white: "#FFFFFF",
-  bg: "#F6F7F9",
-  border: "#E4E7EB",
-};
 
 export default function AddressScreen() {
   const { profile, refreshProfile } = useSession();

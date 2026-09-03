@@ -1,3 +1,4 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
 import { useState } from "react";
 import {
   Image,
@@ -13,8 +14,6 @@ import { apiPatch } from "../lib/api";
 import { useSession } from "../context/session";
 import { LoadingDots } from "../components/LoadingDots";
 import { friendlyErrorMessage } from "../lib/errorMessage";
-
-const COLORS = { navy: "#031B35", amber: "#FE5601", white: "#FFFFFF" };
 
 export default function CompleteProfileScreen() {
   const { refreshProfile } = useSession();

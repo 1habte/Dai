@@ -1,3 +1,4 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
 import { useState } from "react";
 import {
   Image,
@@ -15,8 +16,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { supabase } from "../lib/supabase";
 import { LoadingDots } from "../components/LoadingDots";
 import { friendlyErrorMessage } from "../lib/errorMessage";
-
-const COLORS = { navy: "#031B35", amber: "#FE5601", slate: "#6D7278", white: "#FFFFFF" };
 
 const COUNTRY_CODE = "+251";
 const LOCAL_NUMBER_LENGTH = 9;

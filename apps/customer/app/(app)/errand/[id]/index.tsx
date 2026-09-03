@@ -1,3 +1,4 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../../../../lib/theme";
 import { useCallback, useState } from "react";
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -20,16 +21,6 @@ import { friendlyErrorMessage } from "../../../../lib/errorMessage";
 // Mirrors the backend's own cancellable-statuses check — only used to decide
 // whether to show the button at all; the backend still enforces this for real.
 const CANCELLABLE_STATUSES: ErrandStatus[] = ["requested", "escrow_held", "runner_assigned", "sourcing"];
-
-const COLORS = {
-  navy: "#031B35",
-  amber: "#FE5601",
-  slate: "#6D7278",
-  white: "#FFFFFF",
-  bg: "#F6F7F9",
-  border: "#E4E7EB",
-  green: "#16A34A",
-};
 
 const STATUS_LABELS: Record<string, string> = {
   requested: "Requested",

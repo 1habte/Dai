@@ -1,3 +1,4 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,15 +8,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../../components/BottomNav";
 import { ConfirmModal } from "../../../components/ConfirmModal";
 import { useSession } from "../../../context/session";
-
-const COLORS = {
-  navy: "#031B35",
-  amber: "#FE5601",
-  slate: "#6D7278",
-  white: "#FFFFFF",
-  bg: "#F6F7F9",
-  border: "#E4E7EB",
-};
 
 const BUSINESS_APP_URL = process.env.EXPO_PUBLIC_BUSINESS_APP_URL ?? "http://localhost:3002";
 

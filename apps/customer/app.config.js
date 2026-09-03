@@ -31,6 +31,7 @@ module.exports = {
       },
     },
     plugins: [
+      "expo-font",
       [
         "expo-splash-screen",
         {

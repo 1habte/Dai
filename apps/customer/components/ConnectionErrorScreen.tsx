@@ -1,9 +1,8 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LoadingDots } from "./LoadingDots";
-
-const COLORS = { navy: "#031B35", amber: "#FE5601", white: "#FFFFFF" };
 
 // Shown when we have a real, signed-in session but couldn't confirm the
 // profile behind it after retrying — deliberately never falls through to

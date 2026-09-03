@@ -1,10 +1,9 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
 import { useEffect } from "react";
 import { BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-
-const COLORS = { amber: "#FE5601", inactive: "#9AA6B2", white: "#FFFFFF", border: "#E4E7EB" };
 
 type Tab = "home" | "orders" | "wallet" | "profile";
 
@@ -39,7 +38,7 @@ export function BottomNav({ active }: { active: Tab }) {
           <Ionicons
             name={active === "home" ? "home" : "home-outline"}
             size={24}
-            color={active === "home" ? COLORS.amber : COLORS.inactive}
+            color={active === "home" ? COLORS.amber : COLORS.muted}
           />
         </View>
         <Text style={[styles.label, active === "home" && styles.labelActive]}>Home</Text>
@@ -50,7 +49,7 @@ export function BottomNav({ active }: { active: Tab }) {
           <Ionicons
             name={active === "orders" ? "receipt" : "receipt-outline"}
             size={24}
-            color={active === "orders" ? COLORS.amber : COLORS.inactive}
+            color={active === "orders" ? COLORS.amber : COLORS.muted}
           />
         </View>
         <Text style={[styles.label, active === "orders" && styles.labelActive]}>Orders</Text>
@@ -61,7 +60,7 @@ export function BottomNav({ active }: { active: Tab }) {
           <Ionicons
             name={active === "wallet" ? "card" : "card-outline"}
             size={24}
-            color={active === "wallet" ? COLORS.amber : COLORS.inactive}
+            color={active === "wallet" ? COLORS.amber : COLORS.muted}
           />
         </View>
         <Text style={[styles.label, active === "wallet" && styles.labelActive]}>Wallet</Text>
@@ -72,7 +71,7 @@ export function BottomNav({ active }: { active: Tab }) {
           <Ionicons
             name={active === "profile" ? "person" : "person-outline"}
             size={24}
-            color={active === "profile" ? COLORS.amber : COLORS.inactive}
+            color={active === "profile" ? COLORS.amber : COLORS.muted}
           />
         </View>
         <Text style={[styles.label, active === "profile" && styles.labelActive]}>Profile</Text>
@@ -100,6 +99,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   iconWrapActive: { backgroundColor: "rgba(254,86,1,0.12)" },
-  label: { fontSize: 10, fontWeight: "600", color: COLORS.inactive },
+  label: { fontSize: 10, fontWeight: "600", color: COLORS.muted },
   labelActive: { color: COLORS.amber, fontWeight: "700" },
 });

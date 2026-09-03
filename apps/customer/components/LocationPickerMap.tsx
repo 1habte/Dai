@@ -1,9 +1,8 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
 import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Mapbox, { Camera, MapView, MarkerView } from "@rnmapbox/maps";
 import type { StopKind } from "../lib/errands";
-
-const COLORS = { navy: "#031B35", amber: "#FE5601", white: "#FFFFFF", slate: "#6D7278" };
 
 // Used whenever no stop has coordinates yet — keeps the map from opening on
 // (0, 0) in the ocean.

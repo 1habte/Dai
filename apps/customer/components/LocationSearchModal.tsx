@@ -1,3 +1,4 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,15 +7,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getCurrentLocation, reverseGeocode } from "../lib/location";
 import { autocompleteAddress, AddressSuggestion } from "../lib/mapboxSearch";
 import { LoadingDots } from "./LoadingDots";
-
-const COLORS = {
-  navy: "#031B35",
-  amber: "#FE5601",
-  slate: "#6D7278",
-  white: "#FFFFFF",
-  bg: "#F6F7F9",
-  border: "#E4E7EB",
-};
 
 export interface PickedLocation {
   lat: number;

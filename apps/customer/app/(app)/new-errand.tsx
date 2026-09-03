@@ -1,3 +1,4 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../../lib/theme";
 import { useEffect, useState } from "react";
 import {
   Image,
@@ -19,15 +20,6 @@ import { LocationSearchModal, PickedLocation } from "../../components/LocationSe
 import { LoadingDots } from "../../components/LoadingDots";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
-
-const COLORS = {
-  navy: "#031B35",
-  amber: "#FE5601",
-  slate: "#6D7278",
-  white: "#FFFFFF",
-  bg: "#F6F7F9",
-  border: "#E4E7EB",
-};
 
 type TripType = "one_way" | "round" | "multi_stop";
 const TRIP_TYPES: { key: TripType; label: string }[] = [

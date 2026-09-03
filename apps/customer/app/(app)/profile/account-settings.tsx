@@ -1,16 +1,8 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { ScreenHeader } from "../../../components/ScreenHeader";
-
-const COLORS = {
-  navy: "#031B35",
-  amber: "#FE5601",
-  slate: "#6D7278",
-  white: "#FFFFFF",
-  bg: "#F6F7F9",
-  border: "#E4E7EB",
-};
 
 export default function AccountSettingsScreen() {
   return (

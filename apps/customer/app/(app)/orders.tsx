@@ -1,3 +1,4 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../../lib/theme";
 import { useCallback, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,17 +8,6 @@ import { BottomNav } from "../../components/BottomNav";
 import { LoadingDots } from "../../components/LoadingDots";
 import { ErrandSummary, ErrandStatus, listMyErrands } from "../../lib/errands";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
-
-const COLORS = {
-  navy: "#031B35",
-  amber: "#FE5601",
-  slate: "#6D7278",
-  white: "#FFFFFF",
-  bg: "#F6F7F9",
-  border: "#E4E7EB",
-  green: "#16A34A",
-  red: "#DC2626",
-};
 
 const STATUS_LABELS: Record<string, string> = {
   requested: "Requested",

@@ -1,3 +1,4 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
 import { useEffect, useRef, useState } from "react";
 import {
   ImageBackground,
@@ -11,7 +12,6 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-const COLORS = { navy: "#031B35", amber: "#FE5601", white: "#FFFFFF" };
 const AUTO_ADVANCE_MS = 4500;
 
 export interface HeroSlide {

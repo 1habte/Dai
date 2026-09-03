@@ -1,16 +1,8 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { useEffect, useState } from "react";
 import { StyleSheet, Switch, Text, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ScreenHeader } from "../../../components/ScreenHeader";
-
-const COLORS = {
-  navy: "#031B35",
-  amber: "#FE5601",
-  slate: "#6D7278",
-  white: "#FFFFFF",
-  bg: "#F6F7F9",
-  border: "#E4E7EB",
-};
 
 const STORAGE_KEY = "runnr:notification-prefs";
 

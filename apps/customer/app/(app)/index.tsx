@@ -1,3 +1,4 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../../lib/theme";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -8,15 +9,6 @@ import { HeroCarousel, type HeroSlide } from "../../components/HeroCarousel";
 import { useSession } from "../../context/session";
 import { PILLARS, type Pillar } from "../../lib/errands";
 import { Business, listBusinesses } from "../../lib/businesses";
-
-const COLORS = {
-  navy: "#031B35",
-  amber: "#FE5601",
-  slate: "#6D7278",
-  white: "#FFFFFF",
-  bg: "#F6F7F9",
-  border: "#E4E7EB",
-};
 
 function useFadeIn(delay: number) {
   const value = useRef(new Animated.Value(0)).current;

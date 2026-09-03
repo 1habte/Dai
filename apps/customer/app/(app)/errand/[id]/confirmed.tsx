@@ -1,15 +1,8 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../../../../lib/theme";
 import { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-
-const COLORS = {
-  navy: "#031B35",
-  amber: "#FE5601",
-  slate: "#6D7278",
-  white: "#FFFFFF",
-  bg: "#F6F7F9",
-};
 
 const SPARKLE_POSITIONS = [
   { top: -6, left: -18 },

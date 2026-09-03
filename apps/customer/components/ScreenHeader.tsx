@@ -1,9 +1,8 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-const COLORS = { navy: "#031B35", white: "#FFFFFF", border: "#E4E7EB" };
 
 // Every custom (headerShown: false) screen built its own back-button header
 // with a fixed paddingVertical, never accounting for the status bar inset —

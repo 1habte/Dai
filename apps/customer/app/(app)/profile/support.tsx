@@ -1,15 +1,7 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenHeader } from "../../../components/ScreenHeader";
-
-const COLORS = {
-  navy: "#031B35",
-  amber: "#FE5601",
-  slate: "#6D7278",
-  white: "#FFFFFF",
-  bg: "#F6F7F9",
-  border: "#E4E7EB",
-};
 
 const CHANNELS: {
   icon: keyof typeof Ionicons.glyphMap;

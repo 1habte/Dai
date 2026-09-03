@@ -1,14 +1,6 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-
-const COLORS = {
-  navy: "#031B35",
-  amber: "#FE5601",
-  slate: "#6D7278",
-  white: "#FFFFFF",
-  border: "#E4E7EB",
-  red: "#DC2626",
-};
 
 export function ConfirmModal({
   visible,
