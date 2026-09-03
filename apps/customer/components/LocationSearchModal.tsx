@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 14,
   },
-  searchHeaderTitle: { flex: 1, color: COLORS.navy, fontSize: 16, fontWeight: "800" },
+  searchHeaderTitle: { flex: 1, color: COLORS.navy, fontSize: 16, fontFamily: FONT.extrabold },
   searchInputRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     marginBottom: 16,
   },
-  currentLocationText: { color: COLORS.amber, fontSize: 13.5, fontWeight: "700" },
+  currentLocationText: { color: COLORS.amber, fontSize: 13.5, fontFamily: FONT.bold },
   suggestionList: { paddingHorizontal: 20 },
   suggestionRow: {
     flexDirection: "row",
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(3,27,53,0.85)",
     color: COLORS.white,
     fontSize: 11.5,
-    fontWeight: "600",
+    fontFamily: FONT.semibold,
     paddingVertical: 7,
     paddingHorizontal: 14,
     borderRadius: 999,
@@ -328,8 +328,8 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   resolvedRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginBottom: 14, minHeight: 20 },
-  resolvedText: { flex: 1, color: COLORS.navy, fontSize: 13, fontWeight: "600" },
+  resolvedText: { flex: 1, color: COLORS.navy, fontSize: 13, fontFamily: FONT.semibold },
   confirmButton: { backgroundColor: COLORS.amber, borderRadius: 14, paddingVertical: 15, alignItems: "center" },
   confirmButtonDisabled: { opacity: 0.5 },
-  confirmButtonText: { color: COLORS.white, fontSize: 14, fontWeight: "700" },
+  confirmButtonText: { color: COLORS.white, fontSize: 14, fontFamily: FONT.bold },
 });

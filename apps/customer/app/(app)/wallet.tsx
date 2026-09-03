@@ -1,39 +1,53 @@
-import { COLORS, RADIUS, SHADOW, FONT } from "../../lib/theme";
+import { COLORS, RADIUS, FONT } from "../../lib/theme";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
 import { BottomNav } from "../../components/BottomNav";
+import { TabHeader } from "../../components/TabHeader";
+import { EmptyState } from "../../components/EmptyState";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import { useFadeIn } from "../../hooks/useFadeIn";
 import { useSession } from "../../context/session";
 
 export default function WalletScreen() {
-  const insets = useSafeAreaInsets();
   const { profile } = useSession();
   const [showTopUp, setShowTopUp] = useState(false);
+  const bodyAnim = useFadeIn(80);
 
   return (
     <View style={styles.container}>
-      <View style={[styles.scroll, { paddingTop: 20 + insets.top }]}>
-        <Text style={styles.title}>Wallet</Text>
+      <TabHeader title="Wallet" />
 
-        <View style={styles.balanceCard}>
-          <Text style={styles.balanceLabel}>RUNNR Balance</Text>
-          <Text style={styles.balanceAmount}>
-            ETB {(profile?.walletBalanceEtb ?? 0).toLocaleString()}
-          </Text>
-          <Pressable style={styles.topUpButton} onPress={() => setShowTopUp(true)}>
-            <Ionicons name="add" size={16} color={COLORS.navy} />
-            <Text style={styles.topUpText}>Top Up</Text>
-          </Pressable>
-        </View>
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <Animated.View style={bodyAnim}>
+          <LinearGradient
+            colors={[COLORS.navy, COLORS.navyLight]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.balanceCard}
+          >
+            <Ionicons name="wallet" size={96} color="rgba(255,255,255,0.06)" style={styles.balanceIcon} />
+            <Text style={styles.balanceLabel}>RUNNR Balance</Text>
+            <Text style={styles.balanceAmount}>
+              ETB {(profile?.walletBalanceEtb ?? 0).toLocaleString()}
+            </Text>
+            <Pressable style={styles.topUpButton} onPress={() => setShowTopUp(true)}>
+              <Ionicons name="add" size={16} color={COLORS.navy} />
+              <Text style={styles.topUpText}>Top Up</Text>
+            </Pressable>
+          </LinearGradient>
 
-        <Text style={styles.sectionTitle}>Transaction History</Text>
-        <View style={styles.emptyCard}>
-          <Ionicons name="receipt-outline" size={28} color="#C7CDD3" />
-          <Text style={styles.emptyText}>No transactions yet.</Text>
-        </View>
-      </View>
+          <Text style={styles.sectionTitle}>Recent Activity</Text>
+          <View style={styles.emptyCard}>
+            <EmptyState
+              icon="receipt-outline"
+              title="No activity yet"
+              subtitle="Top-ups and errand payments will show up here."
+            />
+          </View>
+        </Animated.View>
+      </ScrollView>
 
       <BottomNav active="wallet" />
 
@@ -53,16 +67,16 @@ export default function WalletScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { paddingHorizontal: 20, paddingBottom: 20, flex: 1 },
-  title: { color: COLORS.navy, fontSize: 19, fontWeight: "800", marginBottom: 18 },
+  scroll: { padding: 20, paddingBottom: 20 },
   balanceCard: {
-    backgroundColor: COLORS.navy,
-    borderRadius: 20,
-    padding: 20,
+    borderRadius: RADIUS.lg + 2,
+    padding: 22,
     marginBottom: 24,
+    overflow: "hidden",
   },
-  balanceLabel: { color: "#B9C4D0", fontSize: 12, marginBottom: 6 },
-  balanceAmount: { color: COLORS.white, fontSize: 26, fontWeight: "800", marginBottom: 16 },
+  balanceIcon: { position: "absolute", right: -12, bottom: -16, transform: [{ rotate: "-12deg" }] },
+  balanceLabel: { color: "rgba(255,255,255,0.65)", fontSize: 12, marginBottom: 6, fontFamily: FONT.semibold },
+  balanceAmount: { color: COLORS.white, fontSize: 30, fontFamily: FONT.extrabold, marginBottom: 18 },
   topUpButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -70,20 +84,16 @@ const styles = StyleSheet.create({
     gap: 4,
     alignSelf: "flex-start",
     backgroundColor: COLORS.amber,
-    borderRadius: 999,
-    paddingVertical: 9,
-    paddingHorizontal: 18,
+    borderRadius: RADIUS.pill,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
   },
-  topUpText: { color: COLORS.navy, fontSize: 13, fontWeight: "700" },
-  sectionTitle: { color: COLORS.navy, fontSize: 14, fontWeight: "700", marginBottom: 12 },
+  topUpText: { color: COLORS.navy, fontSize: 13, fontFamily: FONT.bold },
+  sectionTitle: { color: COLORS.navy, fontSize: 14, fontFamily: FONT.bold, marginBottom: 12 },
   emptyCard: {
     backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 14,
-    paddingVertical: 32,
-    alignItems: "center",
-    gap: 8,
   },
-  emptyText: { color: COLORS.slate, fontSize: 13 },
 });

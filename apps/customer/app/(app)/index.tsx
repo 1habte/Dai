@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   },
   locationTextCol: { flex: 1 },
   locationLabel: { color: "#9AA6B2", fontSize: 10 },
-  locationValue: { color: COLORS.navy, fontSize: 13, fontWeight: "700" },
+  locationValue: { color: COLORS.navy, fontSize: 13, fontFamily: FONT.bold },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 12,
   },
-  sectionTitle: { color: COLORS.navy, fontSize: 15, fontWeight: "700" },
+  sectionTitle: { color: COLORS.navy, fontSize: 15, fontFamily: FONT.bold },
   shopRail: { gap: 14, paddingBottom: 4, marginBottom: 16 },
   shopCard: { width: 72, alignItems: "center", gap: 6 },
   shopIconWrap: {
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  shopName: { color: COLORS.navy, fontSize: 10, fontWeight: "600", textAlign: "center" },
+  shopName: { color: COLORS.navy, fontSize: 10, fontFamily: FONT.semibold, textAlign: "center" },
   pillarList: { gap: 14, marginBottom: 16 },
   pillarCard: {
     flexDirection: "row",
@@ -274,11 +274,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: 22,
     overflow: "hidden",
-    shadowColor: "#0B1B2B",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-    elevation: 3,
+    ...SHADOW.heavy,
   },
   pillarMedia: {
     width: 128,
@@ -300,9 +296,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   pillarTextCol: { flex: 1 },
-  pillarBrandRow: { color: COLORS.navy, fontSize: 15, fontWeight: "800", letterSpacing: 0.3 },
-  pillarWord: { color: COLORS.amber, fontSize: 15, fontWeight: "800" },
-  pillarTagline: { color: COLORS.slate, fontSize: 12.5, fontWeight: "500", marginTop: 4 },
+  pillarBrandRow: { color: COLORS.navy, fontSize: 15, fontFamily: FONT.extrabold, letterSpacing: 0.3 },
+  pillarWord: { color: COLORS.amber, fontSize: 15, fontFamily: FONT.extrabold },
+  pillarTagline: { color: COLORS.slate, fontSize: 12.5, fontFamily: FONT.regular, marginTop: 4 },
   pillarArrow: {
     width: 34,
     height: 34,

@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
   title: {
     color: COLORS.white,
     fontSize: 22,
-    fontWeight: "700",
+    fontFamily: FONT.bold,
     marginBottom: 8,
   },
   subtitle: {
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   buttonText: {
     color: COLORS.navy,
     fontSize: 15,
-    fontWeight: "700",
+    fontFamily: FONT.bold,
   },
   backLink: {
     alignItems: "center",

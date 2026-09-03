@@ -1,11 +1,13 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../lib/theme";
 import { useCallback, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Animated, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../components/BottomNav";
+import { TabHeader } from "../../components/TabHeader";
+import { EmptyState } from "../../components/EmptyState";
 import { LoadingDots } from "../../components/LoadingDots";
+import { useFadeIn } from "../../hooks/useFadeIn";
 import { ErrandSummary, ErrandStatus, listMyErrands } from "../../lib/errands";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 
@@ -54,10 +56,10 @@ const TYPE_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
 };
 
 export default function OrdersScreen() {
-  const insets = useSafeAreaInsets();
   const [errands, setErrands] = useState<ErrandSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const listAnim = useFadeIn(80);
 
   const load = useCallback(async () => {
     try {
@@ -79,9 +81,7 @@ export default function OrdersScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: 20 + insets.top }]}>
-        <Text style={styles.headerTitle}>Orders</Text>
-      </View>
+      <TabHeader title="Orders" />
 
       {loading ? (
         <View style={styles.centered}>
@@ -92,41 +92,40 @@ export default function OrdersScreen() {
           <Text style={styles.error}>{error}</Text>
         </View>
       ) : errands.length === 0 ? (
-        <View style={styles.centered}>
-          <View style={styles.emptyIconWrap}>
-            <Ionicons name="receipt-outline" size={30} color={COLORS.amber} />
-          </View>
-          <Text style={styles.emptyTitle}>No orders yet</Text>
-          <Text style={styles.empty}>Everything you request shows up here.</Text>
-          <Pressable style={styles.emptyButton} onPress={() => router.replace("/")}>
-            <Text style={styles.emptyButtonText}>Make a Request</Text>
-          </Pressable>
-        </View>
-      ) : (
-        <FlatList
-          data={errands}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
-          renderItem={({ item }) => (
-            <Pressable
-              style={styles.card}
-              onPress={() => router.push({ pathname: "/errand/[id]", params: { id: item.id } })}
-            >
-              <View style={styles.cardIconWrap}>
-                <Ionicons name={TYPE_ICONS[item.type] ?? "cube-outline"} size={20} color={COLORS.navy} />
-              </View>
-              <View style={styles.cardTextCol}>
-                <Text style={styles.cardTitle}>{TYPE_LABELS[item.type] ?? item.type}</Text>
-                <Text style={styles.cardMeta}>{new Date(item.createdAt).toLocaleDateString()}</Text>
-              </View>
-              <View style={[styles.statusBadge, { backgroundColor: statusColor(item.status) }]}>
-                <Text style={styles.statusBadgeText}>{STATUS_LABELS[item.status] ?? item.status}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
-            </Pressable>
-          )}
+        <EmptyState
+          icon="receipt-outline"
+          title="No orders yet"
+          subtitle="Everything you request shows up here."
+          ctaLabel="Make a Request"
+          onPressCta={() => router.replace("/")}
         />
+      ) : (
+        <Animated.View style={[{ flex: 1 }, listAnim]}>
+          <FlatList
+            data={errands}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.list}
+            refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
+            renderItem={({ item }) => (
+              <Pressable
+                style={styles.card}
+                onPress={() => router.push({ pathname: "/errand/[id]", params: { id: item.id } })}
+              >
+                <View style={styles.cardIconWrap}>
+                  <Ionicons name={TYPE_ICONS[item.type] ?? "cube-outline"} size={20} color={COLORS.navy} />
+                </View>
+                <View style={styles.cardTextCol}>
+                  <Text style={styles.cardTitle}>{TYPE_LABELS[item.type] ?? item.type}</Text>
+                  <Text style={styles.cardMeta}>{new Date(item.createdAt).toLocaleDateString()}</Text>
+                </View>
+                <View style={[styles.statusBadge, { backgroundColor: statusColor(item.status) }]}>
+                  <Text style={styles.statusBadgeText}>{STATUS_LABELS[item.status] ?? item.status}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
+              </Pressable>
+            )}
+          />
+        </Animated.View>
       )}
 
       <BottomNav active="orders" />
@@ -136,67 +135,35 @@ export default function OrdersScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  header: {
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  headerTitle: { color: COLORS.navy, fontSize: 18, fontWeight: "800" },
   centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 40 },
   error: { color: COLORS.red, fontSize: 13, textAlign: "center" },
-  emptyIconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: "rgba(254,86,1,0.1)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-  },
-  emptyTitle: { color: COLORS.navy, fontSize: 16, fontWeight: "800", marginBottom: 4 },
-  empty: { color: COLORS.slate, fontSize: 13, textAlign: "center", marginBottom: 20 },
-  emptyButton: {
-    backgroundColor: COLORS.amber,
-    borderRadius: 14,
-    paddingVertical: 13,
-    paddingHorizontal: 28,
-  },
-  emptyButtonText: { color: COLORS.white, fontSize: 13.5, fontWeight: "700" },
   list: { padding: 20, gap: 12 },
   card: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 16,
+    borderRadius: RADIUS.lg,
     padding: 14,
-    shadowColor: "#0B1B2B",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 2,
+    ...SHADOW.card,
   },
   cardIconWrap: {
     width: 42,
     height: 42,
-    borderRadius: 12,
+    borderRadius: RADIUS.md,
     backgroundColor: COLORS.bg,
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
   },
   cardTextCol: { flex: 1 },
-  cardTitle: { color: COLORS.navy, fontSize: 13, fontWeight: "700" },
-  cardMeta: { color: "#9AA6B2", fontSize: 11, marginTop: 3 },
+  cardTitle: { color: COLORS.navy, fontSize: 13, fontFamily: FONT.bold },
+  cardMeta: { color: COLORS.muted, fontSize: 11, marginTop: 3, fontFamily: FONT.regular },
   statusBadge: {
-    borderRadius: 999,
+    borderRadius: RADIUS.pill,
     paddingVertical: 5,
     paddingHorizontal: 10,
     flexShrink: 0,
   },
-  statusBadgeText: { color: COLORS.white, fontSize: 10.5, fontWeight: "700" },
+  statusBadgeText: { color: COLORS.white, fontSize: 10.5, fontFamily: FONT.bold },
 });

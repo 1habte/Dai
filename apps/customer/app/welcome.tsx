@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   headline: {
     color: COLORS.navy,
     fontSize: 24,
-    fontWeight: "800",
+    fontFamily: FONT.extrabold,
     lineHeight: 30,
   },
   featureBar: {
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   featureLabel: {
     color: COLORS.white,
     fontSize: 10.5,
-    fontWeight: "600",
+    fontFamily: FONT.semibold,
     textAlign: "center",
     lineHeight: 13,
   },
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     color: COLORS.white,
     fontSize: 16,
-    fontWeight: "700",
+    fontFamily: FONT.bold,
   },
   secondaryButton: {
     borderWidth: 1.5,
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     color: COLORS.navy,
     fontSize: 15,
-    fontWeight: "700",
+    fontFamily: FONT.bold,
   },
   skyline: {
     position: "absolute",

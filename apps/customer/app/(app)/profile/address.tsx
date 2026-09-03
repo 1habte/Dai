@@ -86,7 +86,7 @@ export default function AddressScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   body: { padding: 20 },
-  label: { color: COLORS.slate, fontSize: 12, fontWeight: "600", marginBottom: 8 },
+  label: { color: COLORS.slate, fontSize: 12, fontFamily: FONT.semibold, marginBottom: 8 },
   input: {
     backgroundColor: COLORS.white,
     borderWidth: 1,
@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginBottom: 8,
   },
-  locationButtonText: { color: COLORS.amber, fontSize: 12.5, fontWeight: "700" },
+  locationButtonText: { color: COLORS.amber, fontSize: 12.5, fontFamily: FONT.bold },
   error: { color: "#DC2626", fontSize: 13, marginBottom: 12 },
   button: {
     backgroundColor: COLORS.amber,
@@ -122,5 +122,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   buttonDisabled: { opacity: 0.5 },
-  buttonText: { color: COLORS.white, fontSize: 15, fontWeight: "700" },
+  buttonText: { color: COLORS.white, fontSize: 15, fontFamily: FONT.bold },
 });

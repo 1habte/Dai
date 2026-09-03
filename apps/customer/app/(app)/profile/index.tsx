@@ -1,12 +1,13 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Linking } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../../components/BottomNav";
+import { TabHeader } from "../../../components/TabHeader";
 import { ConfirmModal } from "../../../components/ConfirmModal";
+import { useFadeIn } from "../../../hooks/useFadeIn";
 import { useSession } from "../../../context/session";
 
 const BUSINESS_APP_URL = process.env.EXPO_PUBLIC_BUSINESS_APP_URL ?? "http://localhost:3002";
@@ -34,17 +35,15 @@ function MenuItem({
 }
 
 export default function ProfileScreen() {
-  const insets = useSafeAreaInsets();
   const { profile, signOut } = useSession();
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const bodyAnim = useFadeIn(80);
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: 20 + insets.top }]}>
-        <Text style={styles.headerTitle}>Profile</Text>
-      </View>
+      <TabHeader title="Profile" />
 
-      <View style={styles.body}>
+      <Animated.View style={[styles.body, bodyAnim]}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{profile?.fullName?.[0]?.toUpperCase() ?? "?"}</Text>
         </View>
@@ -81,10 +80,10 @@ export default function ProfileScreen() {
         </View>
 
         <Pressable style={styles.signOutButton} onPress={() => setConfirmingSignOut(true)}>
-          <Ionicons name="log-out-outline" size={18} color="#DC2626" />
+          <Ionicons name="log-out-outline" size={18} color={COLORS.red} />
           <Text style={styles.signOutText}>Sign Out</Text>
         </Pressable>
-      </View>
+      </Animated.View>
 
       <BottomNav active="profile" />
 
@@ -107,14 +106,6 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  header: {
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  headerTitle: { color: COLORS.navy, fontSize: 18, fontWeight: "800" },
   body: { flex: 1, alignItems: "center", paddingTop: 32, paddingHorizontal: 20 },
   avatar: {
     width: 72,
@@ -125,17 +116,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 14,
   },
-  avatarText: { color: COLORS.amber, fontSize: 28, fontWeight: "800" },
-  name: { color: COLORS.navy, fontSize: 17, fontWeight: "700" },
-  phone: { color: COLORS.slate, fontSize: 13, marginTop: 2, marginBottom: 24 },
+  avatarText: { color: COLORS.amber, fontSize: 28, fontFamily: FONT.extrabold },
+  name: { color: COLORS.navy, fontSize: 17, fontFamily: FONT.bold },
+  phone: { color: COLORS.slate, fontSize: 13, marginTop: 2, marginBottom: 24, fontFamily: FONT.regular },
   menu: {
     width: "100%",
     backgroundColor: COLORS.white,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    borderRadius: RADIUS.lg,
     marginBottom: 24,
     overflow: "hidden",
+    ...SHADOW.card,
   },
   menuItem: {
     flexDirection: "row",
@@ -150,21 +140,21 @@ const styles = StyleSheet.create({
   menuIconWrap: {
     width: 32,
     height: 32,
-    borderRadius: 10,
+    borderRadius: RADIUS.sm - 2,
     backgroundColor: COLORS.bg,
     alignItems: "center",
     justifyContent: "center",
   },
-  menuLabel: { flex: 1, color: COLORS.navy, fontSize: 14, fontWeight: "600" },
+  menuLabel: { flex: 1, color: COLORS.navy, fontSize: 14, fontFamily: FONT.semibold },
   signOutButton: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     borderWidth: 1.5,
     borderColor: "#F3D3D3",
-    borderRadius: 999,
+    borderRadius: RADIUS.pill,
     paddingVertical: 12,
     paddingHorizontal: 24,
   },
-  signOutText: { color: "#DC2626", fontSize: 13, fontWeight: "700" },
+  signOutText: { color: COLORS.red, fontSize: 13, fontFamily: FONT.bold },
 });

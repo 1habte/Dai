@@ -75,6 +75,6 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   rowText: { flex: 1, marginRight: 12 },
-  rowLabel: { color: COLORS.navy, fontSize: 14, fontWeight: "600", marginBottom: 2 },
+  rowLabel: { color: COLORS.navy, fontSize: 14, fontFamily: FONT.semibold, marginBottom: 2 },
   rowHint: { color: COLORS.slate, fontSize: 12 },
 });

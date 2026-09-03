@@ -40,6 +40,6 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 12,
   },
-  rowLabel: { flex: 1, color: COLORS.navy, fontSize: 14, fontWeight: "600" },
+  rowLabel: { flex: 1, color: COLORS.navy, fontSize: 14, fontFamily: FONT.semibold },
   dangerLabel: { color: "#DC2626" },
 });

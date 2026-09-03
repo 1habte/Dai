@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 14,
   },
-  heroTitle: { color: COLORS.navy, fontSize: 18, fontWeight: "800", marginBottom: 4 },
+  heroTitle: { color: COLORS.navy, fontSize: 18, fontFamily: FONT.extrabold, marginBottom: 4 },
   heroSubtitle: { color: COLORS.slate, fontSize: 13, textAlign: "center" },
   list: {
     backgroundColor: COLORS.white,
@@ -117,6 +117,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   rowText: { flex: 1 },
-  rowLabel: { color: COLORS.navy, fontSize: 14, fontWeight: "700" },
+  rowLabel: { color: COLORS.navy, fontSize: 14, fontFamily: FONT.bold },
   rowValue: { color: COLORS.slate, fontSize: 12.5, marginTop: 2 },
 });

@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 20,
   },
-  title: { color: COLORS.white, fontSize: 20, fontWeight: "800", marginBottom: 8 },
+  title: { color: COLORS.white, fontSize: 20, fontFamily: FONT.extrabold, marginBottom: 8 },
   subtitle: {
     color: "#B9C4D0",
     fontSize: 13.5,
@@ -70,5 +70,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     minWidth: 160,
   },
-  buttonText: { color: COLORS.navy, fontSize: 14, fontWeight: "700" },
+  buttonText: { color: COLORS.navy, fontSize: 14, fontFamily: FONT.bold },
 });

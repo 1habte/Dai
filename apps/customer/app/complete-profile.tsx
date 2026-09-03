@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     marginBottom: 24,
   },
-  title: { color: COLORS.white, fontSize: 22, fontWeight: "700", marginBottom: 8 },
+  title: { color: COLORS.white, fontSize: 22, fontFamily: FONT.bold, marginBottom: 8 },
   subtitle: { color: "#B9C4D0", fontSize: 13, marginBottom: 28 },
   input: {
     backgroundColor: "rgba(255,255,255,0.08)",
@@ -103,5 +103,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   buttonDisabled: { opacity: 0.5 },
-  buttonText: { color: COLORS.white, fontSize: 15, fontWeight: "700" },
+  buttonText: { color: COLORS.white, fontSize: 15, fontFamily: FONT.bold },
 });

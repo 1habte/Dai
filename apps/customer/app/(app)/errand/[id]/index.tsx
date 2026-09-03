@@ -1,6 +1,7 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../../../lib/theme";
 import { useCallback, useState } from "react";
-import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useFadeIn } from "../../../../hooks/useFadeIn";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
@@ -94,6 +95,7 @@ export default function ErrandTrackingScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState<"cancel" | "reject" | null>(null);
   const [ratingDraft, setRatingDraft] = useState(0);
+  const fadeAnim = useFadeIn(80);
 
   const load = useCallback(async () => {
     try {
@@ -166,6 +168,7 @@ export default function ErrandTrackingScreen() {
           contentContainerStyle={styles.scroll}
           refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
         >
+        <Animated.View style={fadeAnim}>
           <View style={styles.card}>
             <View style={[styles.statusPill, { backgroundColor: pill.color }]}>
               <Ionicons name={pill.icon as keyof typeof Ionicons.glyphMap} size={14} color={COLORS.white} />
@@ -428,6 +431,7 @@ export default function ErrandTrackingScreen() {
               <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
             </Pressable>
           )}
+        </Animated.View>
         </ScrollView>
       )}
 
@@ -471,40 +475,32 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginBottom: 16,
   },
-  statusPillText: { color: COLORS.white, fontSize: 13, fontWeight: "700" },
-  headline: { color: "#111827", fontSize: 21, fontWeight: "800", marginBottom: 6, lineHeight: 27 },
+  statusPillText: { color: COLORS.white, fontSize: 13, fontFamily: FONT.bold },
+  headline: { color: "#111827", fontSize: 21, fontFamily: FONT.extrabold, marginBottom: 6, lineHeight: 27 },
   subtitle: { color: COLORS.slate, fontSize: 13.5, marginBottom: 16, lineHeight: 19 },
   timelineDivider: { height: 1, backgroundColor: COLORS.border, marginBottom: 16 },
   card: {
     backgroundColor: COLORS.white,
-    borderRadius: 18,
+    borderRadius: RADIUS.lg,
     padding: 18,
     marginBottom: 14,
-    shadowColor: "#0B1B2B",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
+    ...SHADOW.card,
   },
   mapCard: {
-    borderRadius: 18,
+    borderRadius: RADIUS.lg,
     overflow: "hidden",
     marginBottom: 14,
     backgroundColor: COLORS.white,
-    shadowColor: "#0B1B2B",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
+    ...SHADOW.card,
   },
-  mapCaption: { color: COLORS.slate, fontSize: 11, fontWeight: "600", padding: 10, textAlign: "center" },
+  mapCaption: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.semibold, padding: 10, textAlign: "center" },
   cardLabel: { color: COLORS.slate, fontSize: 12, marginBottom: 4 },
-  cardValue: { color: COLORS.navy, fontSize: 13, fontWeight: "600" },
+  cardValue: { color: COLORS.navy, fontSize: 13, fontFamily: FONT.semibold },
   row: { flexDirection: "row", justifyContent: "space-between", marginBottom: 8 },
   divider: { height: 1, backgroundColor: COLORS.border, marginBottom: 10 },
-  totalLabel: { color: COLORS.navy, fontSize: 13, fontWeight: "700" },
-  totalValue: { color: COLORS.amber, fontSize: 15, fontWeight: "800" },
-  receiptStatus: { color: COLORS.amber, fontSize: 11, fontWeight: "700", marginTop: 6 },
+  totalLabel: { color: COLORS.navy, fontSize: 13, fontFamily: FONT.bold },
+  totalValue: { color: COLORS.amber, fontSize: 15, fontFamily: FONT.extrabold },
+  receiptStatus: { color: COLORS.amber, fontSize: 11, fontFamily: FONT.bold, marginTop: 6 },
   stepRow: { flexDirection: "row" },
   stepIndicatorCol: { alignItems: "center", width: 28 },
   stepDot: {
@@ -523,7 +519,7 @@ const styles = StyleSheet.create({
   stepLineDone: { backgroundColor: COLORS.amber },
   stepLineCurrent: { backgroundColor: COLORS.navy },
   stepTextCol: { flex: 1, paddingBottom: 20, paddingLeft: 12 },
-  stepLabel: { color: "#9AA6B2", fontSize: 14, fontWeight: "700" },
+  stepLabel: { color: "#9AA6B2", fontSize: 14, fontFamily: FONT.bold },
   stepLabelReached: { color: "#111827" },
   stepTime: { color: COLORS.slate, fontSize: 11.5, marginTop: 2 },
   envoyRow: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -535,8 +531,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  envoyAvatarText: { color: COLORS.amber, fontSize: 17, fontWeight: "800" },
-  envoyName: { color: COLORS.navy, fontSize: 14, fontWeight: "700" },
+  envoyAvatarText: { color: COLORS.amber, fontSize: 17, fontFamily: FONT.extrabold },
+  envoyName: { color: COLORS.navy, fontSize: 14, fontFamily: FONT.bold },
   envoyPhone: { color: COLORS.slate, fontSize: 12, marginTop: 2 },
   callButton: {
     width: 38,
@@ -547,20 +543,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   handoffHeader: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
-  handoffCode: { color: COLORS.navy, fontSize: 28, fontWeight: "800", letterSpacing: 4, marginBottom: 4 },
+  handoffCode: { color: COLORS.navy, fontSize: 28, fontFamily: FONT.extrabold, letterSpacing: 4, marginBottom: 4 },
   handoffHint: { color: COLORS.slate, fontSize: 12 },
   supportRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     backgroundColor: COLORS.white,
-    borderRadius: 18,
+    borderRadius: RADIUS.lg,
     padding: 16,
-    shadowColor: "#0B1B2B",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
+    ...SHADOW.card,
   },
   supportIconWrap: {
     width: 38,
@@ -570,7 +562,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  supportTitle: { color: COLORS.navy, fontSize: 14, fontWeight: "700" },
+  supportTitle: { color: COLORS.navy, fontSize: 14, fontFamily: FONT.bold },
   supportText: { color: COLORS.slate, fontSize: 12.5, marginTop: 1 },
   receiptActionsRow: { flexDirection: "row", gap: 10, marginTop: 14 },
   receiptRejectButton: {
@@ -581,7 +573,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     alignItems: "center",
   },
-  receiptRejectText: { color: COLORS.slate, fontSize: 13, fontWeight: "700" },
+  receiptRejectText: { color: COLORS.slate, fontSize: 13, fontFamily: FONT.bold },
   receiptApproveButton: {
     flex: 1,
     backgroundColor: COLORS.green,
@@ -589,7 +581,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     alignItems: "center",
   },
-  receiptApproveText: { color: COLORS.white, fontSize: 13, fontWeight: "700" },
+  receiptApproveText: { color: COLORS.white, fontSize: 13, fontFamily: FONT.bold },
   starsRow: { flexDirection: "row", gap: 6, marginTop: 4, marginBottom: 4 },
   submitRatingButton: {
     backgroundColor: COLORS.amber,
@@ -599,7 +591,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   submitRatingButtonDisabled: { opacity: 0.5 },
-  submitRatingText: { color: COLORS.white, fontSize: 13, fontWeight: "700" },
+  submitRatingText: { color: COLORS.white, fontSize: 13, fontFamily: FONT.bold },
   cancelRow: { alignItems: "center", paddingVertical: 14, marginBottom: 4 },
-  cancelRowText: { color: "#DC2626", fontSize: 13, fontWeight: "700" },
+  cancelRowText: { color: "#DC2626", fontSize: 13, fontFamily: FONT.bold },
 });

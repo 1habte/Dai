@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 12,
   },
-  headline: { color: COLORS.white, fontSize: 18, fontWeight: "700", lineHeight: 25, marginBottom: 16 },
+  headline: { color: COLORS.white, fontSize: 18, fontFamily: FONT.bold, lineHeight: 25, marginBottom: 16 },
   button: {
     alignSelf: "flex-start",
     flexDirection: "row",
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 18,
   },
-  buttonText: { color: COLORS.navy, fontSize: 12, fontWeight: "700" },
+  buttonText: { color: COLORS.navy, fontSize: 12, fontFamily: FONT.bold },
   dots: { flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 10, marginBottom: 12 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#D8DCE1" },
   dotActive: { backgroundColor: COLORS.amber, width: 16 },

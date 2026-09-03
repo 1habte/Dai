@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
   title: {
     color: COLORS.white,
     fontSize: 22,
-    fontWeight: "700",
+    fontFamily: FONT.bold,
     marginBottom: 8,
   },
   subtitle: {
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   prefix: {
     color: COLORS.white,
     fontSize: 16,
-    fontWeight: "700",
+    fontFamily: FONT.bold,
   },
   prefixDivider: {
     width: 1,
@@ -171,6 +171,6 @@ const styles = StyleSheet.create({
   buttonText: {
     color: COLORS.navy,
     fontSize: 15,
-    fontWeight: "700",
+    fontFamily: FONT.bold,
   },
 });

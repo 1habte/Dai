@@ -99,6 +99,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   iconWrapActive: { backgroundColor: "rgba(254,86,1,0.12)" },
-  label: { fontSize: 10, fontWeight: "600", color: COLORS.muted },
-  labelActive: { color: COLORS.amber, fontWeight: "700" },
+  label: { fontSize: 10, fontFamily: FONT.semibold, color: COLORS.muted },
+  labelActive: { color: COLORS.amber, fontFamily: FONT.bold },
 });

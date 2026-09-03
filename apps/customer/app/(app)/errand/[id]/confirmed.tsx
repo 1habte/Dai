@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  title: { color: COLORS.navy, fontSize: 24, fontWeight: "800", marginBottom: 6 },
+  title: { color: COLORS.navy, fontSize: 24, fontFamily: FONT.extrabold, marginBottom: 6 },
   subtitle: { color: COLORS.slate, fontSize: 15, marginBottom: 28 },
   messageBox: {
     flexDirection: "row",
@@ -90,5 +90,5 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     width: "100%",
   },
-  buttonText: { color: COLORS.white, fontSize: 15, fontWeight: "700" },
+  buttonText: { color: COLORS.white, fontSize: 15, fontFamily: FONT.bold },
 });

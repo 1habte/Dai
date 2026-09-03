@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   iconWrapDanger: { backgroundColor: "rgba(220,38,38,0.1)" },
-  title: { color: COLORS.navy, fontSize: 18, fontWeight: "800", marginBottom: 8, textAlign: "center" },
+  title: { color: COLORS.navy, fontSize: 18, fontFamily: FONT.extrabold, marginBottom: 8, textAlign: "center" },
   message: { color: COLORS.slate, fontSize: 13.5, lineHeight: 19, textAlign: "center", marginBottom: 22 },
   row: { flexDirection: "row", gap: 10, width: "100%" },
   cancelBtn: {
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     alignItems: "center",
   },
-  cancelText: { color: COLORS.slate, fontSize: 14, fontWeight: "700" },
+  cancelText: { color: COLORS.slate, fontSize: 14, fontFamily: FONT.bold },
   confirmBtn: {
     flex: 1,
     backgroundColor: COLORS.amber,
@@ -99,5 +99,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   dangerBtn: { backgroundColor: COLORS.red },
-  confirmText: { color: COLORS.white, fontSize: 14, fontWeight: "700" },
+  confirmText: { color: COLORS.white, fontSize: 14, fontFamily: FONT.bold },
 });

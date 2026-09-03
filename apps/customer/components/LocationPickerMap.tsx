@@ -101,5 +101,5 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   runnerPin: { backgroundColor: COLORS.slate },
-  pinText: { color: COLORS.white, fontSize: 12, fontWeight: "800" },
+  pinText: { color: COLORS.white, fontSize: 12, fontFamily: FONT.extrabold },
 });

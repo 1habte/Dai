@@ -45,5 +45,5 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
-  headerTitle: { flex: 1, textAlign: "center", color: COLORS.navy, fontSize: 16, fontWeight: "700" },
+  headerTitle: { flex: 1, textAlign: "center", color: COLORS.navy, fontSize: 16, fontFamily: FONT.bold },
 });

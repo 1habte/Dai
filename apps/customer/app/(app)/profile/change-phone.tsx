@@ -121,7 +121,7 @@ export default function ChangePhoneScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   body: { padding: 20 },
-  label: { color: COLORS.slate, fontSize: 12, fontWeight: "600", marginBottom: 8 },
+  label: { color: COLORS.slate, fontSize: 12, fontFamily: FONT.semibold, marginBottom: 8 },
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginBottom: 16,
   },
-  prefix: { color: COLORS.navy, fontSize: 16, fontWeight: "700" },
+  prefix: { color: COLORS.navy, fontSize: 16, fontFamily: FONT.bold },
   prefixDivider: { width: 1, height: 20, backgroundColor: COLORS.border, marginHorizontal: 12 },
   inputFlex: { flex: 1, color: COLORS.navy, fontSize: 16 },
   codeInput: {
@@ -156,5 +156,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   buttonDisabled: { opacity: 0.5 },
-  buttonText: { color: COLORS.white, fontSize: 15, fontWeight: "700" },
+  buttonText: { color: COLORS.white, fontSize: 15, fontFamily: FONT.bold },
 });

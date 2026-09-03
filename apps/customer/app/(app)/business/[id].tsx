@@ -165,10 +165,10 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   outOfStock: { opacity: 0.5 },
-  productName: { color: COLORS.navy, fontSize: 14, fontWeight: "700" },
+  productName: { color: COLORS.navy, fontSize: 14, fontFamily: FONT.bold },
   productDescription: { color: COLORS.slate, fontSize: 12, marginTop: 2 },
-  productPrice: { color: COLORS.amber, fontSize: 13, fontWeight: "700", marginTop: 4 },
-  outOfStockLabel: { color: "#DC2626", fontSize: 11, fontWeight: "600", marginTop: 2 },
+  productPrice: { color: COLORS.amber, fontSize: 13, fontFamily: FONT.bold, marginTop: 4 },
+  outOfStockLabel: { color: "#DC2626", fontSize: 11, fontFamily: FONT.semibold, marginTop: 2 },
   stepper: { flexDirection: "row", alignItems: "center", gap: 10 },
   stepperButton: {
     width: 28,
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  stepperValue: { color: COLORS.navy, fontSize: 14, fontWeight: "700", minWidth: 16, textAlign: "center" },
+  stepperValue: { color: COLORS.navy, fontSize: 14, fontFamily: FONT.bold, minWidth: 16, textAlign: "center" },
   footer: {
     padding: 20,
     backgroundColor: COLORS.white,
@@ -194,5 +194,5 @@ const styles = StyleSheet.create({
     paddingVertical: 15,
     alignItems: "center",
   },
-  orderButtonText: { color: COLORS.white, fontSize: 14, fontWeight: "700" },
+  orderButtonText: { color: COLORS.white, fontSize: 14, fontFamily: FONT.bold },
 });

@@ -28,6 +28,15 @@ export const SHADOW = {
     shadowRadius: 12,
     elevation: 2,
   },
+  // A deliberately heavier tier for the few "hero" elements that should
+  // feel more lifted than an ordinary card — e.g. Home's pillar cards.
+  heavy: {
+    shadowColor: "#0B1B2B",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 14,
+    elevation: 3,
+  },
 };
 
 // React Native fakes fontWeight on the system font by picking a nearby
