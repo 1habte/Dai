@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
@@ -97,8 +98,29 @@ function formatDateTime(iso: string) {
   });
 }
 
-export default async function DispatchDashboard() {
+type FilterKey = "all" | "requested" | "active" | "completed" | "issues";
+
+const FILTERS: { key: FilterKey; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "requested", label: "Requested" },
+  { key: "active", label: "Active" },
+  { key: "completed", label: "Completed" },
+  { key: "issues", label: "Issues" },
+];
+
+function matchesFilter(status: string, filter: FilterKey): boolean {
+  if (filter === "all") return true;
+  if (filter === "requested") return status === "requested";
+  if (filter === "active") return ACTIVE_STATUSES.has(status);
+  if (filter === "completed") return DONE_STATUSES.has(status);
+  return ISSUE_STATUSES.has(status);
+}
+
+export default async function DispatchDashboard({ searchParams }: PageProps<"/">) {
+  const { filter: rawFilter } = await searchParams;
+  const filter: FilterKey = FILTERS.some((f) => f.key === rawFilter) ? (rawFilter as FilterKey) : "all";
   const { errands, error } = await getErrands();
+  const filtered = errands.filter((e) => matchesFilter(e.status, filter));
 
   const stats = [
     { label: "Total errands", value: errands.length },
@@ -135,10 +157,34 @@ export default async function DispatchDashboard() {
         ))}
       </div>
 
+      {!error && errands.length > 0 && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {FILTERS.map((f) => {
+            const active = filter === f.key;
+            return (
+              <Link
+                key={f.key}
+                href={f.key === "all" ? "/" : { pathname: "/", query: { filter: f.key } }}
+                className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+                  active
+                    ? "bg-[var(--color-amber)] text-white"
+                    : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                {f.label}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+
       {!error && errands.length === 0 && <p className="text-white/60">No errands yet.</p>}
+      {!error && errands.length > 0 && filtered.length === 0 && (
+        <p className="text-white/60">No errands match this filter.</p>
+      )}
 
       <div className="space-y-3">
-        {errands.map((errand) => {
+        {filtered.map((errand) => {
           const total =
             Number(errand.maxBudgetEtb ?? 0) + Number(errand.baseSourcingFeeEtb) + Number(errand.distanceFeeEtb);
           const sortedStops = [...errand.stops].sort((a, b) => a.order - b.order);
