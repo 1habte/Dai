@@ -42,7 +42,7 @@ export function ConfirmDialog({
           <svg
             viewBox="0 0 24 24"
             fill="none"
-            stroke={danger ? "#f87171" : "var(--color-amber)"}
+            stroke={danger ? "var(--color-danger)" : "var(--color-amber)"}
             strokeWidth={1.8}
             className="h-6 w-6"
           >

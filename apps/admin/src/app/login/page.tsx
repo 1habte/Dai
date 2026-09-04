@@ -67,7 +67,7 @@ export default function LoginPage() {
           className="mx-auto mb-6"
         />
         <h1 className="mb-1 text-2xl font-bold text-white">Admin Portal</h1>
-        <p className="mb-8 text-sm text-[#B9C4D0]">
+        <p className="mb-8 text-sm text-[var(--color-mist)]">
           {step === "phone"
             ? "Sign in with your phone number."
             : `Enter the code sent to ${phone}.`}
@@ -118,7 +118,7 @@ export default function LoginPage() {
             </button>
             <button
               type="button"
-              className="w-full cursor-pointer text-center text-sm text-[#B9C4D0]"
+              className="w-full cursor-pointer text-center text-sm text-[var(--color-mist)]"
               onClick={() => setStep("phone")}
             >
               Use a different number

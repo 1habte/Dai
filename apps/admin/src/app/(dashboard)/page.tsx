@@ -32,6 +32,41 @@ async function getErrands(): Promise<{ errands: Errand[]; error?: string }> {
 
 const ACTIVE_STATUSES = new Set(["runner_assigned", "sourcing", "purchased", "en_route"]);
 const DONE_STATUSES = new Set(["delivered", "completed"]);
+const ISSUE_STATUSES = new Set(["cancelled", "disputed"]);
+
+// Same three-way grouping the customer app's tracking screen and Orders
+// list use for their status pill/badge — keeps "what state is this in"
+// reading consistently for both the customer and the person dispatching it.
+function statusColorClasses(status: string): string {
+  if (ISSUE_STATUSES.has(status)) return "bg-red-500/15 text-red-400";
+  if (DONE_STATUSES.has(status)) return "bg-emerald-500/15 text-emerald-400";
+  return "bg-[var(--color-amber)]/15 text-[var(--color-amber)]";
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  requested: "Requested",
+  escrow_held: "Payment Held",
+  runner_assigned: "Envoy Assigned",
+  sourcing: "Sourcing",
+  awaiting_customer_approval: "Awaiting Approval",
+  purchased: "Purchased",
+  en_route: "On The Way",
+  delivered: "Delivered",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  disputed: "Disputed",
+};
+
+const TYPE_LABELS: Record<string, string> = {
+  custom_procurement: "Find & Buy",
+  forgotten_essentials: "Forgotten Item",
+  parcel_transport: "Parcel",
+  document_service: "Print / Copy",
+  queue_holding: "Queue Holding",
+  service_dropoff: "Service Drop-off",
+  multi_stop: "Multi-Stop",
+  business_order: "Shop Order",
+};
 
 function isToday(iso: string) {
   const d = new Date(iso);
@@ -87,14 +122,16 @@ export default async function DispatchDashboard() {
         {errands.map((errand) => (
           <div
             key={errand.id}
-            className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-4 py-3 transition-colors hover:bg-white/[0.08]"
+            className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3 transition-colors hover:bg-white/[0.08]"
           >
-            <div>
-              <p className="font-medium text-white">{errand.type}</p>
-              <p className="text-sm text-white/60">#{errand.id}</p>
+            <div className="min-w-0">
+              <p className="truncate font-medium text-white">{TYPE_LABELS[errand.type] ?? errand.type}</p>
+              <p className="truncate text-sm text-white/60">#{errand.id}</p>
             </div>
-            <span className="rounded-full bg-[var(--color-amber)]/15 text-[var(--color-amber)] px-3 py-1 text-xs font-semibold">
-              {errand.status}
+            <span
+              className={`flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${statusColorClasses(errand.status)}`}
+            >
+              {STATUS_LABELS[errand.status] ?? errand.status}
             </span>
           </div>
         ))}
