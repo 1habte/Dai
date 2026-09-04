@@ -69,7 +69,7 @@ export function Sidebar({ phone }: { phone: string }) {
       <button
         onClick={() => setOpen(true)}
         aria-label="Open menu"
-        className="fixed left-4 top-4 z-30 flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg bg-[var(--color-navy)] text-white shadow-lg md:hidden"
+        className="fixed left-4 top-4 z-30 flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg bg-[var(--color-navy)] text-white shadow-lg transition-transform hover:scale-105 active:scale-95 md:hidden"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-5 w-5">
           <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5" />
@@ -79,22 +79,29 @@ export function Sidebar({ phone }: { phone: string }) {
       {open && (
         <div
           className="fixed inset-0 z-40 bg-black/50 md:hidden"
+          style={{ animation: "runnr-fade-in 0.2s ease-out" }}
           onClick={() => setOpen(false)}
           aria-hidden="true"
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-56 flex-shrink-0 flex-col bg-[var(--color-navy)] transition-transform duration-200 md:static md:translate-x-0 ${
-          open ? "translate-x-0" : "-translate-x-full"
+        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-56 flex-shrink-0 flex-col overflow-hidden bg-[var(--color-navy)] transition-transform duration-300 ease-out md:static md:translate-x-0 md:shadow-none ${
+          open ? "translate-x-0 shadow-2xl" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center gap-3 px-6 py-6">
-          <Image src="/runnr_mark_on_dark.png" alt="Runnr" width={32} height={32} />
+        {/* Faint brand glow behind the logo — decorative only, kept subtle */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-[var(--color-amber)]/10 blur-3xl"
+        />
+
+        <div className="relative flex items-center gap-3 border-b border-white/5 px-6 py-6">
+          <Image src="/runnr_mark_on_dark.png" alt="Runnr" width={32} height={32} className="relative z-10" />
           <span className="font-bold text-white">Admin Portal</span>
         </div>
 
-        <nav className="flex flex-1 flex-col gap-1 px-3">
+        <nav className="flex flex-1 flex-col gap-1 px-3 py-3">
           {NAV_ITEMS.map((item) => {
             const active = pathname === item.href;
             return (
@@ -102,13 +109,18 @@ export function Sidebar({ phone }: { phone: string }) {
                 key={item.href}
                 href={item.href}
                 onClick={() => setOpen(false)}
-                className={`flex items-center gap-3 rounded-lg border-l-4 px-3 py-2.5 text-sm font-medium transition-colors ${
+                className={`group relative flex items-center gap-3 overflow-hidden rounded-lg border-l-4 px-3 py-2.5 text-sm font-medium transition-all duration-200 ease-out ${
                   active
-                    ? "border-[var(--color-amber)] bg-white/10 text-[var(--color-amber)]"
-                    : "border-transparent text-white/70 hover:bg-white/5 hover:text-white"
+                    ? "border-[var(--color-amber)] bg-gradient-to-r from-[var(--color-amber)]/15 to-transparent text-[var(--color-amber)]"
+                    : "border-transparent text-white/70 hover:translate-x-0.5 hover:border-white/20 hover:bg-white/5 hover:text-white"
                 }`}
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="h-5 w-5 flex-shrink-0">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  className="h-5 w-5 flex-shrink-0 transition-transform duration-200 group-hover:scale-110"
+                >
                   {item.icon}
                 </svg>
                 {item.label}
