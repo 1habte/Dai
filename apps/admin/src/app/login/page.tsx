@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Dots } from "@/components/Dots";
 
@@ -10,8 +10,20 @@ const COUNTRY_CODE = "+251";
 const LOCAL_NUMBER_LENGTH = 9;
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const supabase = createClient();
+  // Deliberately generic — this fires just as often for "wrong account" as
+  // for "right account, not an admin," and the two shouldn't be distinguishable.
+  const accessDenied = searchParams.get("error") === "1";
 
   const [step, setStep] = useState<"phone" | "code">("phone");
   const [localNumber, setLocalNumber] = useState("");
@@ -67,6 +79,13 @@ export default function LoginPage() {
           className="mx-auto mb-6"
         />
         <h1 className="mb-1 text-2xl font-bold text-white">Admin Portal</h1>
+
+        {accessDenied && (
+          <p className="mb-4 rounded-xl border border-[var(--color-danger)]/30 bg-[var(--color-danger)]/10 px-4 py-2.5 text-sm text-[var(--color-danger)]">
+            Something went wrong. Please try again.
+          </p>
+        )}
+
         <p className="mb-8 text-sm text-[var(--color-mist)]">
           {step === "phone"
             ? "Sign in with your phone number."

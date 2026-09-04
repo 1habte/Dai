@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { SignOutButton } from "@/components/SignOutButton";
 import { CompleteProfileForm } from "@/components/CompleteProfileForm";
 import { Sidebar } from "@/components/Sidebar";
 
@@ -27,15 +26,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const profile: { role: string; fullName: string | null; phone: string } = await meRes.json();
 
+  // Deliberately generic — this account is real and authenticated, it just
+  // isn't an admin, and a rejection page that says so confirms both of
+  // those facts to whoever is signed in. A plain redirect back to login
+  // with a generic error reveals neither.
   if (profile.role !== "admin") {
-    return (
-      <main className="flex min-h-screen flex-1 items-center justify-center bg-[var(--color-navy)] px-6 text-center">
-        <div className="w-full max-w-xs">
-          <p className="mb-4 text-white">This account doesn&apos;t have admin access.</p>
-          <SignOutButton />
-        </div>
-      </main>
-    );
+    redirect("/login?error=1");
   }
 
   if (!profile.fullName) {

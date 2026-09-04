@@ -11,6 +11,7 @@ import { RunnersModule } from "./runners/runners.module";
 import { BusinessModule } from "./business/business.module";
 import { TrackingModule } from "./tracking/tracking.module";
 import { PricingModule } from "./pricing/pricing.module";
+import { AdminsModule } from "./admins/admins.module";
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { PricingModule } from "./pricing/pricing.module";
     AuthModule,
     UsersModule,
     PricingModule,
+    AdminsModule,
     ErrandsModule,
     EscrowModule,
     RunnersModule,
