@@ -5,12 +5,18 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 // Hand-declared to match the backend's actual JSON response rather than
 // trusting @runnr/types, which has drifted from the real Prisma schema
 // elsewhere in this project (see apps/customer/lib/errands.ts for the same
-// pattern) — createdAt in particular isn't on the shared package's type.
+// pattern). Decimal fields (baseSourcingFeeEtb etc.) serialize as strings.
 type Errand = {
   id: string;
   type: string;
   status: string;
   createdAt: string;
+  maxBudgetEtb: string | null;
+  baseSourcingFeeEtb: string;
+  distanceFeeEtb: string;
+  customer: { fullName: string | null; phone: string };
+  runner: { user: { fullName: string | null; phone: string } } | null;
+  stops: { order: number; type: string; label: string | null }[];
 };
 
 async function getErrands(): Promise<{ errands: Errand[]; error?: string }> {
@@ -68,6 +74,12 @@ const TYPE_LABELS: Record<string, string> = {
   business_order: "Shop Order",
 };
 
+const STOP_TYPE_LABELS: Record<string, string> = {
+  pickup: "Pickup",
+  dropoff: "Drop-off",
+  service_location: "Location",
+};
+
 function isToday(iso: string) {
   const d = new Date(iso);
   const now = new Date();
@@ -76,6 +88,13 @@ function isToday(iso: string) {
     d.getMonth() === now.getMonth() &&
     d.getDate() === now.getDate()
   );
+}
+
+function formatDateTime(iso: string) {
+  return new Date(iso).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 }
 
 export default async function DispatchDashboard() {
@@ -119,22 +138,84 @@ export default async function DispatchDashboard() {
       {!error && errands.length === 0 && <p className="text-white/60">No errands yet.</p>}
 
       <div className="space-y-3">
-        {errands.map((errand) => (
-          <div
-            key={errand.id}
-            className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3 transition-colors hover:bg-white/[0.08]"
-          >
-            <div className="min-w-0">
-              <p className="truncate font-medium text-white">{TYPE_LABELS[errand.type] ?? errand.type}</p>
-              <p className="truncate text-sm text-white/60">#{errand.id}</p>
-            </div>
-            <span
-              className={`flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${statusColorClasses(errand.status)}`}
+        {errands.map((errand) => {
+          const total =
+            Number(errand.maxBudgetEtb ?? 0) + Number(errand.baseSourcingFeeEtb) + Number(errand.distanceFeeEtb);
+          const sortedStops = [...errand.stops].sort((a, b) => a.order - b.order);
+
+          return (
+            <details
+              key={errand.id}
+              className="group rounded-xl border border-white/10 bg-white/5 transition-colors open:bg-white/[0.08] hover:bg-white/[0.08]"
             >
-              {STATUS_LABELS[errand.status] ?? errand.status}
-            </span>
-          </div>
-        ))}
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-white">
+                    {errand.customer.fullName ?? errand.customer.phone}
+                  </p>
+                  <p className="truncate text-sm text-white/60">{TYPE_LABELS[errand.type] ?? errand.type}</p>
+                </div>
+                <div className="flex flex-shrink-0 items-center gap-3">
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${statusColorClasses(errand.status)}`}
+                  >
+                    {STATUS_LABELS[errand.status] ?? errand.status}
+                  </span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                    className="h-4 w-4 flex-shrink-0 text-white/40 transition-transform group-open:rotate-180"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                  </svg>
+                </div>
+              </summary>
+
+              <div className="space-y-3 border-t border-white/10 px-4 py-3 text-sm">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div>
+                    <p className="text-xs text-white/40">Errand ID</p>
+                    <p className="truncate text-white/80">{errand.id}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-white/40">Requested</p>
+                    <p className="text-white/80">{formatDateTime(errand.createdAt)}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-white/40">Customer phone</p>
+                    <p className="text-white/80">{errand.customer.phone}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-white/40">Envoy</p>
+                    <p className="text-white/80">
+                      {errand.runner ? (errand.runner.user.fullName ?? errand.runner.user.phone) : "Not yet assigned"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-white/40">Total (est.)</p>
+                    <p className="text-white/80">{total.toLocaleString()} ETB</p>
+                  </div>
+                </div>
+
+                {sortedStops.length > 0 && (
+                  <div>
+                    <p className="mb-1 text-xs text-white/40">Stops</p>
+                    <ul className="space-y-1">
+                      {sortedStops.map((stop, i) => (
+                        <li key={i} className="text-white/80">
+                          <span className="text-white/50">{STOP_TYPE_LABELS[stop.type] ?? stop.type}:</span>{" "}
+                          {stop.label ?? "—"}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </details>
+          );
+        })}
       </div>
     </main>
   );

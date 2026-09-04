@@ -31,6 +31,7 @@ function ratesForType(pricing: PricingConfig, type: ErrandType): { baseFeeEtb: n
 }
 
 const DETAIL_INCLUDE = {
+  customer: true,
   inputs: true,
   stops: true,
   receipt: true,
