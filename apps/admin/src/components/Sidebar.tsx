@@ -101,7 +101,7 @@ export function Sidebar({ phone, fullName }: { phone: string; fullName: string }
           <span className="font-bold text-white">Admin Portal</span>
         </div>
 
-        <nav className="flex flex-1 flex-col gap-1 px-3 py-3">
+        <nav className="flex flex-1 flex-col gap-3 px-3 py-4">
           {NAV_ITEMS.map((item) => {
             const active = pathname === item.href;
             return (
@@ -109,7 +109,7 @@ export function Sidebar({ phone, fullName }: { phone: string; fullName: string }
                 key={item.href}
                 href={item.href}
                 onClick={() => setOpen(false)}
-                className={`group relative flex items-center gap-3 overflow-hidden rounded-lg border-l-4 px-3 py-2.5 text-sm font-medium transition-all duration-200 ease-out ${
+                className={`group relative flex items-center gap-4 overflow-hidden rounded-lg border-l-4 px-4 py-3.5 text-base font-medium transition-all duration-200 ease-out ${
                   active
                     ? "border-[var(--color-amber)] bg-gradient-to-r from-[var(--color-amber)]/15 to-transparent text-[var(--color-amber)]"
                     : "border-transparent text-white/70 hover:translate-x-0.5 hover:border-white/20 hover:bg-white/5 hover:text-white"
@@ -119,7 +119,7 @@ export function Sidebar({ phone, fullName }: { phone: string; fullName: string }
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  className="h-5 w-5 flex-shrink-0 transition-transform duration-200 group-hover:scale-110"
+                  className="h-6 w-6 flex-shrink-0 transition-transform duration-200 group-hover:scale-110"
                 >
                   {item.icon}
                 </svg>
