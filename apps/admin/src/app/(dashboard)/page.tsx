@@ -177,7 +177,7 @@ export default async function DispatchDashboard() {
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <div>
                     <p className="text-xs text-white/40">Errand ID</p>
-                    <p className="truncate text-white/80">{errand.id}</p>
+                    <p className="truncate font-mono text-xs text-white/50">{errand.id}</p>
                   </div>
                   <div>
                     <p className="text-xs text-white/40">Requested</p>
@@ -189,13 +189,17 @@ export default async function DispatchDashboard() {
                   </div>
                   <div>
                     <p className="text-xs text-white/40">Envoy</p>
-                    <p className="text-white/80">
-                      {errand.runner ? (errand.runner.user.fullName ?? errand.runner.user.phone) : "Not yet assigned"}
-                    </p>
+                    {errand.runner ? (
+                      <p className="font-medium text-white">
+                        {errand.runner.user.fullName ?? errand.runner.user.phone}
+                      </p>
+                    ) : (
+                      <p className="italic text-white/40">Not yet assigned</p>
+                    )}
                   </div>
                   <div>
                     <p className="text-xs text-white/40">Total (est.)</p>
-                    <p className="text-white/80">{total.toLocaleString()} ETB</p>
+                    <p className="font-semibold text-[var(--color-amber)]">{total.toLocaleString()} ETB</p>
                   </div>
                 </div>
 
@@ -205,7 +209,13 @@ export default async function DispatchDashboard() {
                     <ul className="space-y-1">
                       {sortedStops.map((stop, i) => (
                         <li key={i} className="text-white/80">
-                          <span className="text-white/50">{STOP_TYPE_LABELS[stop.type] ?? stop.type}:</span>{" "}
+                          <span
+                            className={`font-medium ${
+                              stop.type === "dropoff" ? "text-[var(--color-amber)]" : "text-sky-300"
+                            }`}
+                          >
+                            {STOP_TYPE_LABELS[stop.type] ?? stop.type}:
+                          </span>{" "}
                           {stop.label ?? "—"}
                         </li>
                       ))}
