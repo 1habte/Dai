@@ -22,6 +22,7 @@ export function AdminsClient({
 }) {
   const supabase = createClient();
   const [admins, setAdmins] = useState(initialAdmins);
+  const [showAddForm, setShowAddForm] = useState(false);
   const [localNumber, setLocalNumber] = useState("");
   const [searching, setSearching] = useState(false);
   const [found, setFound] = useState<LookupResult | null>(null);
@@ -74,6 +75,7 @@ export function AdminsClient({
       setAdmins((prev) => [...prev, admin]);
       setFound(null);
       setLocalNumber("");
+      setShowAddForm(false);
     } catch (err) {
       setLookupError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -96,67 +98,99 @@ export function AdminsClient({
 
   return (
     <div className="space-y-8">
-      <section className="rounded-2xl border border-white/10 bg-white/5 p-6">
-        <h2 className="mb-1 font-semibold text-white">Add an admin</h2>
-        <p className="mb-4 text-sm text-white/60">
-          They need to have opened the app and verified this phone number at least once.
-        </p>
-
-        <form onSubmit={search} className="flex flex-col gap-3 sm:flex-row">
-          <div className="flex flex-1 items-center rounded-xl border border-white/15 bg-white/8 px-4 py-3">
-            <span className="mr-3 font-bold text-white">{COUNTRY_CODE}</span>
-            <div className="mr-3 h-5 w-px bg-white/20" />
-            <input
-              className="w-full bg-transparent text-white outline-none"
-              inputMode="numeric"
-              placeholder="9XXXXXXXX"
-              maxLength={LOCAL_NUMBER_LENGTH}
-              value={localNumber}
-              onChange={(e) => {
-                setLocalNumber(e.target.value.replace(/\D/g, "").slice(0, LOCAL_NUMBER_LENGTH));
+      {showAddForm ? (
+        <section
+          className="rounded-2xl border border-white/10 bg-white/5 p-6"
+          style={{ animation: "runnr-fade-in 0.15s ease-out" }}
+        >
+          <div className="mb-1 flex items-center justify-between">
+            <h2 className="font-semibold text-white">Add an admin</h2>
+            <button
+              onClick={() => {
+                setShowAddForm(false);
+                setLocalNumber("");
                 setFound(null);
                 setLookupError(null);
               }}
-            />
+              aria-label="Close"
+              className="cursor-pointer rounded-lg p-1 text-white/50 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-5 w-5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
           </div>
-          <button
-            type="submit"
-            disabled={searching || localNumber.length < LOCAL_NUMBER_LENGTH}
-            className="flex cursor-pointer items-center justify-center rounded-xl bg-[var(--color-amber)] px-6 py-3 font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {searching ? <Dots variant="onAmber" /> : "Find"}
-          </button>
-        </form>
+          <p className="mb-4 text-sm text-white/60">
+            They need to have opened the app and verified this phone number at least once.
+          </p>
 
-        {lookupError && <p className="mt-3 text-sm text-[var(--color-danger)]">{lookupError}</p>}
+          <form onSubmit={search} className="flex flex-col gap-3 sm:flex-row">
+            <div className="flex flex-1 items-center rounded-xl border border-white/15 bg-white/8 px-4 py-3">
+              <span className="mr-3 font-bold text-white">{COUNTRY_CODE}</span>
+              <div className="mr-3 h-5 w-px bg-white/20" />
+              <input
+                className="w-full bg-transparent text-white outline-none"
+                inputMode="numeric"
+                autoFocus
+                placeholder="9XXXXXXXX"
+                maxLength={LOCAL_NUMBER_LENGTH}
+                value={localNumber}
+                onChange={(e) => {
+                  setLocalNumber(e.target.value.replace(/\D/g, "").slice(0, LOCAL_NUMBER_LENGTH));
+                  setFound(null);
+                  setLookupError(null);
+                }}
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={searching || localNumber.length < LOCAL_NUMBER_LENGTH}
+              className="flex cursor-pointer items-center justify-center rounded-xl bg-[var(--color-amber)] px-6 py-3 font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {searching ? <Dots variant="onAmber" /> : "Find"}
+            </button>
+          </form>
 
-        {found && (
-          <div
-            className="mt-4 flex items-center gap-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3"
-            style={{ animation: "runnr-fade-in 0.15s ease-out" }}
-          >
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[var(--color-amber)] font-bold text-[var(--color-navy)]">
-              {(found.fullName ?? found.phone)[0]?.toUpperCase()}
+          {lookupError && <p className="mt-3 text-sm text-[var(--color-danger)]">{lookupError}</p>}
+
+          {found && (
+            <div
+              className="mt-4 flex items-center gap-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3"
+              style={{ animation: "runnr-fade-in 0.15s ease-out" }}
+            >
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[var(--color-amber)] font-bold text-[var(--color-navy)]">
+                {(found.fullName ?? found.phone)[0]?.toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium text-white">{found.fullName ?? "Unnamed"}</p>
+                <p className="truncate text-sm text-white/60">{found.phone}</p>
+              </div>
+              {found.role === "admin" ? (
+                <span className="flex-shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/60">
+                  Already an admin
+                </span>
+              ) : (
+                <button
+                  onClick={() => setConfirmingPromote(true)}
+                  className="flex-shrink-0 cursor-pointer rounded-lg bg-[var(--color-amber)] px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                >
+                  Promote to Admin
+                </button>
+              )}
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium text-white">{found.fullName ?? "Unnamed"}</p>
-              <p className="truncate text-sm text-white/60">{found.phone}</p>
-            </div>
-            {found.role === "admin" ? (
-              <span className="flex-shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/60">
-                Already an admin
-              </span>
-            ) : (
-              <button
-                onClick={() => setConfirmingPromote(true)}
-                className="flex-shrink-0 cursor-pointer rounded-lg bg-[var(--color-amber)] px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-              >
-                Promote to Admin
-              </button>
-            )}
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      ) : (
+        <button
+          onClick={() => setShowAddForm(true)}
+          className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-white/20 px-5 py-3 font-medium text-white/70 transition-colors hover:border-[var(--color-amber)]/50 hover:bg-white/5 hover:text-white"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-5 w-5">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+          Add an admin
+        </button>
+      )}
 
       <section>
         <h2 className="mb-3 font-semibold text-white">Current admins ({admins.length})</h2>
