@@ -132,7 +132,6 @@ export function AdminsClient({
                 className="w-full bg-transparent text-white outline-none"
                 inputMode="numeric"
                 autoFocus
-                placeholder="9XXXXXXXX"
                 maxLength={LOCAL_NUMBER_LENGTH}
                 value={localNumber}
                 onChange={(e) => {
