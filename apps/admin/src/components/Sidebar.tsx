@@ -60,7 +60,7 @@ const NAV_ITEMS = [
   },
 ];
 
-export function Sidebar({ phone }: { phone: string }) {
+export function Sidebar({ phone, fullName }: { phone: string; fullName: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -86,7 +86,7 @@ export function Sidebar({ phone }: { phone: string }) {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-56 flex-shrink-0 flex-col overflow-hidden bg-[var(--color-navy)] transition-transform duration-300 ease-out md:static md:translate-x-0 md:shadow-none ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-72 flex-shrink-0 flex-col overflow-hidden bg-[var(--color-navy)] transition-transform duration-300 ease-out md:static md:translate-x-0 md:shadow-none ${
           open ? "translate-x-0 shadow-2xl" : "-translate-x-full"
         }`}
       >
@@ -129,8 +129,16 @@ export function Sidebar({ phone }: { phone: string }) {
           })}
         </nav>
 
-        <div className="border-t border-white/10 px-6 py-4">
-          <p className="mb-3 text-xs text-white/50">{phone}</p>
+        <div className="border-t border-white/10 px-5 py-4">
+          <div className="mb-3 flex items-center gap-3 rounded-lg px-1 py-1.5">
+            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[var(--color-amber)] font-bold text-[var(--color-navy)]">
+              {fullName[0]?.toUpperCase() ?? "?"}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-white">{fullName}</p>
+              <p className="truncate text-xs text-white/50">{phone}</p>
+            </div>
+          </div>
           <SignOutButton />
         </div>
       </aside>
