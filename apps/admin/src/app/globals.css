@@ -30,6 +30,17 @@ body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
+/* No numeric fields in this app benefit from the browser's built-in
+   increment/decrement steppers — they only add visual clutter. */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  appearance: textfield;
+}
+
 @keyframes runnr-dot {
   0%,
   80%,
