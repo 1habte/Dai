@@ -14,6 +14,7 @@ import {
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionProvider, useSession } from "../context/session";
 import { BootSplash } from "../components/BootSplash";
+import { DataLoadingScreen } from "../components/DataLoadingScreen";
 import { ConnectionErrorScreen } from "../components/ConnectionErrorScreen";
 
 Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? "");
@@ -80,9 +81,14 @@ function RootNavigator() {
     return () => clearTimeout(timer);
   }, []);
 
-  const ready = !isLoading && minBootPassed && fontsLoaded;
+  // The brand splash plays for a fixed, unchanging duration (minBootPassed +
+  // fonts) regardless of how the data fetch is going; once that's done, a
+  // still-loading data fetch gets its own plain centered loader instead of
+  // stacking a second loading indicator onto the splash itself.
+  const brandRevealDone = minBootPassed && fontsLoaded;
 
-  if (!ready) return <BootSplash />;
+  if (!brandRevealDone) return <BootSplash />;
+  if (isLoading) return <DataLoadingScreen />;
 
   // A real, signed-in session whose profile we couldn't confirm after
   // retrying — never guess this means "no name saved yet" (that used to

@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { Animated, Image, StyleSheet, View, useWindowDimensions } from "react-native";
-import { LoadingDots } from "./LoadingDots";
 
 // Shown right after the native (mark-only) splash hides. The full lockup
 // artwork (mark + wordmark + tagline) is split into two crops so the mark
@@ -23,7 +22,6 @@ export function BootSplash() {
   const { width: screenWidth } = useWindowDimensions();
   const wordmarkOpacity = useRef(new Animated.Value(0)).current;
   const wordmarkTranslateY = useRef(new Animated.Value(8)).current;
-  const loaderOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     Animated.parallel([
@@ -40,18 +38,7 @@ export function BootSplash() {
         useNativeDriver: true,
       }),
     ]).start();
-
-    // The brand reveal finishes at REVEAL_DELAY_MS + REVEAL_DURATION_MS —
-    // a real "still working" signal starts right after, since a slow
-    // network wait (a cold backend instance can take up to ~50s to
-    // respond) would otherwise sit on an unchanging screen and look frozen.
-    Animated.timing(loaderOpacity, {
-      toValue: 1,
-      duration: 300,
-      delay: REVEAL_DELAY_MS + REVEAL_DURATION_MS + 150,
-      useNativeDriver: true,
-    }).start();
-  }, [wordmarkOpacity, wordmarkTranslateY, loaderOpacity]);
+  }, [wordmarkOpacity, wordmarkTranslateY]);
 
   const lockupWidth = screenWidth * 0.72;
   const scale = lockupWidth / ORIGINAL_WIDTH;
@@ -75,9 +62,6 @@ export function BootSplash() {
           resizeMode="contain"
         />
       </View>
-      <Animated.View style={[styles.loader, { opacity: loaderOpacity }]}>
-        <LoadingDots />
-      </Animated.View>
     </View>
   );
 }
@@ -88,9 +72,5 @@ const styles = StyleSheet.create({
     backgroundColor: "#FDF8F0",
     alignItems: "center",
     justifyContent: "center",
-  },
-  loader: {
-    position: "absolute",
-    bottom: 64,
   },
 });
