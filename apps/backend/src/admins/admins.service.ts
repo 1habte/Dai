@@ -20,8 +20,13 @@ export class AdminsService {
    * Grants admin access by phone number. If that number already has an
    * account, it's promoted immediately; otherwise an AdminInvite is created
    * and consumed the moment they first sign in (see UsersService.ensureProfile).
+   *
+   * Supabase stores phone numbers without a leading "+" (e.g. "251912345678"),
+   * so both User.phone and AdminInvite.phone follow that same convention —
+   * normalize here since the admin dashboard's input is E.164 with a "+".
    */
-  async invite(phone: string) {
+  async invite(rawPhone: string) {
+    const phone = rawPhone.replace(/^\+/, "");
     const existingUser = await this.prisma.user.findUnique({ where: { phone } });
     if (existingUser) {
       if (existingUser.role === "admin") {
