@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from "react-native";
-import { apiGet, apiPatch, apiPost } from "./api";
+import { apiDelete, apiGet, apiPatch, apiPost } from "./api";
 
 // Hand-declared to match the Prisma `ErrandType` enum exactly — @runnr/types'
 // version has drifted (see the ErrandStatus note below) and is missing
@@ -310,6 +310,12 @@ export function updateErrandStatus(id: string, status: ErrandStatus) {
 
 export async function cancelErrand(id: string) {
   return normalizeErrand(await apiPatch<ErrandDetail>(`/errands/${id}/cancel`, {}));
+}
+
+// Removes a cancelled order from the customer's own Orders list — the
+// underlying record is untouched (see backend ErrandsService.removeFromHistory).
+export async function removeErrand(id: string) {
+  await apiDelete(`/errands/${id}`);
 }
 
 export async function approveReceipt(id: string) {

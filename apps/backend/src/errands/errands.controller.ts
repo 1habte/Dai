@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import type { AuthUser as SupabaseUser } from "../auth/supabase.service";
 import type { User as PrismaUser, ErrandStatus } from "@prisma/client";
 import { SupabaseAuthGuard } from "../auth/supabase-auth.guard";
@@ -51,6 +51,11 @@ export class ErrandsController {
   @Patch(":id/cancel")
   cancel(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
     return this.errandsService.cancel(id, user.id);
+  }
+
+  @Delete(":id")
+  remove(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
+    return this.errandsService.removeFromHistory(id, user.id);
   }
 
   @Patch(":id/receipt/approve")

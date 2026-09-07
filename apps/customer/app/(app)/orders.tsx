@@ -7,8 +7,9 @@ import { BottomNav } from "../../components/BottomNav";
 import { TabHeader } from "../../components/TabHeader";
 import { EmptyState } from "../../components/EmptyState";
 import { LoadingDots } from "../../components/LoadingDots";
+import { ConfirmModal } from "../../components/ConfirmModal";
 import { useFadeIn } from "../../hooks/useFadeIn";
-import { ErrandSummary, ErrandStatus, listMyErrands } from "../../lib/errands";
+import { ErrandSummary, ErrandStatus, listMyErrands, removeErrand } from "../../lib/errands";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -59,6 +60,8 @@ export default function OrdersScreen() {
   const [errands, setErrands] = useState<ErrandSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const listAnim = useFadeIn(80);
 
   const load = useCallback(async () => {
@@ -78,6 +81,20 @@ export default function OrdersScreen() {
       load();
     }, [load]),
   );
+
+  async function confirmRemove() {
+    if (!confirmRemoveId) return;
+    setRemovingId(confirmRemoveId);
+    try {
+      await removeErrand(confirmRemoveId);
+      setErrands((prev) => prev.filter((e) => e.id !== confirmRemoveId));
+    } catch {
+      // Leave the card in place — the user can just try again.
+    } finally {
+      setRemovingId(null);
+      setConfirmRemoveId(null);
+    }
+  }
 
   return (
     <View style={styles.container}>
@@ -121,7 +138,26 @@ export default function OrdersScreen() {
                 <View style={[styles.statusBadge, { backgroundColor: statusColor(item.status) }]}>
                   <Text style={styles.statusBadgeText}>{STATUS_LABELS[item.status] ?? item.status}</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
+                {item.status === "cancelled" ? (
+                  removingId === item.id ? (
+                    <View style={styles.removeBtn}>
+                      <LoadingDots size={5} />
+                    </View>
+                  ) : (
+                    <Pressable
+                      style={styles.removeBtn}
+                      hitSlop={8}
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        setConfirmRemoveId(item.id);
+                      }}
+                    >
+                      <Ionicons name="trash-outline" size={17} color={COLORS.muted} />
+                    </Pressable>
+                  )
+                ) : (
+                  <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
+                )}
               </Pressable>
             )}
           />
@@ -129,6 +165,17 @@ export default function OrdersScreen() {
       )}
 
       <BottomNav active="orders" />
+
+      <ConfirmModal
+        visible={confirmRemoveId !== null}
+        icon="trash-outline"
+        title="Remove this order?"
+        message="This only removes it from your list — it won't affect anything else."
+        confirmLabel="Remove"
+        danger
+        onConfirm={confirmRemove}
+        onCancel={() => setConfirmRemoveId(null)}
+      />
     </View>
   );
 }
@@ -166,4 +213,11 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   statusBadgeText: { color: COLORS.white, fontSize: 10.5, fontFamily: FONT.bold },
+  removeBtn: {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
 });

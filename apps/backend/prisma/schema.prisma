@@ -173,6 +173,10 @@ model Errand {
   // Set once, by the customer, after the errand completes — also doubles as
   // the "have they already rated this?" check, so this can only happen once.
   customerRating     Int?
+  // Lets a customer remove a cancelled order from their own Orders list
+  // without touching the underlying record — admin/runner views are
+  // unaffected. See ErrandsService.removeFromHistory.
+  hiddenFromCustomerAt DateTime?
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
 

@@ -81,7 +81,9 @@ export class ErrandsService {
 
   findAll(customerId?: string) {
     return this.prisma.errand.findMany({
-      where: customerId ? { customerId } : undefined,
+      // hiddenFromCustomerAt only filters the requesting customer's own list —
+      // an admin's unscoped view (customerId undefined) still sees everything.
+      where: customerId ? { customerId, hiddenFromCustomerAt: null } : undefined,
       include: DETAIL_INCLUDE,
       orderBy: { createdAt: "desc" },
     });
@@ -222,6 +224,21 @@ export class ErrandsService {
       throw new BadRequestException(`An errand that is "${errand.status}" can no longer be cancelled`);
     }
     return this.updateStatus(errandId, "cancelled");
+  }
+
+  /** Removes a cancelled order from the owning customer's own Orders list — the record itself is untouched. */
+  async removeFromHistory(errandId: string, customerId: string) {
+    const errand = await this.findOne(errandId);
+    if (errand.customerId !== customerId) {
+      throw new ForbiddenException("You can only remove your own errands");
+    }
+    if (errand.status !== "cancelled") {
+      throw new BadRequestException("Only cancelled orders can be removed");
+    }
+    await this.prisma.errand.update({
+      where: { id: errandId },
+      data: { hiddenFromCustomerAt: new Date() },
+    });
   }
 
   /** Only the owning customer can approve their own receipt. */
