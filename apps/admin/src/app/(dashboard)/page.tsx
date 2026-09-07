@@ -20,25 +20,31 @@ export type Errand = {
   stops: { order: number; type: string; label: string | null }[];
 };
 
-async function getErrands(): Promise<{ errands: Errand[]; error?: string }> {
+async function getErrands(): Promise<{ errands: Errand[]; onlineRunners: number; error?: string }> {
   try {
     const supabase = await createClient();
     const {
       data: { session },
     } = await supabase.auth.getSession();
-    const res = await fetch(`${API_URL}/errands`, {
-      headers: { Authorization: `Bearer ${session?.access_token}` },
-      cache: "no-store",
-    });
-    if (!res.ok) throw new Error(`API responded with ${res.status}`);
-    return { errands: await res.json() };
+    const headers = { Authorization: `Bearer ${session?.access_token}` };
+
+    const [errandsRes, runnersRes] = await Promise.all([
+      fetch(`${API_URL}/errands`, { headers, cache: "no-store" }),
+      fetch(`${API_URL}/runners/applications?status=approved`, { headers, cache: "no-store" }),
+    ]);
+    if (!errandsRes.ok) throw new Error(`API responded with ${errandsRes.status}`);
+
+    const errands = await errandsRes.json();
+    const runners: { isOnline: boolean }[] = runnersRes.ok ? await runnersRes.json() : [];
+    return { errands, onlineRunners: runners.filter((r) => r.isOnline).length };
   } catch {
-    return { errands: [], error: `Could not reach backend at ${API_URL}` };
+    return { errands: [], onlineRunners: 0, error: `Could not reach backend at ${API_URL}` };
   }
 }
 
 const ACTIVE_STATUSES = new Set(["runner_assigned", "sourcing", "purchased", "en_route"]);
 const DONE_STATUSES = new Set(["delivered", "completed"]);
+const ISSUE_STATUSES = new Set(["cancelled", "disputed"]);
 
 function isToday(iso: string) {
   const d = new Date(iso);
@@ -51,16 +57,28 @@ function isToday(iso: string) {
 }
 
 export default async function DispatchDashboard() {
-  const { errands, error } = await getErrands();
+  const { errands, onlineRunners, error } = await getErrands();
+
+  const doneErrands = errands.filter((e) => DONE_STATUSES.has(e.status));
+  const revenueEtb = doneErrands.reduce(
+    (sum, e) => sum + Number(e.baseSourcingFeeEtb) + Number(e.distanceFeeEtb),
+    0,
+  );
 
   const stats = [
     { label: "Total errands", value: errands.length },
-    { label: "Requested", value: errands.filter((e) => e.status === "requested").length },
     { label: "Active", value: errands.filter((e) => ACTIVE_STATUSES.has(e.status)).length },
     {
       label: "Completed today",
       value: errands.filter((e) => DONE_STATUSES.has(e.status) && isToday(e.createdAt)).length,
     },
+    {
+      label: "Issues",
+      value: errands.filter((e) => ISSUE_STATUSES.has(e.status)).length,
+      warn: true,
+    },
+    { label: "Online runners", value: onlineRunners },
+    { label: "Revenue collected", value: `${revenueEtb.toLocaleString()} ETB` },
   ];
 
   return (
@@ -76,13 +94,17 @@ export default async function DispatchDashboard() {
         </div>
       )}
 
-      <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         {stats.map((s) => (
           <div
             key={s.label}
             className="rounded-xl border border-white/10 bg-white/5 p-4 transition-colors hover:bg-white/[0.08]"
           >
-            <p className="text-2xl font-bold text-white">{s.value}</p>
+            <p
+              className={`text-2xl font-bold ${"warn" in s && s.warn && Number(s.value) > 0 ? "text-[var(--color-danger)]" : "text-white"}`}
+            >
+              {s.value}
+            </p>
             <p className="text-xs text-white/60">{s.label}</p>
           </div>
         ))}
