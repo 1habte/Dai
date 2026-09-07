@@ -108,10 +108,14 @@ export function Sidebar({ phone, fullName }: { phone: string; fullName: string }
           className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-[var(--color-amber)]/10 blur-3xl"
         />
 
-        <div className="relative flex items-center gap-3 border-b border-white/5 px-6 py-6">
+        <Link
+          href="/"
+          onClick={() => setOpen(false)}
+          className="relative flex items-center gap-3 border-b border-white/5 px-6 py-6 transition-opacity hover:opacity-80"
+        >
           <Image src="/runnr_mark_on_dark.png" alt="Runnr" width={32} height={32} className="relative z-10" />
           <span className="font-bold text-white">Admin Portal</span>
-        </div>
+        </Link>
 
         <nav className="flex flex-1 flex-col gap-3 px-3 py-4">
           {NAV_ITEMS.map((item) => {
