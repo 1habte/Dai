@@ -262,6 +262,13 @@ export interface ErrandDetail extends ErrandSummary {
     unitPriceEtb: number;
     product: { id: string; name: string };
   }[];
+  chatMessages: {
+    id: string;
+    senderId: string;
+    senderRole: "customer" | "runner";
+    text: string | null;
+    sentAt: string;
+  }[];
 }
 
 // Prisma serializes Decimal fields as strings over JSON, even though the

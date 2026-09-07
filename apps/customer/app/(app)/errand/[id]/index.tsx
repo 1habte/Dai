@@ -320,6 +320,18 @@ export default function ErrandTrackingScreen() {
                   <Text style={styles.envoyPhone}>{errand.runner.user.phone}</Text>
                 </View>
                 <Pressable
+                  style={styles.chatButton}
+                  onPress={() =>
+                    // The chat.tsx route is brand new — expo-router's generated
+                    // route types (.expo/types/router.d.ts) only refresh while
+                    // `expo start` is running, so this cast just gets past a
+                    // stale type list; the file/route itself is real.
+                    router.push({ pathname: "/errand/[id]/chat" as never, params: { id: errand.id } })
+                  }
+                >
+                  <Ionicons name="chatbubble" size={16} color={COLORS.navy} />
+                </Pressable>
+                <Pressable
                   style={styles.callButton}
                   onPress={() => Linking.openURL(`tel:${errand.runner!.user.phone}`)}
                 >
@@ -573,6 +585,17 @@ const styles = StyleSheet.create({
   envoyAvatarText: { color: COLORS.amber, fontSize: 17, fontFamily: FONT.extrabold },
   envoyName: { color: COLORS.navy, fontSize: 14, fontFamily: FONT.bold },
   envoyPhone: { color: COLORS.slate, fontSize: 12, marginTop: 2 },
+  chatButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 8,
+  },
   callButton: {
     width: 38,
     height: 38,

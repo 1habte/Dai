@@ -1,6 +1,7 @@
 import {
   ConnectedSocket,
   MessageBody,
+  OnGatewayInit,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
@@ -10,18 +11,53 @@ import { Server, Socket } from "socket.io";
 import { SOCKET_EVENTS } from "@runnr/types";
 import type { ChatMessage, ErrandStatusUpdate, RunnerLocationUpdate } from "@runnr/types";
 import { RunnersService } from "../runners/runners.service";
+import { SupabaseService } from "../auth/supabase.service";
+import { PrismaService } from "../prisma/prisma.service";
 
 @WebSocketGateway({ cors: { origin: "*" } })
-export class TrackingGateway {
+export class TrackingGateway implements OnGatewayInit {
   @WebSocketServer()
   server: Server;
 
   constructor(
     @Inject(forwardRef(() => RunnersService)) private readonly runnersService: RunnersService,
+    private readonly supabaseService: SupabaseService,
+    private readonly prisma: PrismaService,
   ) {}
 
+  // Every other handler trusts client.data.userId, set only once a real
+  // Supabase access token verifies here — previously this gateway accepted
+  // any connection with no identity check at all, letting any client join
+  // any errand's room or claim to be any sender.
+  //
+  // This has to be Socket.IO connection MIDDLEWARE (server.use), not the
+  // OnGatewayConnection.handleConnection lifecycle hook — that hook fires
+  // but nothing blocks on it, so a client's very next emit (e.g.
+  // "errand:join", sent immediately after its own "connect" event) can reach
+  // the server before this async verification finishes, racing past the
+  // check with client.data.userId still unset. Middleware genuinely blocks
+  // the socket from processing any event until next() is called.
+  afterInit(server: Server) {
+    server.use(async (socket, next) => {
+      const token = socket.handshake.auth?.token as string | undefined;
+      const user = token ? await this.supabaseService.getUserFromToken(token) : null;
+      if (!user) {
+        next(new Error("Unauthorized"));
+        return;
+      }
+      socket.data.userId = user.id;
+      next();
+    });
+  }
+
   @SubscribeMessage("errand:join")
-  joinErrandRoom(@ConnectedSocket() client: Socket, @MessageBody() errandId: string) {
+  async joinErrandRoom(@ConnectedSocket() client: Socket, @MessageBody() errandId: string) {
+    const userId = client.data.userId as string | undefined;
+    if (!userId) return;
+    const errand = await this.prisma.errand.findUnique({ where: { id: errandId }, include: { runner: true } });
+    if (!errand) return;
+    const isParticipant = errand.customerId === userId || errand.runner?.userId === userId;
+    if (!isParticipant) return;
     client.join(errandId);
   }
 
@@ -39,8 +75,40 @@ export class TrackingGateway {
   }
 
   @SubscribeMessage(SOCKET_EVENTS.CHAT_MESSAGE)
-  onChatMessage(@MessageBody() message: ChatMessage) {
-    this.server.to(message.errandId).emit(SOCKET_EVENTS.CHAT_MESSAGE, message);
+  async onChatMessage(@ConnectedSocket() client: Socket, @MessageBody() message: ChatMessage) {
+    const userId = client.data.userId as string | undefined;
+    if (!userId || !message.text?.trim()) return;
+
+    const errand = await this.prisma.errand.findUnique({
+      where: { id: message.errandId },
+      include: { runner: true },
+    });
+    if (!errand) return;
+    const isCustomer = errand.customerId === userId;
+    const isRunner = errand.runner?.userId === userId;
+    if (!isCustomer && !isRunner) return;
+
+    // Sender identity is derived from the authenticated connection, never
+    // trusted from the payload — this used to just relay whatever senderId/
+    // senderRole the client claimed, with no persistence at all.
+    const saved = await this.prisma.chatMessage.create({
+      data: {
+        errandId: message.errandId,
+        senderId: userId,
+        senderRole: isCustomer ? "customer" : "runner",
+        text: message.text.trim(),
+      },
+    });
+
+    const payload: ChatMessage = {
+      id: saved.id,
+      errandId: saved.errandId,
+      senderId: saved.senderId,
+      senderRole: saved.senderRole as "customer" | "runner",
+      text: saved.text ?? undefined,
+      sentAt: saved.sentAt.toISOString(),
+    };
+    this.server.to(message.errandId).emit(SOCKET_EVENTS.CHAT_MESSAGE, payload);
   }
 
   broadcastStatus(update: ErrandStatusUpdate) {
