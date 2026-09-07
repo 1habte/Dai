@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
-import { Stack } from "expo-router";
+import { BackHandler, Platform, StyleSheet, View } from "react-native";
+import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import Mapbox from "@rnmapbox/maps";
@@ -79,6 +79,20 @@ function RootNavigator() {
   useEffect(() => {
     const timer = setTimeout(() => setMinBootPassed(true), MIN_BOOT_MS);
     return () => clearTimeout(timer);
+  }, []);
+
+  // Real back-stack semantics everywhere (BottomNav now pushes tabs instead
+  // of replacing) means the only thing left to handle explicitly is the true
+  // root: once there's nothing left to pop, exit instead of silently
+  // swallowing the press (Android's default behavior here isn't reliable
+  // once any navigator sits between the press and the OS).
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (router.canGoBack()) return false;
+      BackHandler.exitApp();
+      return true;
+    });
+    return () => sub.remove();
   }, []);
 
   // The brand splash plays for a fixed, unchanging duration (minBootPassed +
