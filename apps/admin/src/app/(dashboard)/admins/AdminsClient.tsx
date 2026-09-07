@@ -52,7 +52,13 @@ export function AdminsClient({
         const body = await res.json().catch(() => null);
         throw new Error(body?.message ?? "No account found for this phone number.");
       }
-      setFound(await res.json());
+      const result: LookupResult = await res.json();
+      if (result.role === "admin") {
+        setLookupError(`${result.fullName ?? result.phone} is already an admin.`);
+        return;
+      }
+      setFound(result);
+      setConfirmingPromote(true);
     } catch (err) {
       setLookupError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -146,38 +152,11 @@ export function AdminsClient({
               disabled={searching || localNumber.length < LOCAL_NUMBER_LENGTH}
               className="flex cursor-pointer items-center justify-center rounded-xl bg-[var(--color-amber)] px-6 py-3 font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {searching ? <Dots variant="onAmber" /> : "Find"}
+              {searching ? <Dots variant="onAmber" /> : "Save"}
             </button>
           </form>
 
           {lookupError && <p className="mt-3 text-sm text-[var(--color-danger)]">{lookupError}</p>}
-
-          {found && (
-            <div
-              className="mt-4 flex items-center gap-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3"
-              style={{ animation: "runnr-fade-in 0.15s ease-out" }}
-            >
-              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[var(--color-amber)] font-bold text-[var(--color-navy)]">
-                {(found.fullName ?? found.phone)[0]?.toUpperCase()}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium text-white">{found.fullName ?? "Unnamed"}</p>
-                <p className="truncate text-sm text-white/60">{found.phone}</p>
-              </div>
-              {found.role === "admin" ? (
-                <span className="flex-shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/60">
-                  Already an admin
-                </span>
-              ) : (
-                <button
-                  onClick={() => setConfirmingPromote(true)}
-                  className="flex-shrink-0 cursor-pointer rounded-lg bg-[var(--color-amber)] px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-                >
-                  Promote to Admin
-                </button>
-              )}
-            </div>
-          )}
         </section>
       ) : (
         <button
