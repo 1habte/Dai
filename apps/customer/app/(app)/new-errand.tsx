@@ -1,6 +1,7 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../lib/theme";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
+  Animated,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -19,7 +20,17 @@ import { ErrandType, PILLARS, StopKind, createErrand } from "../../lib/errands";
 import { LocationSearchModal, PickedLocation } from "../../components/LocationSearchModal";
 import { LoadingDots } from "../../components/LoadingDots";
 import { ScreenHeader } from "../../components/ScreenHeader";
+import { useFadeIn } from "../../hooks/useFadeIn";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
+
+function SectionLabel({ icon, children }: { icon: keyof typeof Ionicons.glyphMap; children: ReactNode }) {
+  return (
+    <View style={styles.sectionLabelRow}>
+      <Ionicons name={icon} size={13} color={COLORS.amber} />
+      <Text style={styles.label}>{children}</Text>
+    </View>
+  );
+}
 
 type TripType = "one_way" | "round" | "multi_stop";
 const TRIP_TYPES: { key: TripType; label: string }[] = [
@@ -59,6 +70,8 @@ export default function NewErrandScreen() {
   const [maxBudgetEtb, setMaxBudgetEtb] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const bannerAnim = useFadeIn(0);
+  const bodyAnim = useFadeIn(90);
 
   const requiredCount = selectedOption.stops.length;
 
@@ -183,98 +196,114 @@ export default function NewErrandScreen() {
       <ScreenHeader title={`RUNNR ${pillar.word}`} fallbackHref="/" />
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={styles.banner}>
-          {pillar.bannerImage ? (
-            <Image source={pillar.bannerImage} style={styles.bannerImage} resizeMode="cover" />
-          ) : (
-            <View style={styles.bannerFallback}>
-              <Ionicons name={pillar.icon} size={26} color={COLORS.amber} />
-            </View>
-          )}
-          <LinearGradient colors={["transparent", "rgba(3,27,53,0.85)"]} style={styles.bannerOverlay}>
-            <Text style={styles.bannerTagline}>{pillar.tagline}</Text>
-          </LinearGradient>
-        </View>
+        <Animated.View style={[styles.bannerWrap, bannerAnim]}>
+          <View style={styles.banner}>
+            {pillar.bannerImage ? (
+              <Image source={pillar.bannerImage} style={styles.bannerImage} resizeMode="cover" />
+            ) : (
+              <View style={styles.bannerFallback}>
+                <Ionicons name={pillar.icon} size={26} color={COLORS.amber} />
+              </View>
+            )}
+            <LinearGradient
+              colors={["transparent", "rgba(3,27,53,0.32)", "rgba(3,27,53,0.92)"]}
+              locations={[0, 0.5, 1]}
+              style={styles.bannerOverlay}
+            >
+              <View style={styles.bannerIconBadge}>
+                <Ionicons name={pillar.icon} size={16} color={COLORS.navy} />
+              </View>
+              <Text style={styles.bannerWord}>RUNNR {pillar.word}</Text>
+              <Text style={styles.bannerTagline}>{pillar.tagline}</Text>
+            </LinearGradient>
+          </View>
+        </Animated.View>
 
-        {pillar.options.length > 1 && (
-          <>
-            <Text style={styles.label}>What kind of {pillar.word.toLowerCase()}?</Text>
-            <View style={styles.optionList}>
-              {pillar.options.map((option, i) => {
-                const active = option.label === selectedOption.label;
-                return (
-                  <Pressable
-                    key={option.label}
-                    onPress={() => setSelectedLabel(option.label)}
-                    style={[
-                      styles.optionRow,
-                      i === pillar.options.length - 1 && styles.optionRowLast,
-                      active && styles.optionRowActive,
-                    ]}
-                  >
-                    {option.image ? (
-                      <Image source={option.image} style={styles.optionThumb} resizeMode="cover" />
-                    ) : (
-                      <View style={styles.optionThumbFallback}>
-                        <Ionicons name={pillar.icon} size={20} color={COLORS.amber} />
+        <Animated.View style={bodyAnim}>
+          {pillar.options.length > 1 && (
+            <>
+              <SectionLabel icon="list-outline">What kind of {pillar.word.toLowerCase()}?</SectionLabel>
+              <View style={styles.optionList}>
+                {pillar.options.map((option, i) => {
+                  const active = option.label === selectedOption.label;
+                  return (
+                    <Pressable
+                      key={option.label}
+                      onPress={() => setSelectedLabel(option.label)}
+                      style={({ pressed }) => [
+                        styles.optionRow,
+                        i === pillar.options.length - 1 && styles.optionRowLast,
+                        active && styles.optionRowActive,
+                        pressed && styles.pressedDim,
+                      ]}
+                    >
+                      {option.image ? (
+                        <Image source={option.image} style={styles.optionThumb} resizeMode="cover" />
+                      ) : (
+                        <View style={styles.optionThumbFallback}>
+                          <Ionicons name={pillar.icon} size={20} color={COLORS.amber} />
+                        </View>
+                      )}
+                      <View style={styles.optionTextCol}>
+                        <Text style={[styles.optionLabel, active && styles.optionLabelActive]}>
+                          {option.label}
+                        </Text>
+                        <Text style={styles.optionHint} numberOfLines={1}>
+                          {option.hint}
+                        </Text>
                       </View>
-                    )}
-                    <View style={styles.optionTextCol}>
-                      <Text style={[styles.optionLabel, active && styles.optionLabelActive]}>
-                        {option.label}
-                      </Text>
-                      <Text style={styles.optionHint} numberOfLines={1}>
-                        {option.hint}
-                      </Text>
-                    </View>
-                    <Ionicons
-                      name={active ? "radio-button-on" : "radio-button-off"}
-                      size={20}
-                      color={active ? COLORS.amber : "#C7CDD3"}
-                      style={styles.optionRadio}
-                    />
-                  </Pressable>
-                );
-              })}
-            </View>
-          </>
-        )}
+                      <Ionicons
+                        name={active ? "radio-button-on" : "radio-button-off"}
+                        size={20}
+                        color={active ? COLORS.amber : "#C7CDD3"}
+                        style={styles.optionRadio}
+                      />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          )}
 
-        <Text style={styles.label}>Tell us what you need</Text>
-        <TextInput
-          style={styles.textArea}
-          placeholder={selectedOption.hint}
-          placeholderTextColor="#9AA6B2"
-          multiline
-          numberOfLines={4}
-          value={description}
-          onChangeText={setDescription}
-        />
+          <SectionLabel icon="chatbubble-ellipses-outline">Tell us what you need</SectionLabel>
+          <TextInput
+            style={styles.textArea}
+            placeholder={selectedOption.hint}
+            placeholderTextColor="#9AA6B2"
+            multiline
+            numberOfLines={4}
+            value={description}
+            onChangeText={setDescription}
+          />
 
-        {selectedOption.supportsTripTypes && (
-          <>
-            <Text style={styles.label}>Trip type</Text>
-            <View style={styles.tripTypeRow}>
-              {TRIP_TYPES.map((t) => {
-                const active = tripType === t.key;
-                return (
-                  <Pressable
-                    key={t.key}
-                    style={[styles.tripTypeButton, active && styles.tripTypeButtonActive]}
-                    onPress={() => handleTripTypeChange(t.key)}
-                  >
-                    <Text style={[styles.tripTypeText, active && styles.tripTypeTextActive]}>{t.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </>
-        )}
+          {selectedOption.supportsTripTypes && (
+            <>
+              <SectionLabel icon="swap-horizontal-outline">Trip type</SectionLabel>
+              <View style={styles.tripTypeRow}>
+                {TRIP_TYPES.map((t) => {
+                  const active = tripType === t.key;
+                  return (
+                    <Pressable
+                      key={t.key}
+                      style={({ pressed }) => [
+                        styles.tripTypeButton,
+                        active && styles.tripTypeButtonActive,
+                        pressed && styles.pressedDim,
+                      ]}
+                      onPress={() => handleTripTypeChange(t.key)}
+                    >
+                      <Text style={[styles.tripTypeText, active && styles.tripTypeTextActive]}>{t.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          )}
 
-        <Text style={styles.label}>
-          {requiredCount > 1 || stops.length > requiredCount ? "Locations" : "Location"}
-        </Text>
-        <View style={styles.stopList}>
+          <SectionLabel icon="location-outline">
+            {requiredCount > 1 || stops.length > requiredCount ? "Locations" : "Location"}
+          </SectionLabel>
+          <View style={styles.stopList}>
           {stops.map((stop, index) => {
             const spec = selectedOption.stops[index];
             const isAutoReturnStop = selectedOption.supportsTripTypes && tripType === "round" && index === requiredCount;
@@ -343,29 +372,35 @@ export default function NewErrandScreen() {
           )}
         </View>
 
-        <Text style={[styles.label, { marginTop: 6 }]}>Max budget for the item (optional)</Text>
-        <TextInput
-          style={styles.input}
-          placeholderTextColor="#9AA6B2"
-          keyboardType="number-pad"
-          value={maxBudgetEtb}
-          onChangeText={setMaxBudgetEtb}
-        />
+          <SectionLabel icon="cash-outline">Max budget for the item (optional)</SectionLabel>
+          <TextInput
+            style={styles.input}
+            placeholderTextColor="#9AA6B2"
+            keyboardType="number-pad"
+            value={maxBudgetEtb}
+            onChangeText={setMaxBudgetEtb}
+          />
 
-        {error && <Text style={styles.error}>{error}</Text>}
+          {error && <Text style={styles.error}>{error}</Text>}
+        </Animated.View>
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: 20 + insets.bottom }]}>
-        <Pressable
-          style={[styles.submitButton, !canSubmit && styles.submitButtonDisabled]}
-          onPress={submit}
-          disabled={!canSubmit}
-        >
-          {loading ? (
-            <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
-          ) : (
-            <Text style={styles.submitButtonText}>Confirm & Request</Text>
-          )}
+        <Pressable onPress={submit} disabled={!canSubmit} style={({ pressed }) => pressed && styles.pressedDim}>
+          <LinearGradient
+            colors={!canSubmit ? [COLORS.border, COLORS.border] : [COLORS.amber, "#E64A00"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.submitButton}
+          >
+            {loading ? (
+              <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+            ) : (
+              <Text style={[styles.submitButtonText, !canSubmit && styles.submitButtonTextDisabled]}>
+                Confirm & Request
+              </Text>
+            )}
+          </LinearGradient>
         </Pressable>
       </View>
 
@@ -383,11 +418,15 @@ export default function NewErrandScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   scroll: { padding: 20, paddingBottom: 60 },
+  bannerWrap: {
+    borderRadius: 20,
+    marginBottom: 22,
+    ...SHADOW.heavy,
+  },
   banner: {
-    height: 150,
-    borderRadius: 18,
+    height: 168,
+    borderRadius: 20,
     overflow: "hidden",
-    marginBottom: 20,
     backgroundColor: COLORS.white,
   },
   bannerImage: { width: "100%", height: "100%" },
@@ -403,20 +442,30 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: 16,
-    paddingTop: 30,
-    paddingBottom: 14,
+    paddingHorizontal: 18,
+    paddingTop: 34,
+    paddingBottom: 16,
   },
-  bannerTagline: { color: COLORS.white, fontSize: 15, fontFamily: FONT.extrabold },
+  bannerIconBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: COLORS.amber,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  bannerWord: { color: COLORS.white, fontSize: 19, fontFamily: FONT.extrabold, letterSpacing: 0.2 },
+  bannerTagline: { color: "rgba(255,255,255,0.85)", fontSize: 12.5, fontFamily: FONT.semibold, marginTop: 3 },
+  sectionLabelRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 10, marginTop: 6 },
   label: {
     color: COLORS.slate,
     fontSize: 11,
     fontFamily: FONT.bold,
     textTransform: "uppercase",
     letterSpacing: 0.5,
-    marginBottom: 10,
-    marginTop: 6,
   },
+  pressedDim: { opacity: 0.7 },
   optionList: {
     backgroundColor: COLORS.white,
     borderRadius: RADIUS.lg,
@@ -434,7 +483,12 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
   },
   optionRowLast: { borderBottomWidth: 0 },
-  optionRowActive: { backgroundColor: "rgba(254,86,1,0.06)" },
+  optionRowActive: {
+    backgroundColor: COLORS.amberSoft,
+    borderLeftWidth: 3,
+    borderLeftColor: COLORS.amber,
+    paddingLeft: 13,
+  },
   optionThumb: {
     width: 48,
     height: 48,
@@ -554,11 +608,10 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.border,
   },
   submitButton: {
-    backgroundColor: COLORS.amber,
     borderRadius: 14,
     paddingVertical: 15,
     alignItems: "center",
   },
-  submitButtonDisabled: { opacity: 0.5 },
   submitButtonText: { color: COLORS.white, fontSize: 14, fontFamily: FONT.bold },
+  submitButtonTextDisabled: { color: COLORS.muted },
 });
