@@ -1,6 +1,6 @@
 import { createParamDecorator, ExecutionContext } from "@nestjs/common";
 import type { Request } from "express";
-import type { User as SupabaseUser } from "@supabase/supabase-js";
+import type { AuthUser as SupabaseUser } from "./supabase.service";
 import type { User as PrismaUser } from "@prisma/client";
 
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): SupabaseUser => {

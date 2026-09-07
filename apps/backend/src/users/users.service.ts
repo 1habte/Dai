@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import type { User as SupabaseUser } from "@supabase/supabase-js";
+import type { AuthUser as SupabaseUser } from "../auth/supabase.service";
 import { PrismaService } from "../prisma/prisma.service";
 
 @Injectable()
@@ -15,6 +15,13 @@ export class UsersService {
   async ensureProfile(supabaseUser: SupabaseUser) {
     const existing = await this.prisma.user.findUnique({ where: { id: supabaseUser.id } });
     if (existing) {
+      // This runs on every authenticated request in the app — skip the write
+      // entirely on the overwhelming majority of them where nothing changed,
+      // instead of an unconditional UPDATE per request.
+      const phoneChanged = supabaseUser.phone && supabaseUser.phone !== existing.phone;
+      const emailChanged = supabaseUser.email && supabaseUser.email !== existing.email;
+      if (!phoneChanged && !emailChanged) return existing;
+
       return this.prisma.user.update({
         where: { id: supabaseUser.id },
         data: {

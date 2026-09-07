@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Patch, UseGuards } from "@nestjs/common"
 import { SupabaseAuthGuard } from "../auth/supabase-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { SupabaseService } from "../auth/supabase.service";
-import type { User as SupabaseUser } from "@supabase/supabase-js";
+import type { AuthUser as SupabaseUser } from "../auth/supabase.service";
 import { UsersService } from "./users.service";
 import { UpdateProfileDto } from "./dto/update-profile.dto";
 

@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
-import type { User as SupabaseUser } from "@supabase/supabase-js";
+import type { AuthUser as SupabaseUser } from "../auth/supabase.service";
 import type { User as PrismaUser, ErrandStatus } from "@prisma/client";
 import { SupabaseAuthGuard } from "../auth/supabase-auth.guard";
 import { CurrentUser, CurrentProfile } from "../auth/current-user.decorator";
