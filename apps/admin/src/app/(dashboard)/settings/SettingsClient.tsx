@@ -122,7 +122,6 @@ export function SettingsClient({
     <div className="space-y-6">
       <section className="rounded-2xl border border-white/10 bg-white/5 p-6">
         <h2 className="mb-1 font-semibold text-white">Name</h2>
-        <p className="mb-4 text-sm text-white/60">This is how you appear in the sidebar.</p>
 
         <form onSubmit={saveName} className="flex flex-col gap-3 sm:flex-row">
           <input
@@ -149,7 +148,6 @@ export function SettingsClient({
 
       <section className="rounded-2xl border border-white/10 bg-white/5 p-6">
         <h2 className="mb-1 font-semibold text-white">Phone number</h2>
-        <p className="mb-4 text-sm text-white/60">Used to sign in to this dashboard.</p>
 
         {!changingPhone ? (
           <div className="flex items-center justify-between gap-4">
