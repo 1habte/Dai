@@ -1,10 +1,22 @@
-import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { ForbiddenException, forwardRef, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import type { RunnerApplicationStatus, VehicleType } from "@prisma/client";
+import type { ErrandStatus, RunnerApplicationStatus, VehicleType } from "@prisma/client";
+import { TrackingGateway } from "../tracking/tracking.gateway";
+
+const ACTIVE_STATUSES: ErrandStatus[] = [
+  "runner_assigned",
+  "sourcing",
+  "awaiting_customer_approval",
+  "purchased",
+  "en_route",
+];
 
 @Injectable()
 export class RunnersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(forwardRef(() => TrackingGateway)) private readonly trackingGateway: TrackingGateway,
+  ) {}
 
   apply(userId: string, vehicleType: VehicleType) {
     return this.prisma.runnerProfile.upsert({
@@ -48,11 +60,33 @@ export class RunnersService {
     });
   }
 
-  updateLocation(userId: string, lat: number, lng: number) {
-    return this.prisma.runnerProfile.update({
+  /**
+   * Also broadcasts over the tracking socket when this runner has an active
+   * errand — bridges the REST update path (used today) with the same live
+   * feed a future socket-based runner app would push through directly, so
+   * customer clients only ever need to listen to one channel.
+   */
+  async updateLocation(userId: string, lat: number, lng: number) {
+    const profile = await this.prisma.runnerProfile.update({
       where: { userId },
       data: { currentLat: lat, currentLng: lng },
     });
+
+    const activeErrand = await this.prisma.errand.findFirst({
+      where: { runnerId: profile.id, status: { in: ACTIVE_STATUSES } },
+      select: { id: true },
+    });
+    if (activeErrand) {
+      this.trackingGateway.broadcastRunnerLocation({
+        runnerId: profile.id,
+        errandId: activeErrand.id,
+        lat,
+        lng,
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    return profile;
   }
 
   async setOnlineStatus(userId: string, isOnline: boolean) {

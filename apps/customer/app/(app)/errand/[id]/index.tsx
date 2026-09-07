@@ -1,9 +1,10 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../../../lib/theme";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Animated, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFadeIn } from "../../../../hooks/useFadeIn";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { SOCKET_EVENTS, type RunnerLocationUpdate } from "@runnr/types";
 import {
   ErrandDetail,
   ErrandStatus,
@@ -13,6 +14,7 @@ import {
   rateRunner,
   rejectReceipt,
 } from "../../../../lib/errands";
+import { getSocket } from "../../../../lib/socket";
 import { LocationPickerMap } from "../../../../components/LocationPickerMap";
 import { LoadingDots } from "../../../../components/LoadingDots";
 import { ScreenHeader } from "../../../../components/ScreenHeader";
@@ -95,6 +97,7 @@ export default function ErrandTrackingScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState<"cancel" | "reject" | null>(null);
   const [ratingDraft, setRatingDraft] = useState(0);
+  const [liveRunnerLocation, setLiveRunnerLocation] = useState<{ lat: number; lng: number } | null>(null);
   const fadeAnim = useFadeIn(80);
 
   const load = useCallback(async () => {
@@ -114,6 +117,34 @@ export default function ErrandTrackingScreen() {
       load();
     }, [load]),
   );
+
+  // Live runner position over the same socket the (future) runner app pushes
+  // updates through — the backend also broadcasts on the existing REST
+  // PATCH /runners/location path, so this works today even with no runner
+  // app yet. Falls back to the last REST-fetched position until one arrives.
+  useEffect(() => {
+    const trackable =
+      errand?.runner && !["cancelled", "disputed", "delivered", "completed"].includes(errand.status);
+    if (!trackable) {
+      setLiveRunnerLocation(null);
+      return;
+    }
+
+    const errandId = errand!.id;
+    const socket = getSocket();
+    socket.emit("errand:join", errandId);
+
+    function onLocation(update: RunnerLocationUpdate) {
+      if (update.errandId === errandId) {
+        setLiveRunnerLocation({ lat: update.lat, lng: update.lng });
+      }
+    }
+    socket.on(SOCKET_EVENTS.RUNNER_LOCATION, onLocation);
+
+    return () => {
+      socket.off(SOCKET_EVENTS.RUNNER_LOCATION, onLocation);
+    };
+  }, [errand?.id, errand?.runner, errand?.status]);
 
   async function runAction(action: () => Promise<ErrandDetail>) {
     setActionError(null);
@@ -238,14 +269,20 @@ export default function ErrandTrackingScreen() {
               <LocationPickerMap
                 stops={errand.stops.map((s) => ({ lat: s.lat, lng: s.lng, kind: s.type }))}
                 runnerLocation={
-                  errand.runner?.currentLat != null && errand.runner?.currentLng != null
+                  liveRunnerLocation ??
+                  (errand.runner?.currentLat != null && errand.runner?.currentLng != null
                     ? { lat: errand.runner.currentLat, lng: errand.runner.currentLng }
-                    : null
+                    : null)
                 }
                 height={200}
               />
-              {errand.runner?.currentLat != null && (
-                <Text style={styles.mapCaption}>Runner's last known location — refresh to update</Text>
+              {(liveRunnerLocation || errand.runner?.currentLat != null) && (
+                <View style={styles.mapCaptionRow}>
+                  {liveRunnerLocation && <View style={styles.liveDot} />}
+                  <Text style={styles.mapCaption}>
+                    {liveRunnerLocation ? "Live" : "Runner's last known location — refresh to update"}
+                  </Text>
+                </View>
               )}
             </View>
           )}
@@ -493,7 +530,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
     ...SHADOW.card,
   },
-  mapCaption: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.semibold, padding: 10, textAlign: "center" },
+  mapCaptionRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, padding: 10 },
+  mapCaption: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.semibold, textAlign: "center" },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.green },
   cardLabel: { color: COLORS.slate, fontSize: 12, marginBottom: 4 },
   cardValue: { color: COLORS.navy, fontSize: 13, fontFamily: FONT.semibold },
   row: { flexDirection: "row", justifyContent: "space-between", marginBottom: 8 },

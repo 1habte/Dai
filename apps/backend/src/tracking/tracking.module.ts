@@ -1,9 +1,9 @@
-import { Module } from "@nestjs/common";
+import { Module, forwardRef } from "@nestjs/common";
 import { TrackingGateway } from "./tracking.gateway";
 import { RunnersModule } from "../runners/runners.module";
 
 @Module({
-  imports: [RunnersModule],
+  imports: [forwardRef(() => RunnersModule)],
   providers: [TrackingGateway],
   exports: [TrackingGateway],
 })
