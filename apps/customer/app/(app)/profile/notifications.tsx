@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { StyleSheet, Switch, Text, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ScreenHeader } from "../../../components/ScreenHeader";
+import { registerForPushNotifications, unregisterPushNotifications } from "../../../lib/pushNotifications";
 
 const STORAGE_KEY = "runnr:notification-prefs";
 
@@ -12,6 +13,8 @@ const DEFAULT_PREFS: Prefs = { orderUpdates: true, promotions: false };
 export default function NotificationsScreen() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [loaded, setLoaded] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [deniedNotice, setDeniedNotice] = useState(false);
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
@@ -20,10 +23,28 @@ export default function NotificationsScreen() {
     });
   }, []);
 
-  function update(key: keyof Prefs, value: boolean) {
-    const next = { ...prefs, [key]: value };
+  function savePrefs(next: Prefs) {
     setPrefs(next);
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  }
+
+  async function onToggleOrderUpdates(value: boolean) {
+    setDeniedNotice(false);
+    setWorking(true);
+    try {
+      if (value) {
+        const token = await registerForPushNotifications();
+        if (!token) {
+          setDeniedNotice(true);
+          return; // leave the switch off — permission wasn't granted
+        }
+      } else {
+        await unregisterPushNotifications();
+      }
+      savePrefs({ ...prefs, orderUpdates: value });
+    } finally {
+      setWorking(false);
+    }
   }
 
   return (
@@ -39,10 +60,16 @@ export default function NotificationsScreen() {
             </View>
             <Switch
               value={prefs.orderUpdates}
-              onValueChange={(v) => update("orderUpdates", v)}
+              onValueChange={onToggleOrderUpdates}
+              disabled={working}
               trackColor={{ true: COLORS.amber }}
             />
           </View>
+          {deniedNotice && (
+            <Text style={styles.deniedText}>
+              Notifications are turned off for RUNNR in your device settings — enable them there first.
+            </Text>
+          )}
           <View style={styles.row}>
             <View style={styles.rowText}>
               <Text style={styles.rowLabel}>Promotions</Text>
@@ -50,7 +77,7 @@ export default function NotificationsScreen() {
             </View>
             <Switch
               value={prefs.promotions}
-              onValueChange={(v) => update("promotions", v)}
+              onValueChange={(v) => savePrefs({ ...prefs, promotions: v })}
               trackColor={{ true: COLORS.amber }}
             />
           </View>
@@ -77,4 +104,5 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, marginRight: 12 },
   rowLabel: { color: COLORS.navy, fontSize: 14, fontFamily: FONT.semibold, marginBottom: 2 },
   rowHint: { color: COLORS.slate, fontSize: 12 },
+  deniedText: { color: COLORS.red, fontSize: 12, marginTop: -4, marginBottom: 12, lineHeight: 17 },
 });

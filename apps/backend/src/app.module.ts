@@ -14,6 +14,7 @@ import { PricingModule } from "./pricing/pricing.module";
 import { AdminsModule } from "./admins/admins.module";
 import { CustomersModule } from "./customers/customers.module";
 import { AddressesModule } from "./addresses/addresses.module";
+import { NotificationsModule } from "./notifications/notifications.module";
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { AddressesModule } from "./addresses/addresses.module";
     AdminsModule,
     CustomersModule,
     AddressesModule,
+    NotificationsModule,
     ErrandsModule,
     EscrowModule,
     RunnersModule,

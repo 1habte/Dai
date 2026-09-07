@@ -1,9 +1,24 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { PricingService } from "../pricing/pricing.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import type { PricingConfig } from "@prisma/client";
 import { CreateErrandDto } from "./dto/create-errand.dto";
 import type { ErrandStatus, ErrandType } from "@prisma/client";
+
+// Every status a push is worth sending for — silence for the ones with no
+// clear customer-facing meaning (e.g. escrow_held is an implementation
+// detail of "requested"). Kept next to STATUS_LABELS-equivalents in every
+// client app, but intentionally not shared — this is the notification copy,
+// not the UI label.
+const STATUS_NOTIFICATION_TEXT: Partial<Record<ErrandStatus, string>> = {
+  runner_assigned: "An envoy has been assigned to your errand!",
+  awaiting_customer_approval: "Please review your receipt.",
+  en_route: "Your envoy is on the way!",
+  delivered: "Your errand has been delivered.",
+  cancelled: "Your errand was cancelled.",
+  disputed: "There's an issue with your errand — we're on it.",
+};
 
 // Mirrors the customer app's Do/Find/Send grouping (apps/customer/lib/errands.ts)
 // so each errand type is priced by the rates for the pillar it actually
@@ -52,6 +67,7 @@ export class ErrandsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pricingService: PricingService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async create(customerId: string, dto: CreateErrandDto) {
@@ -188,7 +204,7 @@ export class ErrandsService {
     const errand = await this.findOne(errandId);
     if (errand.runnerId) throw new ForbiddenException("This errand has already been assigned");
 
-    return this.prisma.errand.update({
+    const updated = await this.prisma.errand.update({
       where: { id: errandId },
       data: {
         runnerId: runnerProfile.id,
@@ -197,14 +213,25 @@ export class ErrandsService {
       },
       include: DETAIL_INCLUDE,
     });
+    this.notifyStatus(updated.customerId, "runner_assigned");
+    return updated;
   }
 
-  updateStatus(id: string, status: ErrandStatus) {
-    return this.prisma.errand.update({
+  async updateStatus(id: string, status: ErrandStatus) {
+    const updated = await this.prisma.errand.update({
       where: { id },
       data: { status, statusEvents: { create: { status } } },
       include: DETAIL_INCLUDE,
     });
+    this.notifyStatus(updated.customerId, status);
+    return updated;
+  }
+
+  /** Fire-and-forget — see NotificationsService.sendToUser. */
+  private notifyStatus(customerId: string, status: ErrandStatus) {
+    const body = STATUS_NOTIFICATION_TEXT[status];
+    if (!body) return;
+    void this.notificationsService.sendToUser(customerId, { title: "RUNNR", body });
   }
 
   private readonly CANCELLABLE_STATUSES: ErrandStatus[] = [

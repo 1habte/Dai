@@ -99,6 +99,18 @@ model User {
   errandsAsCustomer Errand[]        @relation("CustomerErrands")
   chatMessages      ChatMessage[]
   savedAddresses    SavedAddress[]
+  pushTokens        PushToken[]
+}
+
+// One row per device that has registered for push — a user can have several
+// (multiple phones, or a reinstall issuing a new token). Cleaned up
+// automatically when Expo's push API reports a token as no longer valid.
+model PushToken {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  createdAt DateTime @default(now())
 }
 
 // A customer's saved delivery point (Home/Work/Other/custom label) with real

@@ -3,7 +3,9 @@ import { BackHandler, Platform, StyleSheet, View } from "react-native";
 import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
+import * as Notifications from "expo-notifications";
 import Mapbox from "@rnmapbox/maps";
+import { reRegisterIfAlreadyGranted } from "../lib/pushNotifications";
 import {
   useFonts,
   PlusJakartaSans_500Medium,
@@ -24,6 +26,24 @@ Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? "");
 // resizeMode. Hide it as soon as JS mounts and hand off to <BootSplash>,
 // which shows the full branding with no such constraint.
 SplashScreen.preventAutoHideAsync();
+
+// Foreground behavior for a notification arriving while the app is already
+// open — without this, expo-notifications' default is to show nothing.
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+  }),
+});
+
+if (Platform.OS === "android") {
+  Notifications.setNotificationChannelAsync("default", {
+    name: "default",
+    importance: Notifications.AndroidImportance.DEFAULT,
+  });
+}
 
 // This is a FLOOR, not a delay before loading starts — SessionProvider's own
 // session/profile fetch begins the instant it mounts, in parallel with this
@@ -80,6 +100,13 @@ function RootNavigator() {
     const timer = setTimeout(() => setMinBootPassed(true), MIN_BOOT_MS);
     return () => clearTimeout(timer);
   }, []);
+
+  // Silent — never prompts. Someone who already granted permission in a past
+  // session gets their (possibly rotated) token re-synced on every boot; a
+  // first-time ask happens explicitly from the Notifications settings screen.
+  useEffect(() => {
+    if (session) reRegisterIfAlreadyGranted();
+  }, [session]);
 
   // Real back-stack semantics everywhere (BottomNav now pushes tabs instead
   // of replacing) means the only thing left to handle explicitly is the true
