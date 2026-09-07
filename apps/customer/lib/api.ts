@@ -26,7 +26,18 @@ async function authHeaders(): Promise<HeadersInit> {
 async function handle<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = await res.text();
-    throw new Error(`API ${res.status}: ${body}`);
+    // Nest's error responses are JSON ({ message, error, statusCode }) — surface
+    // the actual message (e.g. "Your account has been suspended") instead of
+    // the raw JSON blob when it parses; fall back to the raw text otherwise.
+    const message = (() => {
+      try {
+        const parsed = JSON.parse(body) as { message?: string | string[] };
+        return Array.isArray(parsed.message) ? parsed.message.join(" ") : parsed.message;
+      } catch {
+        return undefined;
+      }
+    })();
+    throw new Error(message ?? `API ${res.status}: ${body}`);
   }
   return res.json() as Promise<T>;
 }

@@ -89,6 +89,10 @@ model User {
   walletBalanceEtb Decimal   @default(0)
   createdAt        DateTime  @default(now())
   deletedAt        DateTime?
+  // Admin-triggered, reversible account block — distinct from deletedAt,
+  // which is a permanent, PII-wiping self-service deletion. See
+  // CustomersService.suspend/reactivate and SupabaseAuthGuard.
+  suspendedAt      DateTime?
 
   runnerProfile     RunnerProfile?
   business          Business?

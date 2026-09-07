@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
 import type { Request } from "express";
 import { SupabaseService } from "./supabase.service";
 import { UsersService } from "../users/users.service";
@@ -22,6 +22,7 @@ export class SupabaseAuthGuard implements CanActivate {
     // Guarantees a matching User row exists before any endpoint that references it
     // (e.g. creating an errand as this user's customerId) runs.
     const profile = await this.usersService.ensureProfile(user);
+    if (profile.suspendedAt) throw new ForbiddenException("Your account has been suspended");
 
     (request as Request & { user: typeof user; profile: typeof profile }).user = user;
     (request as Request & { user: typeof user; profile: typeof profile }).profile = profile;

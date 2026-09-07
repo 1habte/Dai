@@ -44,6 +44,26 @@ const NAV_ITEMS = [
     ),
   },
   {
+    href: "/customers",
+    label: "Customers",
+    icon: (
+      <>
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={1.8}
+          d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z"
+        />
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={1.8}
+          d="M4.501 20.118a7.5 7.5 0 0 1 14.998 0"
+        />
+      </>
+    ),
+  },
+  {
     href: "/pricing",
     label: "Pricing",
     icon: (
