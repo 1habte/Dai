@@ -42,13 +42,22 @@ export function BusinessApplicationsList({
   const supabase = createClient();
   const [applications, setApplications] = useState(initialApplications);
   const [filter, setFilter] = useState<FilterKey>("pending");
+  const [query, setQuery] = useState("");
   const [actingId, setActingId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<{ id: string; action: Action } | null>(null);
 
-  const filtered = useMemo(
-    () => (filter === "all" ? applications : applications.filter((a) => a.applicationStatus === filter)),
-    [applications, filter],
-  );
+  const filtered = useMemo(() => {
+    const byStatus = filter === "all" ? applications : applications.filter((a) => a.applicationStatus === filter);
+    const q = query.trim().toLowerCase();
+    if (!q) return byStatus;
+    return byStatus.filter(
+      (a) =>
+        a.name.toLowerCase().includes(q) ||
+        a.phone.includes(q) ||
+        (a.owner.fullName ?? "").toLowerCase().includes(q) ||
+        a.owner.phone.includes(q),
+    );
+  }, [applications, filter, query]);
 
   async function act(id: string, action: Action) {
     setActingId(id);
@@ -72,6 +81,18 @@ export function BusinessApplicationsList({
 
   return (
     <>
+      <div className="mb-4 flex items-center rounded-xl border border-white/15 bg-white/8 px-4 py-2.5">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="mr-3 h-4 w-4 flex-shrink-0 text-white/40">
+          <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.34-4.34M18.5 10.5a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" />
+        </svg>
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by business name, owner, or phone"
+          className="w-full bg-transparent text-sm text-white outline-none placeholder:text-white/40"
+        />
+      </div>
+
       <div className="mb-6 flex flex-wrap gap-2">
         {FILTERS.map((f) => (
           <button
