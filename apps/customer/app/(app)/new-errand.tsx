@@ -70,6 +70,8 @@ export default function NewErrandScreen() {
   const [maxBudgetEtb, setMaxBudgetEtb] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [descFocused, setDescFocused] = useState(false);
+  const [budgetFocused, setBudgetFocused] = useState(false);
   const bannerAnim = useFadeIn(0);
   const bodyAnim = useFadeIn(90);
 
@@ -196,6 +198,9 @@ export default function NewErrandScreen() {
       <ScreenHeader title={`RUNNR ${pillar.word}`} fallbackHref="/" />
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <View style={styles.glowAmber} pointerEvents="none" />
+        <View style={styles.glowNavy} pointerEvents="none" />
+
         <Animated.View style={[styles.bannerWrap, bannerAnim]}>
           <View style={styles.banner}>
             {pillar.bannerImage ? (
@@ -267,13 +272,15 @@ export default function NewErrandScreen() {
 
           <SectionLabel icon="chatbubble-ellipses-outline">Tell us what you need</SectionLabel>
           <TextInput
-            style={styles.textArea}
+            style={[styles.textArea, descFocused && styles.inputFocused]}
             placeholder={selectedOption.hint}
             placeholderTextColor="#9AA6B2"
             multiline
             numberOfLines={4}
             value={description}
             onChangeText={setDescription}
+            onFocus={() => setDescFocused(true)}
+            onBlur={() => setDescFocused(false)}
           />
 
           {selectedOption.supportsTripTypes && (
@@ -312,54 +319,64 @@ export default function NewErrandScreen() {
             const isSet = stop.lat != null;
 
             return (
-              <View key={index} style={styles.stopCard}>
-                <View style={styles.stopHeaderRow}>
+              <View key={index} style={styles.stopCardWrap}>
+                <View style={styles.stopCardInner}>
                   <View
                     style={[
-                      styles.stopBadge,
+                      styles.stopAccentBar,
                       { backgroundColor: stop.kind === "dropoff" ? COLORS.amber : COLORS.navy },
                     ]}
-                  >
-                    <Text style={styles.stopBadgeText}>{index + 1}</Text>
-                  </View>
-                  <Text style={styles.stopPrompt}>{prompt}</Text>
-                  {removable && (
-                    <Pressable onPress={() => removeStop(index)} hitSlop={8}>
-                      <Ionicons name="close-circle" size={20} color="#C7CDD3" />
-                    </Pressable>
-                  )}
-                </View>
+                  />
+                  <View style={styles.stopCardBody}>
+                    <View style={styles.stopHeaderRow}>
+                      <View
+                        style={[
+                          styles.stopBadge,
+                          { backgroundColor: stop.kind === "dropoff" ? COLORS.amber : COLORS.navy },
+                        ]}
+                      >
+                        <Text style={styles.stopBadgeText}>{index + 1}</Text>
+                      </View>
+                      <Text style={styles.stopPrompt}>{prompt}</Text>
+                      {removable && (
+                        <Pressable onPress={() => removeStop(index)} hitSlop={8}>
+                          <Ionicons name="close-circle" size={20} color="#C7CDD3" />
+                        </Pressable>
+                      )}
+                    </View>
 
-                {isAutoReturnStop ? (
-                  <View style={styles.resolvedRow}>
-                    <Ionicons name="repeat" size={14} color={COLORS.amber} />
-                    <Text style={styles.resolvedText} numberOfLines={2}>
-                      {stop.label || "Set your pickup location above first"}
-                    </Text>
+                    {isAutoReturnStop ? (
+                      <View style={styles.resolvedRow}>
+                        <Ionicons name="repeat" size={14} color={COLORS.amber} />
+                        <Text style={styles.resolvedText} numberOfLines={2}>
+                          {stop.label || "Set your pickup location above first"}
+                        </Text>
+                      </View>
+                    ) : isSet ? (
+                      <>
+                        <View style={styles.resolvedRow}>
+                          <Ionicons name="location" size={14} color={COLORS.amber} />
+                          <Text style={styles.resolvedText} numberOfLines={2}>
+                            {stop.label}
+                          </Text>
+                        </View>
+                        <View style={styles.stopActionsRow}>
+                          <Pressable onPress={() => openSearchFor(index)}>
+                            <Text style={styles.stopActionText}>Change</Text>
+                          </Pressable>
+                          <Pressable onPress={() => openAdjustFor(index)}>
+                            <Text style={styles.stopActionText}>Adjust pin</Text>
+                          </Pressable>
+                        </View>
+                      </>
+                    ) : (
+                      <Pressable style={styles.searchTrigger} onPress={() => openSearchFor(index)}>
+                        <Ionicons name="search" size={16} color={COLORS.slate} />
+                        <Text style={styles.searchTriggerText}>Search an address</Text>
+                      </Pressable>
+                    )}
                   </View>
-                ) : isSet ? (
-                  <>
-                    <View style={styles.resolvedRow}>
-                      <Ionicons name="location" size={14} color={COLORS.amber} />
-                      <Text style={styles.resolvedText} numberOfLines={2}>
-                        {stop.label}
-                      </Text>
-                    </View>
-                    <View style={styles.stopActionsRow}>
-                      <Pressable onPress={() => openSearchFor(index)}>
-                        <Text style={styles.stopActionText}>Change</Text>
-                      </Pressable>
-                      <Pressable onPress={() => openAdjustFor(index)}>
-                        <Text style={styles.stopActionText}>Adjust pin</Text>
-                      </Pressable>
-                    </View>
-                  </>
-                ) : (
-                  <Pressable style={styles.searchTrigger} onPress={() => openSearchFor(index)}>
-                    <Ionicons name="search" size={16} color={COLORS.slate} />
-                    <Text style={styles.searchTriggerText}>Search an address</Text>
-                  </Pressable>
-                )}
+                </View>
               </View>
             );
           })}
@@ -372,14 +389,20 @@ export default function NewErrandScreen() {
           )}
         </View>
 
-          <SectionLabel icon="cash-outline">Max budget for the item (optional)</SectionLabel>
-          <TextInput
-            style={styles.input}
-            placeholderTextColor="#9AA6B2"
-            keyboardType="number-pad"
-            value={maxBudgetEtb}
-            onChangeText={setMaxBudgetEtb}
-          />
+          {pillar.key !== "send" && (
+            <>
+              <SectionLabel icon="cash-outline">Max budget for the item (optional)</SectionLabel>
+              <TextInput
+                style={[styles.input, budgetFocused && styles.inputFocused]}
+                placeholderTextColor="#9AA6B2"
+                keyboardType="number-pad"
+                value={maxBudgetEtb}
+                onChangeText={setMaxBudgetEtb}
+                onFocus={() => setBudgetFocused(true)}
+                onBlur={() => setBudgetFocused(false)}
+              />
+            </>
+          )}
 
           {error && <Text style={styles.error}>{error}</Text>}
         </Animated.View>
@@ -418,6 +441,26 @@ export default function NewErrandScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   scroll: { padding: 20, paddingBottom: 60 },
+  glowAmber: {
+    position: "absolute",
+    top: -30,
+    right: -40,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    backgroundColor: COLORS.amber,
+    opacity: 0.08,
+  },
+  glowNavy: {
+    position: "absolute",
+    top: 70,
+    left: -55,
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: COLORS.navy,
+    opacity: 0.05,
+  },
   bannerWrap: {
     borderRadius: 20,
     marginBottom: 22,
@@ -524,6 +567,7 @@ const styles = StyleSheet.create({
     minHeight: 90,
     marginBottom: 4,
   },
+  inputFocused: { borderColor: COLORS.amber, borderWidth: 1.5 },
   tripTypeRow: { flexDirection: "row", gap: 8, marginBottom: 20 },
   tripTypeButton: {
     flex: 1,
@@ -548,13 +592,10 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   stopList: { gap: 14, marginBottom: 10 },
-  stopCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: RADIUS.lg,
-    padding: 14,
-    gap: 10,
-    ...SHADOW.card,
-  },
+  stopCardWrap: { borderRadius: RADIUS.lg, ...SHADOW.card },
+  stopCardInner: { backgroundColor: COLORS.white, borderRadius: RADIUS.lg, overflow: "hidden" },
+  stopAccentBar: { height: 4, width: "100%" },
+  stopCardBody: { padding: 14, gap: 10 },
   stopHeaderRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   stopBadge: {
     width: 22,

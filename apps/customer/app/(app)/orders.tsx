@@ -62,6 +62,7 @@ export default function OrdersScreen() {
   const [error, setError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const listAnim = useFadeIn(80);
 
   const load = useCallback(async () => {
@@ -84,15 +85,22 @@ export default function OrdersScreen() {
 
   async function confirmRemove() {
     if (!confirmRemoveId) return;
-    setRemovingId(confirmRemoveId);
+    // Close the modal immediately — it has no loading state of its own, so
+    // leaving it open during the request meant it just sat there fully
+    // interactive (Cancel/Remove still tappable) on top of the row's own
+    // spinner until the request resolved, reading as two stuck loaders.
+    const id = confirmRemoveId;
+    setConfirmRemoveId(null);
+    setRemovingId(id);
+    setRemoveError(null);
     try {
-      await removeErrand(confirmRemoveId);
-      setErrands((prev) => prev.filter((e) => e.id !== confirmRemoveId));
-    } catch {
-      // Leave the card in place — the user can just try again.
+      await removeErrand(id);
+      setErrands((prev) => prev.filter((e) => e.id !== id));
+    } catch (err) {
+      // Leave the card in place, but say why instead of silently doing nothing.
+      setRemoveError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not remove this order"));
     } finally {
       setRemovingId(null);
-      setConfirmRemoveId(null);
     }
   }
 
@@ -123,6 +131,14 @@ export default function OrdersScreen() {
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.list}
             refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
+            ListHeaderComponent={
+              removeError ? (
+                <View style={styles.removeErrorBanner}>
+                  <Ionicons name="alert-circle" size={16} color={COLORS.red} />
+                  <Text style={styles.removeErrorText}>{removeError}</Text>
+                </View>
+              ) : null
+            }
             renderItem={({ item }) => (
               <Pressable
                 style={styles.card}
@@ -149,6 +165,7 @@ export default function OrdersScreen() {
                       hitSlop={8}
                       onPress={(e) => {
                         e.stopPropagation();
+                        setRemoveError(null);
                         setConfirmRemoveId(item.id);
                       }}
                     >
@@ -220,4 +237,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flexShrink: 0,
   },
+  removeErrorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "rgba(220,38,38,0.08)",
+    borderRadius: RADIUS.md,
+    padding: 12,
+    marginBottom: 12,
+  },
+  removeErrorText: { flex: 1, color: COLORS.red, fontSize: 12.5, fontFamily: FONT.semibold },
 });
