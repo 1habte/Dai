@@ -98,6 +98,21 @@ model User {
   business          Business?
   errandsAsCustomer Errand[]        @relation("CustomerErrands")
   chatMessages      ChatMessage[]
+  savedAddresses    SavedAddress[]
+}
+
+// A customer's saved delivery point (Home/Work/Other/custom label) with real
+// coordinates — replaces the old free-text User.address, which had no lat/lng
+// and forced business orders to fall back to a hardcoded city-center point.
+model SavedAddress {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String
+  fullLabel String
+  lat       Float
+  lng       Float
+  createdAt DateTime @default(now())
 }
 
 // A phone number granted admin access before that person has ever signed in.

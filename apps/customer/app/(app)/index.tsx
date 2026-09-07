@@ -6,9 +6,9 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../components/BottomNav";
 import { HeroCarousel, type HeroSlide } from "../../components/HeroCarousel";
-import { useSession } from "../../context/session";
 import { PILLARS, type Pillar } from "../../lib/errands";
 import { Business, listBusinesses } from "../../lib/businesses";
+import { listAddresses } from "../../lib/addresses";
 
 function useFadeIn(delay: number) {
   const value = useRef(new Animated.Value(0)).current;
@@ -102,17 +102,25 @@ function PillarCard({ pillar, onPress }: { pillar: Pillar; onPress: () => void }
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { profile } = useSession();
   const headerAnim = useFadeIn(0);
   const heroAnim = useFadeIn(100);
   const categoriesAnim = useFadeIn(180);
   const [query, setQuery] = useState("");
   const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [primaryAddress, setPrimaryAddress] = useState<string | null>(null);
 
   useEffect(() => {
     listBusinesses()
       .then(setBusinesses)
       .catch(() => setBusinesses([]));
+    listAddresses()
+      .then((addresses) => {
+        const home = addresses.find((a) => a.label.toLowerCase() === "home") ?? addresses[0];
+        if (home) setPrimaryAddress(home.fullLabel);
+      })
+      .catch(() => {
+        // No saved addresses yet — the placeholder text covers this.
+      });
   }, []);
 
   function runSearch() {
@@ -128,7 +136,7 @@ export default function HomeScreen() {
           <View style={styles.locationTextCol}>
             <Text style={styles.locationLabel}>DELIVER TO</Text>
             <Text style={styles.locationValue} numberOfLines={1}>
-              {profile?.address ?? "Add your delivery address"}
+              {primaryAddress ?? "Add a delivery address"}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={COLORS.slate} />

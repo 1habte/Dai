@@ -1,28 +1,39 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Business, createBusinessOrder, getBusiness } from "../../../lib/businesses";
-import { useSession } from "../../../context/session";
+import { listAddresses, SavedAddress } from "../../../lib/addresses";
+import { LocationSearchModal, PickedLocation } from "../../../components/LocationSearchModal";
 import { LoadingDots } from "../../../components/LoadingDots";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { friendlyErrorMessage } from "../../../lib/errorMessage";
 
-// No geocoding is wired up anywhere in the project yet — same limitation
-// new-errand.tsx accepts for its own dropoff stop.
-const ADDIS_ABABA_CENTER = { lat: 9.005, lng: 38.7635 };
-
 export default function BusinessDetailScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { profile } = useSession();
   const [business, setBusiness] = useState<Business | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  const [dropoff, setDropoff] = useState<PickedLocation | null>(null);
+  const [pickingDropoff, setPickingDropoff] = useState(false);
+
+  useEffect(() => {
+    listAddresses()
+      .then((addresses) => {
+        setSavedAddresses(addresses);
+        const home = addresses.find((a) => a.label.toLowerCase() === "home") ?? addresses[0];
+        if (home) setDropoff({ lat: home.lat, lng: home.lng, label: home.fullLabel });
+      })
+      .catch(() => {
+        // No saved addresses to default to — the customer just picks one manually.
+      });
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -51,8 +62,8 @@ export default function BusinessDetailScreen() {
 
   async function placeOrder() {
     if (!business || items.length === 0) return;
-    if (!profile?.address) {
-      setError("Set your delivery address in Profile before ordering.");
+    if (!dropoff) {
+      setError("Set a delivery location before ordering.");
       return;
     }
     setPlacing(true);
@@ -61,7 +72,7 @@ export default function BusinessDetailScreen() {
       const errand = await createBusinessOrder(
         business.id,
         items.map(([productId, quantity]) => ({ productId, quantity })),
-        { ...ADDIS_ABABA_CENTER, label: profile.address },
+        dropoff,
       );
       router.replace({ pathname: "/errand/[id]/confirmed", params: { id: errand.id } });
     } catch (err) {
@@ -130,6 +141,13 @@ export default function BusinessDetailScreen() {
 
       {items.length > 0 && (
         <View style={[styles.footer, { paddingBottom: 20 + insets.bottom }]}>
+          <Pressable style={styles.deliverToRow} onPress={() => setPickingDropoff(true)}>
+            <Ionicons name="location" size={14} color={COLORS.amber} />
+            <Text style={styles.deliverToText} numberOfLines={1}>
+              {dropoff ? dropoff.label : "Set delivery location"}
+            </Text>
+            <Text style={styles.deliverToChange}>Change</Text>
+          </Pressable>
           {error && <Text style={styles.footerError}>{error}</Text>}
           <Pressable style={styles.orderButton} onPress={placeOrder} disabled={placing}>
             {placing ? (
@@ -142,6 +160,17 @@ export default function BusinessDetailScreen() {
           </Pressable>
         </View>
       )}
+
+      <LocationSearchModal
+        visible={pickingDropoff}
+        prompt="Deliver to"
+        savedAddresses={savedAddresses}
+        onCancel={() => setPickingDropoff(false)}
+        onConfirm={(result) => {
+          setDropoff(result);
+          setPickingDropoff(false);
+        }}
+      />
     </View>
   );
 }
@@ -188,6 +217,18 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.border,
   },
   footerError: { color: "#DC2626", fontSize: 12, marginBottom: 10, textAlign: "center" },
+  deliverToRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: COLORS.bg,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 12,
+  },
+  deliverToText: { flex: 1, color: COLORS.navy, fontSize: 12.5, fontFamily: FONT.semibold },
+  deliverToChange: { color: COLORS.amber, fontSize: 12, fontFamily: FONT.bold },
   orderButton: {
     backgroundColor: COLORS.amber,
     borderRadius: 14,

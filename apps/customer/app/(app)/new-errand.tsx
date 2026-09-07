@@ -17,6 +17,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ErrandType, PILLARS, StopKind, createErrand } from "../../lib/errands";
+import { listAddresses, SavedAddress } from "../../lib/addresses";
 import { LocationSearchModal, PickedLocation } from "../../components/LocationSearchModal";
 import { LoadingDots } from "../../components/LoadingDots";
 import { ScreenHeader } from "../../components/ScreenHeader";
@@ -67,6 +68,15 @@ export default function NewErrandScreen() {
   const [tripType, setTripType] = useState<TripType>("one_way");
   const [pickingIndex, setPickingIndex] = useState<number | null>(null);
   const [pickingInitialCenter, setPickingInitialCenter] = useState<PickedLocation | null>(null);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+
+  useEffect(() => {
+    listAddresses()
+      .then(setSavedAddresses)
+      .catch(() => {
+        // Quick-select is a convenience — silently skip it if this fails.
+      });
+  }, []);
   const [maxBudgetEtb, setMaxBudgetEtb] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -431,6 +441,7 @@ export default function NewErrandScreen() {
         visible={pickingIndex != null}
         prompt={pickingIndex != null ? (selectedOption.stops[pickingIndex]?.prompt ?? "Additional stop") : ""}
         initialCenter={pickingInitialCenter}
+        savedAddresses={savedAddresses}
         onCancel={() => setPickingIndex(null)}
         onConfirm={onLocationPicked}
       />

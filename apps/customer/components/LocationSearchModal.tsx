@@ -14,6 +14,21 @@ export interface PickedLocation {
   label: string;
 }
 
+export interface QuickAddress {
+  id: string;
+  label: string;
+  fullLabel: string;
+  lat: number;
+  lng: number;
+}
+
+function iconForLabel(label: string): keyof typeof Ionicons.glyphMap {
+  const lower = label.toLowerCase();
+  if (lower === "home") return "home-outline";
+  if (lower === "work") return "briefcase-outline";
+  return "bookmark-outline";
+}
+
 // Full-screen search → map-adjust flow, matching how Yango/Uber-style apps
 // do it: the keyboard covering an inline suggestions list (what this
 // replaced) made half the results unreachable. The map phase uses a pin
@@ -24,6 +39,7 @@ export function LocationSearchModal({
   visible,
   prompt,
   initialCenter = null,
+  savedAddresses = [],
   onCancel,
   onConfirm,
 }: {
@@ -32,6 +48,9 @@ export function LocationSearchModal({
   // When set, opens straight into the map-adjust phase on this point instead
   // of search — used by "Adjust pin" on an already-resolved stop.
   initialCenter?: PickedLocation | null;
+  // Shown as quick-select rows above the search results — tapping one skips
+  // straight to the map-adjust phase, same as tapping a search suggestion.
+  savedAddresses?: QuickAddress[];
   onCancel: () => void;
   onConfirm: (result: PickedLocation) => void;
 }) {
@@ -135,6 +154,26 @@ export function LocationSearchModal({
                 </>
               )}
             </Pressable>
+
+            {query.trim().length === 0 && savedAddresses.length > 0 && (
+              <View style={styles.suggestionList}>
+                {savedAddresses.map((a) => (
+                  <Pressable
+                    key={a.id}
+                    style={styles.suggestionRow}
+                    onPress={() => pickSuggestion({ id: a.id, lat: a.lat, lng: a.lng, label: a.fullLabel })}
+                  >
+                    <Ionicons name={iconForLabel(a.label)} size={16} color={COLORS.amber} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.savedLabel}>{a.label}</Text>
+                      <Text style={styles.suggestionText} numberOfLines={1}>
+                        {a.fullLabel}
+                      </Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            )}
 
             <View style={styles.suggestionList}>
               {suggestions.map((s) => (
@@ -256,6 +295,7 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
   },
   suggestionText: { flex: 1, color: COLORS.navy, fontSize: 13.5 },
+  savedLabel: { color: COLORS.navy, fontSize: 13.5, fontFamily: FONT.bold, marginBottom: 1 },
   map: { flex: 1 },
   centerPinWrap: {
     position: "absolute",
