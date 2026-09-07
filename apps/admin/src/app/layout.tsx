@@ -9,7 +9,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Admin Portal",
+  title: "RUNNR - Admin Portal",
   description: "Dispatch and operations console for Runnr",
 };
 
