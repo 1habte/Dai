@@ -96,6 +96,16 @@ model User {
   chatMessages      ChatMessage[]
 }
 
+// A phone number granted admin access before that person has ever signed in.
+// Consumed (deleted) the moment a matching User row is created — see
+// UsersService.ensureProfile — at which point the real User.role becomes the
+// source of truth.
+model AdminInvite {
+  id        String   @id @default(uuid())
+  phone     String   @unique
+  createdAt DateTime @default(now())
+}
+
 model Business {
   id                String                    @id @default(uuid())
   ownerId           String                    @unique

@@ -1,11 +1,11 @@
-import { Body, Controller, Delete, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post, UseGuards } from "@nestjs/common";
 import type { User as PrismaUser } from "@prisma/client";
 import { SupabaseAuthGuard } from "../auth/supabase-auth.guard";
 import { RolesGuard } from "../auth/roles.guard";
 import { Roles } from "../auth/roles.decorator";
 import { CurrentProfile } from "../auth/current-user.decorator";
 import { AdminsService } from "./admins.service";
-import { PromoteAdminDto } from "./dto/promote-admin.dto";
+import { InviteAdminDto } from "./dto/invite-admin.dto";
 
 @UseGuards(SupabaseAuthGuard, RolesGuard)
 @Roles("admin")
@@ -18,14 +18,9 @@ export class AdminsController {
     return this.adminsService.list();
   }
 
-  @Get("lookup")
-  lookup(@Query("phone") phone: string) {
-    return this.adminsService.lookupByPhone(phone);
-  }
-
   @Post()
-  promote(@Body() dto: PromoteAdminDto) {
-    return this.adminsService.promote(dto.userId);
+  invite(@Body() dto: InviteAdminDto) {
+    return this.adminsService.invite(dto.phone);
   }
 
   @Delete(":id")

@@ -12,20 +12,35 @@ export class UsersService {
    * phone-number change (verified via Supabase OTP) never drifts out of sync
    * with the app's own copy.
    */
-  ensureProfile(supabaseUser: SupabaseUser) {
-    return this.prisma.user.upsert({
-      where: { id: supabaseUser.id },
-      update: {
-        phone: supabaseUser.phone ?? undefined,
-        email: supabaseUser.email ?? undefined,
-      },
-      create: {
+  async ensureProfile(supabaseUser: SupabaseUser) {
+    const existing = await this.prisma.user.findUnique({ where: { id: supabaseUser.id } });
+    if (existing) {
+      return this.prisma.user.update({
+        where: { id: supabaseUser.id },
+        data: {
+          phone: supabaseUser.phone ?? undefined,
+          email: supabaseUser.email ?? undefined,
+        },
+      });
+    }
+
+    // A fresh sign-in: honor any pending admin invite for this phone number
+    // before defaulting to "customer" — see AdminsService.invite.
+    const phone = supabaseUser.phone ?? "";
+    const invite = phone ? await this.prisma.adminInvite.findUnique({ where: { phone } }) : null;
+
+    const user = await this.prisma.user.create({
+      data: {
         id: supabaseUser.id,
-        phone: supabaseUser.phone ?? "",
+        phone,
         email: supabaseUser.email,
-        role: "customer",
+        role: invite ? "admin" : "customer",
       },
     });
+    if (invite) {
+      await this.prisma.adminInvite.delete({ where: { id: invite.id } });
+    }
+    return user;
   }
 
   updateProfile(userId: string, data: { fullName?: string; address?: string }) {

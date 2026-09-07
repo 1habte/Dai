@@ -8,6 +8,7 @@ export type Admin = {
   fullName: string | null;
   phone: string;
   createdAt: string;
+  pending: boolean;
 };
 
 async function getData(): Promise<{ admins: Admin[]; currentUserId: string | null; error?: string }> {
