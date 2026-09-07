@@ -94,10 +94,13 @@ export function CustomersClient({ apiUrl }: { apiUrl: string }) {
     setHistoryOpen(false);
     try {
       const headers = await authHeaders();
-      const res = await fetch(`${apiUrl}/customers/lookup?phone=${COUNTRY_CODE}${localNumber}`, { headers });
+      const res = await fetch(
+        `${apiUrl}/customers/lookup?phone=${encodeURIComponent(COUNTRY_CODE + localNumber)}`,
+        { headers },
+      );
       if (!res.ok) {
         const body = await res.json().catch(() => null);
-        throw new Error(body?.message ?? "No account found for this phone number.");
+        throw new Error(body?.message ?? `Search failed (HTTP ${res.status}).`);
       }
       setFound(await res.json());
     } catch (err) {
