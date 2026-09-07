@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Dots } from "@/components/Dots";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -9,6 +9,9 @@ export type Application = {
   id: string;
   vehicleType: string;
   applicationStatus: "pending" | "approved" | "rejected";
+  isOnline: boolean;
+  rating: number;
+  ratingCount: number;
   user: { fullName: string | null; phone: string };
 };
 
@@ -26,6 +29,22 @@ const VEHICLE_COLORS: Record<string, string> = {
   car: "bg-sky-500/15 text-sky-400",
 };
 
+const STATUS_BADGE: Record<Application["applicationStatus"], string> = {
+  pending: "bg-amber-500/15 text-amber-300",
+  approved: "bg-emerald-500/15 text-emerald-400",
+  rejected: "bg-[var(--color-danger)]/15 text-[var(--color-danger)]",
+};
+
+type FilterKey = "all" | "pending" | "approved" | "rejected";
+const FILTERS: { key: FilterKey; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "pending", label: "Pending" },
+  { key: "approved", label: "Approved" },
+  { key: "rejected", label: "Rejected" },
+];
+
+type Action = "approve" | "reject";
+
 export function RunnersList({
   initialApplications,
   apiUrl,
@@ -35,99 +54,165 @@ export function RunnersList({
 }) {
   const supabase = createClient();
   const [applications, setApplications] = useState(initialApplications);
+  const [filter, setFilter] = useState<FilterKey>("pending");
   const [actingId, setActingId] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState<{ id: string; action: "approve" | "reject" } | null>(null);
+  const [confirming, setConfirming] = useState<{ id: string; action: Action } | null>(null);
 
-  const reload = useCallback(async () => {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const res = await fetch(`${apiUrl}/runners/applications?status=pending`, {
-      headers: { Authorization: `Bearer ${session?.access_token}` },
-      cache: "no-store",
-    });
-    if (res.ok) setApplications(await res.json());
-  }, [apiUrl, supabase]);
+  const filtered = useMemo(
+    () => (filter === "all" ? applications : applications.filter((a) => a.applicationStatus === filter)),
+    [applications, filter],
+  );
 
-  async function act(id: string, action: "approve" | "reject") {
+  async function act(id: string, action: Action) {
     setActingId(id);
     const {
       data: { session },
     } = await supabase.auth.getSession();
-    await fetch(`${apiUrl}/runners/applications/${id}/${action}`, {
+    const res = await fetch(`${apiUrl}/runners/applications/${id}/${action}`, {
       method: "PATCH",
       headers: { Authorization: `Bearer ${session?.access_token}` },
     });
-    await reload();
+    if (res.ok) {
+      const updated = await res.json();
+      setApplications((prev) => prev.map((a) => (a.id === id ? { ...a, ...updated } : a)));
+    }
     setActingId(null);
     setConfirming(null);
   }
 
-  if (applications.length === 0) {
-    return <p className="text-white/60">No pending applications.</p>;
-  }
+  const confirmCopy: Record<Action, { title: string; message: string; label: string; danger: boolean }> = {
+    approve: {
+      title: "Approve this runner?",
+      message: "They'll be able to accept errands immediately.",
+      label: "Approve",
+      danger: false,
+    },
+    reject: {
+      title:
+        confirming && applications.find((a) => a.id === confirming.id)?.applicationStatus === "approved"
+          ? "Revoke this runner's access?"
+          : "Reject this application?",
+      message:
+        confirming && applications.find((a) => a.id === confirming.id)?.applicationStatus === "approved"
+          ? "They'll immediately lose the ability to accept new errands."
+          : "This can't be undone — they'd need to re-apply.",
+      label:
+        confirming && applications.find((a) => a.id === confirming.id)?.applicationStatus === "approved"
+          ? "Revoke"
+          : "Reject",
+      danger: true,
+    },
+  };
 
   return (
     <>
-      <div className="space-y-3">
-        {applications.map((app) => {
-          const busy = actingId === app.id;
-          return (
-            <div
-              key={app.id}
-              className="flex items-center gap-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3 transition-colors hover:bg-white/[0.08]"
-            >
-              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[var(--color-amber)] font-bold text-[var(--color-navy)]">
-                {(app.user.fullName ?? app.user.phone)[0]?.toUpperCase()}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium text-white">{app.user.fullName ?? "Unnamed"}</p>
-                <p className="truncate text-sm text-white/60">{app.user.phone}</p>
-              </div>
-              <span
-                className={`flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-                  VEHICLE_COLORS[app.vehicleType] ?? "bg-white/10 text-white/70"
-                }`}
+      <div className="mb-6 flex flex-wrap gap-2">
+        {FILTERS.map((f) => (
+          <button
+            key={f.key}
+            onClick={() => setFilter(f.key)}
+            className={`cursor-pointer rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+              filter === f.key ? "bg-[var(--color-amber)] text-white" : "bg-white/5 text-white/60 hover:bg-white/10"
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {filtered.length === 0 ? (
+        <p className="text-white/60">No runners in this view.</p>
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((app) => {
+            const busy = actingId === app.id;
+            return (
+              <div
+                key={app.id}
+                className="flex flex-wrap items-center gap-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3 transition-colors hover:bg-white/[0.08]"
               >
-                {VEHICLE_LABELS[app.vehicleType] ?? app.vehicleType}
-              </span>
-              <div className="flex flex-shrink-0 items-center gap-2">
-                {busy ? (
-                  <div className="flex w-[100px] items-center justify-center py-1.5 sm:w-[158px]">
-                    <Dots variant="onDark" />
+                <div className="relative flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[var(--color-amber)] font-bold text-[var(--color-navy)]">
+                  {(app.user.fullName ?? app.user.phone)[0]?.toUpperCase()}
+                  {app.applicationStatus === "approved" && (
+                    <span
+                      className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--color-navy-light)] ${
+                        app.isOnline ? "bg-emerald-400" : "bg-white/30"
+                      }`}
+                      title={app.isOnline ? "Online" : "Offline"}
+                    />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-white">{app.user.fullName ?? "Unnamed"}</p>
+                  <p className="truncate text-sm text-white/60">{app.user.phone}</p>
+                </div>
+                {app.applicationStatus === "approved" && (
+                  <div className="flex flex-shrink-0 items-center gap-1 text-sm text-white/70">
+                    <span>★</span>
+                    <span>{app.rating.toFixed(1)}</span>
+                    <span className="text-white/40">({app.ratingCount})</span>
                   </div>
-                ) : (
-                  <>
-                    <button
-                      onClick={() => setConfirming({ id: app.id, action: "approve" })}
-                      className="cursor-pointer rounded-lg bg-[var(--color-amber)] px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-                    >
-                      Approve
-                    </button>
+                )}
+                <span
+                  className={`flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
+                    VEHICLE_COLORS[app.vehicleType] ?? "bg-white/10 text-white/70"
+                  }`}
+                >
+                  {VEHICLE_LABELS[app.vehicleType] ?? app.vehicleType}
+                </span>
+                <span
+                  className={`flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold capitalize ${STATUS_BADGE[app.applicationStatus]}`}
+                >
+                  {app.applicationStatus}
+                </span>
+                <div className="flex flex-shrink-0 items-center gap-2">
+                  {busy ? (
+                    <div className="flex w-[90px] items-center justify-center py-1.5">
+                      <Dots variant="onDark" />
+                    </div>
+                  ) : app.applicationStatus === "pending" ? (
+                    <>
+                      <button
+                        onClick={() => setConfirming({ id: app.id, action: "approve" })}
+                        className="cursor-pointer rounded-lg bg-[var(--color-amber)] px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        onClick={() => setConfirming({ id: app.id, action: "reject" })}
+                        className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:bg-white/5"
+                      >
+                        Reject
+                      </button>
+                    </>
+                  ) : app.applicationStatus === "approved" ? (
                     <button
                       onClick={() => setConfirming({ id: app.id, action: "reject" })}
+                      className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:border-[var(--color-danger)]/40 hover:bg-[var(--color-danger)]/10 hover:text-[var(--color-danger)]"
+                    >
+                      Revoke
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => setConfirming({ id: app.id, action: "approve" })}
                       className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:bg-white/5"
                     >
-                      Reject
+                      Reconsider
                     </button>
-                  </>
-                )}
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirming != null}
-        title={confirming?.action === "approve" ? "Approve this runner?" : "Reject this application?"}
-        message={
-          confirming?.action === "approve"
-            ? "They'll be able to accept errands immediately."
-            : "This can't be undone — they'd need to re-apply."
-        }
-        confirmLabel={confirming?.action === "approve" ? "Approve" : "Reject"}
-        danger={confirming?.action === "reject"}
+        title={confirming ? confirmCopy[confirming.action].title : ""}
+        message={confirming ? confirmCopy[confirming.action].message : ""}
+        confirmLabel={confirming ? confirmCopy[confirming.action].label : ""}
+        danger={confirming ? confirmCopy[confirming.action].danger : false}
         loading={actingId === confirming?.id}
         onConfirm={() => confirming && act(confirming.id, confirming.action)}
         onCancel={() => setConfirming(null)}

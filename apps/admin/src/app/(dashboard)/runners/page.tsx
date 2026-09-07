@@ -9,7 +9,7 @@ async function getApplications(): Promise<{ applications: Application[]; error?:
     const {
       data: { session },
     } = await supabase.auth.getSession();
-    const res = await fetch(`${API_URL}/runners/applications?status=pending`, {
+    const res = await fetch(`${API_URL}/runners/applications`, {
       headers: { Authorization: `Bearer ${session?.access_token}` },
       cache: "no-store",
     });
@@ -26,8 +26,8 @@ export default async function RunnersPage() {
   return (
     <main className="p-8 max-w-4xl mx-auto w-full">
       <header className="mb-8">
-        <h1 className="text-2xl font-bold text-white">Runner Applications</h1>
-        <p className="text-white/60">Pending applications awaiting review</p>
+        <h1 className="text-2xl font-bold text-white">Runners</h1>
+        <p className="text-white/60">Every runner who has ever applied</p>
       </header>
 
       {error && (

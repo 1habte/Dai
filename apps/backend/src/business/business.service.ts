@@ -26,7 +26,8 @@ export class BusinessService {
   listApplications(status?: BusinessApplicationStatus) {
     return this.prisma.business.findMany({
       where: status ? { applicationStatus: status } : undefined,
-      include: { owner: true },
+      include: { owner: true, _count: { select: { products: true } } },
+      orderBy: { createdAt: "desc" },
     });
   }
 
