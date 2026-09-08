@@ -29,4 +29,9 @@ export class AddressesController {
   remove(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
     return this.addressesService.remove(id, user.id);
   }
+
+  @Patch(":id/primary")
+  setPrimary(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
+    return this.addressesService.setPrimary(id, user.id);
+  }
 }

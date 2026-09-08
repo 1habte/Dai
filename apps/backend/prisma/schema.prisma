@@ -124,6 +124,10 @@ model SavedAddress {
   fullLabel String
   lat       Float
   lng       Float
+  // The one shown on Home's "Deliver to" bar — decoupled from `label` so
+  // picking a primary doesn't force renaming an address the customer
+  // labeled "Work" to "Home" just to feature it there.
+  isPrimary Boolean  @default(false)
   createdAt DateTime @default(now())
 }
 

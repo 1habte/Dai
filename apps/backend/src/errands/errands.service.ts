@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { PricingService } from "../pricing/pricing.service";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -64,6 +64,8 @@ function generateHandoffCode(): string {
 
 @Injectable()
 export class ErrandsService {
+  private readonly logger = new Logger(ErrandsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly pricingService: PricingService,
@@ -245,6 +247,14 @@ export class ErrandsService {
   async cancel(errandId: string, customerId: string) {
     const errand = await this.findOne(errandId);
     if (errand.customerId !== customerId) {
+      // Temporary diagnostic — a real production account has hit this
+      // rejection repeatedly on an errand the database confirms it owns.
+      // Logging the actual mismatched ids on the next occurrence is the only
+      // way to tell whether the token's sub, the errand's stored customerId,
+      // or something else entirely is the surprise here.
+      this.logger.warn(
+        `cancel() ownership mismatch — errand ${errandId} owned by ${errand.customerId}, request from ${customerId}`,
+      );
       throw new ForbiddenException("You can only cancel your own errands");
     }
     if (!this.CANCELLABLE_STATUSES.includes(errand.status)) {
@@ -257,9 +267,13 @@ export class ErrandsService {
   async removeFromHistory(errandId: string, customerId: string) {
     const errand = await this.findOne(errandId);
     if (errand.customerId !== customerId) {
+      this.logger.warn(
+        `removeFromHistory() ownership mismatch — errand ${errandId} owned by ${errand.customerId}, request from ${customerId}`,
+      );
       throw new ForbiddenException("You can only remove your own errands");
     }
     if (errand.status !== "cancelled") {
+      this.logger.warn(`removeFromHistory() blocked — errand ${errandId} has status "${errand.status}", not cancelled`);
       throw new BadRequestException("Only cancelled orders can be removed");
     }
     await this.prisma.errand.update({
