@@ -145,6 +145,14 @@ export function CustomersClient({ apiUrl }: { apiUrl: string }) {
 
   const isSuspended = found?.suspendedAt != null;
 
+  function closeCustomer() {
+    setFound(null);
+    setHistory(null);
+    setHistoryOpen(false);
+    setLookupError(null);
+    setLocalNumber("");
+  }
+
   return (
     <div className="space-y-6">
       <form onSubmit={search} className="flex flex-col gap-3 sm:flex-row">
@@ -200,14 +208,32 @@ export function CustomersClient({ apiUrl }: { apiUrl: string }) {
                 Joined {formatDate(found.createdAt)} · Wallet {Number(found.walletBalanceEtb).toLocaleString()} ETB
               </p>
             </div>
+            <button
+              onClick={closeCustomer}
+              aria-label="Close"
+              className="flex h-8 w-8 flex-shrink-0 cursor-pointer items-center justify-center rounded-lg text-white/40 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-4 w-4">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
           </div>
 
           <div className="mt-5 flex flex-wrap gap-2 border-t border-white/10 pt-4">
             <button
               onClick={toggleHistory}
-              className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:bg-white/5"
+              className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:bg-white/5"
             >
               {historyOpen ? "Hide order history" : "View order history"}
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                className={`h-3.5 w-3.5 transition-transform ${historyOpen ? "rotate-180" : ""}`}
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+              </svg>
             </button>
             {found.role === "admin" ? (
               <span className="rounded-lg px-3 py-1.5 text-sm text-white/40">
