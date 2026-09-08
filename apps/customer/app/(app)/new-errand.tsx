@@ -588,7 +588,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: 14,
     padding: 14,
-    fontSize: 13,
+    fontSize: 15.5,
     color: COLORS.navy,
     textAlignVertical: "top",
     minHeight: 90,
