@@ -5,6 +5,7 @@
 export const COLORS = {
   navy: "#031B35",
   navyLight: "#0E2C4D",
+  navySoft: "rgba(3,27,53,0.08)",
   amber: "#FE5601",
   amberSoft: "rgba(254,86,1,0.1)",
   amberBorder: "rgba(254,86,1,0.3)",

@@ -1,5 +1,5 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Mapbox, { MapView } from "@rnmapbox/maps";
@@ -71,6 +71,19 @@ export function LocationSearchModal({
   const [cameraCenter, setCameraCenter] = useState<PickedLocation | null>(null);
   const [resolving, setResolving] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // A plain `[cameraCenter.lng, cameraCenter.lat]` literal is a brand-new
+  // array on every render — Mapbox's Camera doesn't do a value-equality
+  // check on centerCoordinate, so it was re-issuing a "fly to" command on
+  // every unrelated re-render this modal did while the user panned (each
+  // pan settle updates `center`/`resolving`, both of which live in this
+  // same component), fighting the user's own gesture and reading as a
+  // flicker. Memoizing on the actual lat/lng keeps the array reference
+  // stable unless the coordinate itself changes.
+  const cameraCoordinate = useMemo<[number, number] | null>(
+    () => (cameraCenter ? [cameraCenter.lng, cameraCenter.lat] : null),
+    [cameraCenter?.lat, cameraCenter?.lng],
+  );
 
   useEffect(() => {
     if (!visible) return;
@@ -214,18 +227,16 @@ export function LocationSearchModal({
                 onMapSettled(lat, lng);
               }}
             >
-              {cameraCenter && (
-                <Mapbox.Camera
-                  centerCoordinate={[cameraCenter.lng, cameraCenter.lat]}
-                  zoomLevel={16}
-                  animationDuration={300}
-                />
+              {cameraCoordinate && (
+                <Mapbox.Camera centerCoordinate={cameraCoordinate} zoomLevel={16} animationDuration={300} />
               )}
             </MapView>
 
             <View pointerEvents="none" style={styles.centerPinWrap}>
               <View style={styles.pinAnchor}>
-                <Ionicons name="location" size={44} color={COLORS.amber} style={styles.pinIcon} />
+                <View style={styles.pinBody}>
+                  <View style={styles.pinHole} />
+                </View>
                 <View style={styles.pinShadow} />
               </View>
             </View>
@@ -326,12 +337,39 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  // A zero-size anchor at the exact screen-center point — pinIcon/pinShadow
-  // are positioned absolutely relative to it so the pin's actual tip (not
-  // its icon glyph's bounding-box center) lines up with that point,
-  // regardless of the icon's own internal padding.
+  // A zero-size anchor at the exact screen-center point — pinBody/pinShadow
+  // are positioned absolutely relative to it so the pin's actual tip lines
+  // up with that point. The teardrop itself is a square with one corner
+  // left sharp, rotated -45deg — a standard, dependency-free way to draw a
+  // map-pin shape (no icon font involved, unlike an Ionicons glyph, which
+  // didn't render here at all).
   pinAnchor: { width: 1, height: 1 },
-  pinIcon: { position: "absolute", left: -22, bottom: -2 },
+  pinBody: {
+    position: "absolute",
+    left: -16,
+    bottom: 2,
+    width: 32,
+    height: 32,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderBottomRightRadius: 16,
+    borderBottomLeftRadius: 0,
+    backgroundColor: COLORS.amber,
+    alignItems: "center",
+    justifyContent: "center",
+    transform: [{ rotate: "-45deg" }],
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3,
+    elevation: 5,
+  },
+  pinHole: {
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: COLORS.white,
+  },
   pinShadow: {
     position: "absolute",
     left: -8,

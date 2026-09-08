@@ -151,29 +151,31 @@ export default function OrdersScreen() {
                   <Text style={styles.cardTitle}>{TYPE_LABELS[item.type] ?? item.type}</Text>
                   <Text style={styles.cardMeta}>{new Date(item.createdAt).toLocaleDateString()}</Text>
                 </View>
-                <View style={[styles.statusBadge, { backgroundColor: statusColor(item.status) }]}>
-                  <Text style={styles.statusBadgeText}>{STATUS_LABELS[item.status] ?? item.status}</Text>
-                </View>
-                {item.status === "cancelled" ? (
-                  removingId === item.id ? (
-                    <View style={styles.removeBtn}>
-                      <LoadingDots size={5} />
-                    </View>
-                  ) : (
-                    <Pressable
-                      style={styles.removeBtn}
-                      hitSlop={8}
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        setRemoveError(null);
-                        setConfirmRemoveId(item.id);
-                      }}
-                    >
-                      <Ionicons name="trash-outline" size={17} color={COLORS.muted} />
-                    </Pressable>
-                  )
+                {removingId === item.id ? (
+                  <View style={styles.removingRow}>
+                    <LoadingDots />
+                  </View>
                 ) : (
-                  <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
+                  <>
+                    <View style={[styles.statusBadge, { backgroundColor: statusColor(item.status) }]}>
+                      <Text style={styles.statusBadgeText}>{STATUS_LABELS[item.status] ?? item.status}</Text>
+                    </View>
+                    {item.status === "cancelled" ? (
+                      <Pressable
+                        style={styles.removeBtn}
+                        hitSlop={8}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          setRemoveError(null);
+                          setConfirmRemoveId(item.id);
+                        }}
+                      >
+                        <Ionicons name="trash-outline" size={17} color={COLORS.muted} />
+                      </Pressable>
+                    ) : (
+                      <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
+                    )}
+                  </>
                 )}
               </Pressable>
             )}
@@ -237,6 +239,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flexShrink: 0,
   },
+  removingRow: { flex: 1, alignItems: "flex-end", justifyContent: "center" },
   removeErrorBanner: {
     flexDirection: "row",
     alignItems: "center",

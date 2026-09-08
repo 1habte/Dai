@@ -24,10 +24,18 @@ import { ScreenHeader } from "../../components/ScreenHeader";
 import { useFadeIn } from "../../hooks/useFadeIn";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 
-function SectionLabel({ icon, children }: { icon: keyof typeof Ionicons.glyphMap; children: ReactNode }) {
+function SectionLabel({
+  icon,
+  size = 13,
+  children,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  size?: number;
+  children: ReactNode;
+}) {
   return (
     <View style={styles.sectionLabelRow}>
-      <Ionicons name={icon} size={13} color={COLORS.amber} />
+      <Ionicons name={icon} size={size} color={COLORS.amber} />
       <Text style={styles.label}>{children}</Text>
     </View>
   );
@@ -280,7 +288,7 @@ export default function NewErrandScreen() {
             </>
           )}
 
-          <SectionLabel icon="chatbubble-ellipses-outline">Tell us what you need</SectionLabel>
+          <SectionLabel icon="chatbubble-ellipses-outline" size={17}>Tell us what you need</SectionLabel>
           <TextInput
             style={[styles.textArea, descFocused && styles.inputFocused]}
             placeholder={selectedOption.hint}
@@ -317,7 +325,7 @@ export default function NewErrandScreen() {
             </>
           )}
 
-          <SectionLabel icon="location-outline">
+          <SectionLabel icon="location-outline" size={17}>
             {requiredCount > 1 || stops.length > requiredCount ? "Locations" : "Location"}
           </SectionLabel>
           <View style={styles.stopList}>
@@ -539,7 +547,7 @@ const styles = StyleSheet.create({
   },
   optionRowLast: { borderBottomWidth: 0 },
   optionRowActive: {
-    backgroundColor: COLORS.amberSoft,
+    backgroundColor: COLORS.navySoft,
     borderLeftWidth: 3,
     borderLeftColor: COLORS.amber,
     paddingLeft: 13,
