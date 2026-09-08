@@ -64,7 +64,7 @@ export default function DeleteAccountScreen() {
           disabled={!canDelete}
         >
           {deleting ? (
-            <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+            <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
           ) : (
             <Text style={styles.buttonText}>Permanently Delete My Account</Text>
           )}

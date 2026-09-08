@@ -207,7 +207,7 @@ export default function NewErrandScreen() {
     >
       <ScreenHeader title={`RUNNR ${pillar.word}`} fallbackHref="/" />
 
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.glowAmber} pointerEvents="none" />
         <View style={styles.glowNavy} pointerEvents="none" />
 
@@ -427,7 +427,7 @@ export default function NewErrandScreen() {
             style={styles.submitButton}
           >
             {loading ? (
-              <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+              <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
             ) : (
               <Text style={[styles.submitButtonText, !canSubmit && styles.submitButtonTextDisabled]}>
                 Confirm & Request
@@ -451,6 +451,7 @@ export default function NewErrandScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
+  scrollArea: { flex: 1 },
   scroll: { padding: 20, paddingBottom: 60 },
   glowAmber: {
     position: "absolute",

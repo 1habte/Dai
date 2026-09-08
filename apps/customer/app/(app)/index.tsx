@@ -161,7 +161,7 @@ export default function HomeScreen() {
         </View>
       </Animated.View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Animated.View style={heroAnim}>
           <HeroCarousel slides={HERO_SLIDES} />
         </Animated.View>
@@ -219,6 +219,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   fixedHeader: { paddingHorizontal: 20, backgroundColor: COLORS.bg },
+  scrollArea: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingBottom: 12 },
   locationBar: {
     flexDirection: "row",

@@ -9,7 +9,7 @@ interface LoadingDotsProps {
   size?: number;
 }
 
-export function LoadingDots({ colors = [NAVY, AMBER, NAVY], size = 12 }: LoadingDotsProps) {
+export function LoadingDots({ colors = [NAVY, AMBER, NAVY], size = 16 }: LoadingDotsProps) {
   const values = useRef(colors.map(() => new Animated.Value(0))).current;
 
   useEffect(() => {
@@ -60,6 +60,9 @@ export function LoadingDots({ colors = [NAVY, AMBER, NAVY], size = 12 }: Loading
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 9 },
+  // minHeight matches a typical button/text line's height so swapping a
+  // label for dots doesn't shrink the container and read as "off-center" —
+  // justifyContent/alignItems then genuinely center the dots inside that.
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, minHeight: 20 },
   dot: {},
 });

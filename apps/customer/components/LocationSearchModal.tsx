@@ -60,6 +60,15 @@ export function LocationSearchModal({
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [locating, setLocating] = useState(false);
   const [center, setCenter] = useState<PickedLocation | null>(null);
+  // The camera only ever gets told to move here — tapping a search result or
+  // "current location" flies it to that spot. Panning the map to fine-adjust
+  // (which keeps the pin fixed at screen-center, per the Yango-style flow)
+  // moves the camera natively through the user's own gesture; re-feeding
+  // that same coordinate straight back into the Camera's controlled prop on
+  // every settle was fighting the gesture mid-pan and causing a visible
+  // flicker, so `center` (which DOES update on every pan) no longer drives
+  // the camera at all — only this does.
+  const [cameraCenter, setCameraCenter] = useState<PickedLocation | null>(null);
   const [resolving, setResolving] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -68,9 +77,11 @@ export function LocationSearchModal({
     if (initialCenter) {
       setPhase("map");
       setCenter(initialCenter);
+      setCameraCenter(initialCenter);
     } else {
       setPhase("search");
       setCenter(null);
+      setCameraCenter(null);
     }
     setQuery("");
     setSuggestions([]);
@@ -89,7 +100,9 @@ export function LocationSearchModal({
   }
 
   function pickSuggestion(s: AddressSuggestion) {
-    setCenter({ lat: s.lat, lng: s.lng, label: s.label });
+    const loc = { lat: s.lat, lng: s.lng, label: s.label };
+    setCenter(loc);
+    setCameraCenter(loc);
     setPhase("map");
   }
 
@@ -98,6 +111,7 @@ export function LocationSearchModal({
     try {
       const loc = await getCurrentLocation();
       setCenter(loc);
+      setCameraCenter(loc);
       setPhase("map");
     } catch {
       // Silently ignored — the search box is still right there as a fallback.
@@ -200,14 +214,20 @@ export function LocationSearchModal({
                 onMapSettled(lat, lng);
               }}
             >
-              {center && (
-                <Mapbox.Camera centerCoordinate={[center.lng, center.lat]} zoomLevel={16} animationDuration={0} />
+              {cameraCenter && (
+                <Mapbox.Camera
+                  centerCoordinate={[cameraCenter.lng, cameraCenter.lat]}
+                  zoomLevel={16}
+                  animationDuration={300}
+                />
               )}
             </MapView>
 
             <View pointerEvents="none" style={styles.centerPinWrap}>
-              <View style={styles.centerPin} />
-              <View style={styles.centerPinStem} />
+              <View style={styles.pinAnchor}>
+                <Ionicons name="location" size={44} color={COLORS.amber} style={styles.pinIcon} />
+                <View style={styles.pinShadow} />
+              </View>
             </View>
 
             <View style={[styles.mapTopBar, { top: insets.top + 10 }]}>
@@ -306,28 +326,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  centerPin: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: COLORS.amber,
-    borderWidth: 3,
-    borderColor: COLORS.white,
-    marginBottom: 34,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 3,
-    elevation: 4,
-  },
-  centerPinStem: {
+  // A zero-size anchor at the exact screen-center point — pinIcon/pinShadow
+  // are positioned absolutely relative to it so the pin's actual tip (not
+  // its icon glyph's bounding-box center) lines up with that point,
+  // regardless of the icon's own internal padding.
+  pinAnchor: { width: 1, height: 1 },
+  pinIcon: { position: "absolute", left: -22, bottom: -2 },
+  pinShadow: {
     position: "absolute",
-    top: "50%",
-    width: 3,
-    height: 16,
-    marginTop: -1,
-    backgroundColor: COLORS.amber,
-    borderRadius: 2,
+    left: -8,
+    bottom: -4,
+    width: 16,
+    height: 6,
+    borderRadius: 8,
+    backgroundColor: "rgba(3,27,53,0.35)",
   },
   mapTopBar: { position: "absolute", left: 16 },
   mapBackButton: {

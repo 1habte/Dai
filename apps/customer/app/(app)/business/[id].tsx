@@ -95,6 +95,7 @@ export default function BusinessDetailScreen() {
         </View>
       ) : (
         <ScrollView
+          style={styles.scrollArea}
           contentContainerStyle={styles.scroll}
           refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
         >
@@ -151,7 +152,7 @@ export default function BusinessDetailScreen() {
           {error && <Text style={styles.footerError}>{error}</Text>}
           <Pressable style={styles.orderButton} onPress={placeOrder} disabled={placing}>
             {placing ? (
-              <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+              <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
             ) : (
               <Text style={styles.orderButtonText}>
                 Place Order ({items.reduce((n, [, q]) => n + q, 0)} items — {total} ETB)
@@ -179,6 +180,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 40 },
   errorText: { color: "#DC2626", fontSize: 13, textAlign: "center" },
+  scrollArea: { flex: 1 },
   scroll: { padding: 20, paddingBottom: 32 },
   description: { color: COLORS.slate, fontSize: 13, marginBottom: 8, lineHeight: 18 },
   addressRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 20 },

@@ -60,7 +60,7 @@ export default function CompleteProfileScreen() {
         disabled={loading || name.trim().length < 2}
       >
         {loading ? (
-          <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+          <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
         ) : (
           <Text style={styles.buttonText}>Continue</Text>
         )}

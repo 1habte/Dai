@@ -83,7 +83,7 @@ export default function ChangePhoneScreen() {
               disabled={loading || localNumber.length < LOCAL_NUMBER_LENGTH}
             >
               {loading ? (
-                <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+                <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
               ) : (
                 <Text style={styles.buttonText}>Send Code</Text>
               )}
@@ -106,7 +106,7 @@ export default function ChangePhoneScreen() {
               disabled={loading || code.length < 6}
             >
               {loading ? (
-                <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+                <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
               ) : (
                 <Text style={styles.buttonText}>Verify</Text>
               )}

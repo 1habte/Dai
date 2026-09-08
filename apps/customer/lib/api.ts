@@ -39,7 +39,12 @@ async function handle<T>(res: Response): Promise<T> {
     })();
     throw new Error(message ?? `API ${res.status}: ${body}`);
   }
-  return res.json() as Promise<T>;
+  // A 204, or a 200 with nothing written to the response body (e.g. a
+  // controller method that returns void), has no JSON to parse — res.json()
+  // throws "Unexpected end of input" on an empty body instead of resolving
+  // to nothing.
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 // A stalled connection (e.g. the backend became unreachable mid-session)

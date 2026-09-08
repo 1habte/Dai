@@ -19,7 +19,7 @@ export default function WalletScreen() {
     <View style={styles.container}>
       <TabHeader title="Wallet" />
 
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll}>
         <Animated.View style={bodyAnim}>
           <LinearGradient
             colors={[COLORS.navy, COLORS.navyLight]}
@@ -67,6 +67,7 @@ export default function WalletScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
+  scrollArea: { flex: 1 },
   scroll: { padding: 20, paddingBottom: 20 },
   balanceCard: {
     borderRadius: RADIUS.lg + 2,

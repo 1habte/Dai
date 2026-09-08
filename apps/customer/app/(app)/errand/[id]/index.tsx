@@ -403,7 +403,7 @@ export default function ErrandTrackingScreen() {
                     disabled={submitting}
                   >
                     {submitting ? (
-                      <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+                      <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
                     ) : (
                       <Text style={styles.receiptApproveText}>Approve</Text>
                     )}
@@ -446,7 +446,7 @@ export default function ErrandTrackingScreen() {
                     disabled={ratingDraft === 0 || submitting}
                   >
                     {submitting ? (
-                      <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+                      <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
                     ) : (
                       <Text style={styles.submitRatingText}>Submit Rating</Text>
                     )}

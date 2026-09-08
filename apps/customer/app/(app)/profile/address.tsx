@@ -213,25 +213,27 @@ export default function AddressBookScreen() {
             )}
 
             <View style={styles.labelButtonRow}>
-              <Pressable
-                style={styles.labelCancelBtn}
-                onPress={() => {
-                  setPendingLocation(null);
-                  setEditingId(null);
-                }}
-              >
-                <Text style={styles.labelCancelText}>Cancel</Text>
-              </Pressable>
+              {!saving && (
+                <Pressable
+                  style={styles.labelCancelBtn}
+                  onPress={() => {
+                    setPendingLocation(null);
+                    setEditingId(null);
+                  }}
+                >
+                  <Text style={styles.labelCancelText}>Cancel</Text>
+                </Pressable>
+              )}
               <Pressable
                 style={[
                   styles.labelSaveBtn,
-                  (saving || (labelChoice === "Other" && !customLabel.trim())) && styles.labelSaveBtnDisabled,
+                  labelChoice === "Other" && !customLabel.trim() && styles.labelSaveBtnDisabled,
                 ]}
                 onPress={saveAddress}
                 disabled={saving || (labelChoice === "Other" && !customLabel.trim())}
               >
                 {saving ? (
-                  <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+                  <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
                 ) : (
                   <Text style={styles.labelSaveText}>Save</Text>
                 )}
