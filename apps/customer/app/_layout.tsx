@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { BackHandler, Platform, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { AppState, BackHandler, Platform, StyleSheet, View, type AppStateStatus } from "react-native";
 import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
@@ -121,6 +121,21 @@ function RootNavigator() {
     });
     return () => sub.remove();
   }, []);
+
+  // Reopening from the background always lands back on Home, regardless of
+  // which screen was left on top — a deliberate product choice, not the
+  // usual "resume exactly where you left off" mobile default.
+  const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+  useEffect(() => {
+    if (!session || !profile?.fullName) return;
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (appStateRef.current.match(/inactive|background/) && nextState === "active") {
+        router.replace("/");
+      }
+      appStateRef.current = nextState;
+    });
+    return () => sub.remove();
+  }, [session, profile?.fullName]);
 
   // The brand splash plays for a fixed, unchanging duration (minBootPassed +
   // fonts) regardless of how the data fetch is going; once that's done, a
