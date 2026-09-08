@@ -86,14 +86,14 @@ export const PILLARS: Pillar[] = [
       {
         label: "Queue Holding",
         type: "queue_holding",
-        hint: "e.g. Stand in line at the American embassy",
+        hint: "Stand in line at the American embassy",
         stops: [{ kind: "service_location", prompt: "Where should we queue?" }],
         image: require("../assets/queue_line.jpg"),
       },
       {
         label: "Document Copy & Delivery",
         type: "document_service",
-        hint: "e.g. Print and bind 20 pages, deliver to my office",
+        hint: "Print and bind 20 pages, deliver to my office",
         stops: [
           { kind: "pickup", prompt: "Pick up documents from" },
           { kind: "dropoff", prompt: "Deliver copies to" },
@@ -103,7 +103,7 @@ export const PILLARS: Pillar[] = [
       {
         label: "Shoe Polishing",
         type: "service_dropoff",
-        hint: "e.g. Pick up my black shoes, get them polished",
+        hint: "Pick up my black shoes, get them polished",
         stops: [
           { kind: "pickup", prompt: "Pick up shoes from" },
           { kind: "dropoff", prompt: "Deliver back to" },
@@ -131,7 +131,7 @@ export const PILLARS: Pillar[] = [
       {
         label: "Unlisted Market Item",
         type: "custom_procurement",
-        hint: "e.g. Berbere spice mix from Merkato",
+        hint: "Berbere spice mix from Merkato",
         stops: [
           { kind: "pickup", prompt: "Buy from (leave blank if you don't mind where)", optional: true },
           { kind: "dropoff", prompt: "Deliver to" },
@@ -141,7 +141,7 @@ export const PILLARS: Pillar[] = [
       {
         label: "Informal Shop or Pharmacy",
         type: "custom_procurement",
-        hint: "e.g. A specific medicine from a local pharmacy",
+        hint: "A specific medicine from a local pharmacy",
         stops: [
           { kind: "pickup", prompt: "Buy from (leave blank if you don't mind where)", optional: true },
           { kind: "dropoff", prompt: "Deliver to" },
@@ -151,7 +151,7 @@ export const PILLARS: Pillar[] = [
       {
         label: "Buy Gifts & Deliver",
         type: "custom_procurement",
-        hint: "e.g. A birthday gift for my sister in Bole",
+        hint: "A birthday gift for my sister in Bole",
         stops: [
           { kind: "pickup", prompt: "Buy from (leave blank if you don't mind where)", optional: true },
           { kind: "dropoff", prompt: "Deliver to" },
@@ -181,7 +181,7 @@ export const PILLARS: Pillar[] = [
       {
         label: "Send a Parcel",
         type: "parcel_transport",
-        hint: "e.g. Deliver keys to my friend in Bole",
+        hint: "Deliver keys to my friend in Bole",
         stops: [
           { kind: "pickup", prompt: "Pick up from" },
           { kind: "dropoff", prompt: "Deliver to" },
@@ -192,7 +192,7 @@ export const PILLARS: Pillar[] = [
       {
         label: "Forgotten Item",
         type: "forgotten_essentials",
-        hint: "e.g. My keys from home",
+        hint: "My keys from home",
         stops: [
           { kind: "pickup", prompt: "Item is at" },
           { kind: "dropoff", prompt: "Deliver to" },

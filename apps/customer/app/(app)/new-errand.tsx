@@ -259,7 +259,12 @@ export default function NewErrandScreen() {
                       {option.image ? (
                         <Image source={option.image} style={styles.optionThumb} resizeMode="cover" />
                       ) : (
-                        <View style={styles.optionThumbFallback}>
+                        <View
+                          style={[
+                            styles.optionThumbFallback,
+                            option.fallback === "cart" && styles.optionThumbMilky,
+                          ]}
+                        >
                           {option.fallback === "dots" ? (
                             <Ionicons name="ellipsis-horizontal" size={24} color={COLORS.amber} />
                           ) : option.fallback === "cart" ? (
@@ -543,6 +548,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.navySoft,
     borderLeftWidth: 3,
     borderLeftColor: COLORS.amber,
+    borderBottomWidth: 0,
     paddingLeft: 13,
   },
   optionThumb: {
@@ -562,6 +568,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
+  },
+  optionThumbMilky: {
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   optionTextCol: { flex: 1 },
   optionLabel: { color: COLORS.navy, fontSize: 13.5, fontFamily: FONT.semibold },

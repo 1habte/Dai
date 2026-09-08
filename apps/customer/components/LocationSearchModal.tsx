@@ -7,6 +7,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getCurrentLocation, reverseGeocode } from "../lib/location";
 import { autocompleteAddress, AddressSuggestion } from "../lib/mapboxSearch";
 import { LoadingDots } from "./LoadingDots";
+import { MapPinIcon } from "./icons/MapPinIcon";
+
+const PIN_SIZE = 36;
 
 export interface PickedLocation {
   lat: number;
@@ -253,10 +256,9 @@ export function LocationSearchModal({
 
             <View pointerEvents="none" style={styles.centerPinWrap}>
               <View style={styles.pinAnchor}>
-                <View style={styles.pinCircle}>
-                  <View style={styles.pinHole} />
+                <View style={styles.pinIconWrap}>
+                  <MapPinIcon size={PIN_SIZE} color={COLORS.amber} holeColor={COLORS.white} />
                 </View>
-                <View style={styles.pinPointer} />
               </View>
             </View>
 
@@ -356,47 +358,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  // A zero-size anchor at the exact screen-center point — pinCircle/
-  // pinPointer are positioned absolutely relative to it so the pin's actual
-  // tip lines up with that point. Circle-plus-downward-triangle instead of
-  // a rotated square: taller/more elongated (an actual pin silhouette
-  // instead of reading as "just a circle"), and each piece's size is
-  // trivial to reason about independently.
+  // A zero-size anchor at the exact screen-center point — the pin icon is
+  // positioned absolutely relative to it so the marker's actual tip (not
+  // the icon's own bounding box) lines up with that point.
   pinAnchor: { width: 1, height: 1 },
-  pinCircle: {
+  pinIconWrap: {
     position: "absolute",
-    left: -14,
-    bottom: 9,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: COLORS.amber,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3,
-    elevation: 5,
-  },
-  pinHole: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: COLORS.white,
-  },
-  pinPointer: {
-    position: "absolute",
-    left: -6,
-    bottom: 0,
-    width: 0,
-    height: 0,
-    borderLeftWidth: 6,
-    borderRightWidth: 6,
-    borderTopWidth: 9,
-    borderLeftColor: "transparent",
-    borderRightColor: "transparent",
-    borderTopColor: COLORS.amber,
+    left: -PIN_SIZE / 2,
+    bottom: -(PIN_SIZE * 2) / 24,
   },
   mapTopBar: { position: "absolute", left: 16 },
   mapBackButton: {

@@ -38,7 +38,7 @@ export default function ErrandConfirmedScreen() {
       <Text style={styles.subtitle}>We&apos;re on it.</Text>
 
       <View style={styles.messageBox}>
-        <Ionicons name="cube-outline" size={22} color={COLORS.navy} />
+        <Ionicons name="bicycle-outline" size={22} color={COLORS.navy} />
         <Text style={styles.messageText}>
           We&apos;re finding you a trusted envoy to get your item and deliver it soon.
         </Text>
