@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ErrandType, PILLARS, StopKind, createErrand } from "../../lib/errands";
 import { listAddresses, SavedAddress } from "../../lib/addresses";
 import { LocationSearchModal, PickedLocation } from "../../components/LocationSearchModal";
+import { CartIcon } from "../../components/icons/CartIcon";
 import { LoadingDots } from "../../components/LoadingDots";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { useFadeIn } from "../../hooks/useFadeIn";
@@ -209,12 +210,10 @@ export default function NewErrandScreen() {
     selectedOption.allowExtraStops || (selectedOption.supportsTripTypes && tripType === "multi_stop");
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-    >
+    <View style={styles.container}>
       <ScreenHeader title={`RUNNR ${pillar.word}`} fallbackHref="/" />
 
+      <KeyboardAvoidingView style={styles.scrollArea} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.glowAmber} pointerEvents="none" />
         <View style={styles.glowNavy} pointerEvents="none" />
@@ -233,9 +232,6 @@ export default function NewErrandScreen() {
               locations={[0, 0.5, 1]}
               style={styles.bannerOverlay}
             >
-              <View style={styles.bannerIconBadge}>
-                <Ionicons name={pillar.icon} size={16} color={COLORS.navy} />
-              </View>
               <Text style={styles.bannerWord}>RUNNR {pillar.word}</Text>
               <Text style={styles.bannerTagline}>{pillar.tagline}</Text>
             </LinearGradient>
@@ -264,7 +260,13 @@ export default function NewErrandScreen() {
                         <Image source={option.image} style={styles.optionThumb} resizeMode="cover" />
                       ) : (
                         <View style={styles.optionThumbFallback}>
-                          <Ionicons name={pillar.icon} size={20} color={COLORS.amber} />
+                          {option.fallback === "dots" ? (
+                            <Ionicons name="ellipsis-horizontal" size={24} color={COLORS.amber} />
+                          ) : option.fallback === "cart" ? (
+                            <CartIcon size={24} bodyColor={COLORS.navy} wheelColor={COLORS.amber} />
+                          ) : (
+                            <Ionicons name={pillar.icon} size={20} color={COLORS.amber} />
+                          )}
                         </View>
                       )}
                       <View style={styles.optionTextCol}>
@@ -291,7 +293,6 @@ export default function NewErrandScreen() {
           <SectionLabel icon="chatbubble-ellipses-outline" size={17}>Tell us what you need</SectionLabel>
           <TextInput
             style={[styles.textArea, descFocused && styles.inputFocused]}
-            placeholder={selectedOption.hint}
             placeholderTextColor="#9AA6B2"
             multiline
             numberOfLines={4}
@@ -409,7 +410,7 @@ export default function NewErrandScreen() {
 
           {pillar.key !== "send" && (
             <>
-              <SectionLabel icon="cash-outline">Max budget for the item (optional)</SectionLabel>
+              <SectionLabel icon="logo-usd">Max budget for the item (optional)</SectionLabel>
               <TextInput
                 style={[styles.input, budgetFocused && styles.inputFocused]}
                 placeholderTextColor="#9AA6B2"
@@ -425,6 +426,7 @@ export default function NewErrandScreen() {
           {error && <Text style={styles.error}>{error}</Text>}
         </Animated.View>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       <View style={[styles.footer, { paddingBottom: 20 + insets.bottom }]}>
         <Pressable onPress={submit} disabled={!canSubmit} style={({ pressed }) => pressed && styles.pressedDim}>
@@ -453,7 +455,7 @@ export default function NewErrandScreen() {
         onCancel={() => setPickingIndex(null)}
         onConfirm={onLocationPicked}
       />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -508,15 +510,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingTop: 34,
     paddingBottom: 16,
-  },
-  bannerIconBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    backgroundColor: COLORS.amber,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 8,
   },
   bannerWord: { color: COLORS.white, fontSize: 19, fontFamily: FONT.extrabold, letterSpacing: 0.2 },
   bannerTagline: { color: "rgba(255,255,255,0.85)", fontSize: 12.5, fontFamily: FONT.semibold, marginTop: 3 },

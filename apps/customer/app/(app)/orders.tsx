@@ -1,6 +1,16 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../lib/theme";
 import { useCallback, useState } from "react";
-import { Animated, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import {
+  Animated,
+  FlatList,
+  Image,
+  type ImageSourcePropType,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { BottomNav } from "../../components/BottomNav";
@@ -54,6 +64,22 @@ const TYPE_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   service_dropoff: "sparkles-outline",
   multi_stop: "git-branch-outline",
   business_order: "storefront-outline",
+};
+
+// The same real photography used on New Errand's own option list — an
+// errand only ever stores its type, not which specific option (of possibly
+// several sharing that type) was picked, so this is one representative
+// image per type rather than a 1:1 match to every option's own art.
+// Types with no natural single photo (a freeform multi-stop task, or a
+// business's own order, which isn't tied to any pillar's imagery) keep the
+// plain icon badge instead.
+const TYPE_IMAGES: Partial<Record<string, ImageSourcePropType>> = {
+  custom_procurement: require("../../assets/market_place.jpg"),
+  forgotten_essentials: require("../../assets/keyandid.jpg"),
+  parcel_transport: require("../../assets/package.png"),
+  document_service: require("../../assets/document.jpg"),
+  queue_holding: require("../../assets/queue_line.jpg"),
+  service_dropoff: require("../../assets/shoes.jpg"),
 };
 
 export default function OrdersScreen() {
@@ -144,16 +170,20 @@ export default function OrdersScreen() {
                 style={styles.card}
                 onPress={() => router.push({ pathname: "/errand/[id]", params: { id: item.id } })}
               >
-                <View style={styles.cardIconWrap}>
-                  <Ionicons name={TYPE_ICONS[item.type] ?? "cube-outline"} size={20} color={COLORS.navy} />
-                </View>
+                {TYPE_IMAGES[item.type] ? (
+                  <Image source={TYPE_IMAGES[item.type]} style={styles.cardThumb} />
+                ) : (
+                  <View style={styles.cardIconWrap}>
+                    <Ionicons name={TYPE_ICONS[item.type] ?? "cube-outline"} size={20} color={COLORS.navy} />
+                  </View>
+                )}
                 <View style={styles.cardTextCol}>
                   <Text style={styles.cardTitle}>{TYPE_LABELS[item.type] ?? item.type}</Text>
                   <Text style={styles.cardMeta}>{new Date(item.createdAt).toLocaleDateString()}</Text>
                 </View>
                 {removingId === item.id ? (
                   <View style={styles.removingRow}>
-                    <LoadingDots />
+                    <LoadingDots size={9} />
                   </View>
                 ) : (
                   <>
@@ -220,6 +250,12 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
+  },
+  cardThumb: {
+    width: 42,
+    height: 42,
+    borderRadius: RADIUS.md,
     flexShrink: 0,
   },
   cardTextCol: { flex: 1 },

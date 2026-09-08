@@ -1,5 +1,5 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Mapbox, { MapView } from "@rnmapbox/maps";
@@ -133,7 +133,12 @@ export function LocationSearchModal({
     }
   }
 
-  async function onMapSettled(lat: number, lng: number) {
+  // Stable across renders (was a fresh inline arrow function passed straight
+  // to onRegionDidChange before) — MapView treating a new event-handler
+  // reference as a prop change on every render was a second, independent
+  // source of the map re-settling/flickering, on top of the Camera-array
+  // issue fixed above.
+  const onMapSettled = useCallback(async (lat: number, lng: number) => {
     setCenter((prev) => (prev ? { ...prev, lat, lng } : { lat, lng, label: "" }));
     setResolving(true);
     try {
@@ -142,7 +147,23 @@ export function LocationSearchModal({
     } finally {
       setResolving(false);
     }
-  }
+  }, []);
+
+  const onRegionDidChange = useCallback(
+    (feature: { geometry: { coordinates: number[] } }) => {
+      const [lng, lat] = feature.geometry.coordinates;
+      onMapSettled(lat, lng);
+    },
+    [onMapSettled],
+  );
+
+  // Tapping anywhere on the map flies the (screen-center-fixed) pin's camera
+  // straight to that point — panning to fine-adjust from there still works
+  // exactly as before.
+  const onMapPress = useCallback((feature: { geometry: { coordinates: number[] } }) => {
+    const [lng, lat] = feature.geometry.coordinates;
+    setCameraCenter({ lat, lng, label: "" });
+  }, []);
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onCancel} statusBarTranslucent>
@@ -222,10 +243,8 @@ export function LocationSearchModal({
               compassEnabled={false}
               attributionEnabled={false}
               logoEnabled={false}
-              onRegionDidChange={(feature) => {
-                const [lng, lat] = feature.geometry.coordinates;
-                onMapSettled(lat, lng);
-              }}
+              onRegionDidChange={onRegionDidChange}
+              onPress={onMapPress}
             >
               {cameraCoordinate && (
                 <Mapbox.Camera centerCoordinate={cameraCoordinate} zoomLevel={16} animationDuration={300} />
@@ -234,10 +253,10 @@ export function LocationSearchModal({
 
             <View pointerEvents="none" style={styles.centerPinWrap}>
               <View style={styles.pinAnchor}>
-                <View style={styles.pinBody}>
+                <View style={styles.pinCircle}>
                   <View style={styles.pinHole} />
                 </View>
-                <View style={styles.pinShadow} />
+                <View style={styles.pinPointer} />
               </View>
             </View>
 
@@ -337,27 +356,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  // A zero-size anchor at the exact screen-center point — pinBody/pinShadow
-  // are positioned absolutely relative to it so the pin's actual tip lines
-  // up with that point. The teardrop itself is a square with one corner
-  // left sharp, rotated -45deg — a standard, dependency-free way to draw a
-  // map-pin shape (no icon font involved, unlike an Ionicons glyph, which
-  // didn't render here at all).
+  // A zero-size anchor at the exact screen-center point — pinCircle/
+  // pinPointer are positioned absolutely relative to it so the pin's actual
+  // tip lines up with that point. Circle-plus-downward-triangle instead of
+  // a rotated square: taller/more elongated (an actual pin silhouette
+  // instead of reading as "just a circle"), and each piece's size is
+  // trivial to reason about independently.
   pinAnchor: { width: 1, height: 1 },
-  pinBody: {
+  pinCircle: {
     position: "absolute",
-    left: -16,
-    bottom: 2,
-    width: 32,
-    height: 32,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    borderBottomRightRadius: 16,
-    borderBottomLeftRadius: 0,
+    left: -14,
+    bottom: 9,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: COLORS.amber,
     alignItems: "center",
     justifyContent: "center",
-    transform: [{ rotate: "-45deg" }],
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
@@ -365,19 +380,23 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   pinHole: {
-    width: 11,
-    height: 11,
-    borderRadius: 6,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
     backgroundColor: COLORS.white,
   },
-  pinShadow: {
+  pinPointer: {
     position: "absolute",
-    left: -8,
-    bottom: -4,
-    width: 16,
-    height: 6,
-    borderRadius: 8,
-    backgroundColor: "rgba(3,27,53,0.35)",
+    left: -6,
+    bottom: 0,
+    width: 0,
+    height: 0,
+    borderLeftWidth: 6,
+    borderRightWidth: 6,
+    borderTopWidth: 9,
+    borderLeftColor: "transparent",
+    borderRightColor: "transparent",
+    borderTopColor: COLORS.amber,
   },
   mapTopBar: { position: "absolute", left: 16 },
   mapBackButton: {

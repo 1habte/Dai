@@ -30,7 +30,10 @@ export async function getCurrentLocation(): Promise<LocationResult> {
 
   const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
   const { latitude: lat, longitude: lng } = position.coords;
-  const label = (await reverseGeocodeLabel(lat, lng)) ?? `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  // A raw coordinate string ("9.00000, 38.76350") used to be the fallback
+  // here — it reads as a flash of stray digits/zeros when the on-device
+  // geocoder briefly returns nothing before a retry succeeds.
+  const label = (await reverseGeocodeLabel(lat, lng)) ?? "Selected location";
   return { lat, lng, label };
 }
 
@@ -38,6 +41,9 @@ export async function getCurrentLocation(): Promise<LocationResult> {
 // on-device geocoder as getCurrentLocation, just not tied to the device's
 // own position.
 export async function reverseGeocode(lat: number, lng: number): Promise<LocationResult> {
-  const label = (await reverseGeocodeLabel(lat, lng)) ?? `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  // A raw coordinate string ("9.00000, 38.76350") used to be the fallback
+  // here — it reads as a flash of stray digits/zeros when the on-device
+  // geocoder briefly returns nothing before a retry succeeds.
+  const label = (await reverseGeocodeLabel(lat, lng)) ?? "Selected location";
   return { lat, lng, label };
 }

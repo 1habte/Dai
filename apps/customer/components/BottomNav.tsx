@@ -16,13 +16,16 @@ const ROUTES = {
 export function BottomNav({ active }: { active: Tab }) {
   const insets = useSafeAreaInsets();
 
-  // Real back-stack semantics: switching tabs pushes, so the hardware back
-  // button steps back through your actual navigation history (tab switches
-  // included) instead of always jumping to Home. The root layout's own
-  // back handler exits the app once there's nothing left to pop.
+  // Home is the only screen that ever sits below another tab in the stack —
+  // switching tabs first collapses back to Home (dropping any tab-to-tab
+  // history that would otherwise make back step through every tab you've
+  // visited) and then pushes the target on top of it. So back from any tab
+  // always lands on Home in one step, and back from Home exits the app (the
+  // root layout's own back handler does that once there's nothing to pop).
   function go(tab: Tab) {
     if (tab === active) return;
-    router.push(ROUTES[tab]);
+    if (router.canDismiss()) router.dismissTo("/");
+    if (tab !== "home") router.push(ROUTES[tab]);
   }
 
   return (

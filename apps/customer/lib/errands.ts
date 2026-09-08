@@ -44,6 +44,11 @@ export interface PillarOption {
   // Real branded artwork for this option's row on New Errand. Falls back to
   // a plain Ionicons badge when none is supplied.
   image?: ImageSourcePropType;
+  // Overrides the fallback badge shown when `image` is absent, for options
+  // that need something more specific than the pillar's own icon — a "more
+  // options" glyph for an open-ended task, or the two-tone cart for an
+  // unlisted shopping request.
+  fallback?: "dots" | "cart";
 }
 
 export interface Pillar {
@@ -111,6 +116,7 @@ export const PILLARS: Pillar[] = [
         hint: "Describe the task",
         stops: [{ kind: "service_location", prompt: "Starting location" }],
         allowExtraStops: true,
+        fallback: "dots",
       },
     ],
   },
@@ -160,6 +166,7 @@ export const PILLARS: Pillar[] = [
           { kind: "pickup", prompt: "Buy from (leave blank if you don't mind where)", optional: true },
           { kind: "dropoff", prompt: "Deliver to" },
         ],
+        fallback: "cart",
       },
     ],
   },
