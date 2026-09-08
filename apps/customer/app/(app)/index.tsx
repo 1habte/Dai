@@ -1,8 +1,8 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../lib/theme";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../components/BottomNav";
 import { HeroCarousel, type HeroSlide } from "../../components/HeroCarousel";
@@ -113,15 +113,26 @@ export default function HomeScreen() {
     listBusinesses()
       .then(setBusinesses)
       .catch(() => setBusinesses([]));
-    listAddresses()
-      .then((addresses) => {
-        const home = addresses.find((a) => a.label.toLowerCase() === "home") ?? addresses[0];
-        if (home) setPrimaryAddress(home.fullLabel);
-      })
-      .catch(() => {
-        // No saved addresses yet — the placeholder text covers this.
-      });
   }, []);
+
+  // Re-fetches on every focus (not just on mount) so picking a new primary
+  // address on the Saved Addresses screen shows up here the moment you come
+  // back, rather than only after a full app restart.
+  useFocusEffect(
+    useCallback(() => {
+      listAddresses()
+        .then((addresses) => {
+          const primary =
+            addresses.find((a) => a.isPrimary) ??
+            addresses.find((a) => a.label.toLowerCase() === "home") ??
+            addresses[0];
+          setPrimaryAddress(primary?.fullLabel ?? null);
+        })
+        .catch(() => {
+          // No saved addresses yet — the placeholder text covers this.
+        });
+    }, []),
+  );
 
   function runSearch() {
     if (!query.trim()) return;

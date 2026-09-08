@@ -6,6 +6,7 @@ export interface SavedAddress {
   fullLabel: string;
   lat: number;
   lng: number;
+  isPrimary: boolean;
   createdAt: string;
 }
 
@@ -30,4 +31,8 @@ export function updateAddress(id: string, input: SaveAddressInput) {
 
 export async function deleteAddress(id: string) {
   await apiDelete(`/addresses/${id}`);
+}
+
+export function setPrimaryAddress(id: string) {
+  return apiPatch<SavedAddress>(`/addresses/${id}/primary`, {});
 }

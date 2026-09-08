@@ -8,6 +8,7 @@ import {
   createAddress,
   deleteAddress,
   listAddresses,
+  setPrimaryAddress,
   updateAddress,
 } from "../../../lib/addresses";
 import { LocationSearchModal, PickedLocation } from "../../../components/LocationSearchModal";
@@ -42,6 +43,7 @@ export default function AddressBookScreen() {
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [settingPrimaryId, setSettingPrimaryId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -118,6 +120,19 @@ export default function AddressBookScreen() {
     }
   }
 
+  async function selectPrimary(address: SavedAddress) {
+    if (address.isPrimary || settingPrimaryId) return;
+    setSettingPrimaryId(address.id);
+    try {
+      await setPrimaryAddress(address.id);
+      setAddresses((prev) => prev.map((a) => ({ ...a, isPrimary: a.id === address.id })));
+    } catch (err) {
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not update your primary address"));
+    } finally {
+      setSettingPrimaryId(null);
+    }
+  }
+
   return (
     <View style={styles.container}>
       <ScreenHeader title="Saved Addresses" />
@@ -137,33 +152,55 @@ export default function AddressBookScreen() {
               subtitle="Add your home, work, or any place you send errands to often."
             />
           ) : (
-            <View style={styles.list}>
-              {addresses.map((a) => (
-                <View key={a.id} style={styles.card}>
-                  <View style={styles.iconWrap}>
-                    <Ionicons name={iconForLabel(a.label)} size={18} color={COLORS.amber} />
-                  </View>
-                  <View style={styles.cardTextCol}>
-                    <Text style={styles.cardLabel}>{a.label}</Text>
-                    <Text style={styles.cardFullLabel} numberOfLines={2}>
-                      {a.fullLabel}
-                    </Text>
-                  </View>
-                  {deletingId === a.id ? (
-                    <LoadingDots size={5} />
-                  ) : (
-                    <View style={styles.cardActions}>
-                      <Pressable onPress={() => openEdit(a)} hitSlop={8}>
-                        <Ionicons name="pencil-outline" size={17} color={COLORS.slate} />
-                      </Pressable>
-                      <Pressable onPress={() => setConfirmDeleteId(a.id)} hitSlop={8}>
-                        <Ionicons name="trash-outline" size={17} color={COLORS.muted} />
-                      </Pressable>
+            <>
+              <Text style={styles.hint}>Tap an address to use it as Home's quick address.</Text>
+              <View style={styles.list}>
+                {addresses.map((a) => (
+                  <Pressable
+                    key={a.id}
+                    style={[styles.card, a.isPrimary && styles.cardPrimary]}
+                    onPress={() => selectPrimary(a)}
+                  >
+                    <View style={[styles.iconWrap, a.isPrimary && styles.iconWrapPrimary]}>
+                      <Ionicons name={iconForLabel(a.label)} size={18} color={a.isPrimary ? COLORS.white : COLORS.amber} />
                     </View>
-                  )}
-                </View>
-              ))}
-            </View>
+                    <View style={styles.cardTextCol}>
+                      <View style={styles.cardLabelRow}>
+                        <Text style={styles.cardLabel}>{a.label}</Text>
+                        {a.isPrimary && <Text style={styles.primaryBadge}>PRIMARY</Text>}
+                      </View>
+                      <Text style={styles.cardFullLabel} numberOfLines={2}>
+                        {a.fullLabel}
+                      </Text>
+                    </View>
+                    {deletingId === a.id || settingPrimaryId === a.id ? (
+                      <LoadingDots size={5} />
+                    ) : (
+                      <View style={styles.cardActions}>
+                        <Pressable
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            openEdit(a);
+                          }}
+                          hitSlop={8}
+                        >
+                          <Ionicons name="pencil-outline" size={17} color={COLORS.slate} />
+                        </Pressable>
+                        <Pressable
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            setConfirmDeleteId(a.id);
+                          }}
+                          hitSlop={8}
+                        >
+                          <Ionicons name="trash-outline" size={17} color={COLORS.muted} />
+                        </Pressable>
+                      </View>
+                    )}
+                  </Pressable>
+                ))}
+              </View>
+            </>
           )}
 
           <Pressable style={styles.addButton} onPress={openAdd}>
@@ -262,6 +299,7 @@ const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   scroll: { padding: 20 },
   error: { color: COLORS.red, fontSize: 13, marginBottom: 12 },
+  hint: { color: COLORS.slate, fontSize: 12, marginBottom: 12 },
   list: { gap: 12, marginBottom: 16 },
   card: {
     flexDirection: "row",
@@ -270,8 +308,11 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
     borderRadius: RADIUS.lg,
     padding: 14,
+    borderWidth: 1.5,
+    borderColor: "transparent",
     ...SHADOW.card,
   },
+  cardPrimary: { borderColor: COLORS.amber },
   iconWrap: {
     width: 40,
     height: 40,
@@ -281,8 +322,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flexShrink: 0,
   },
+  iconWrapPrimary: { backgroundColor: COLORS.amber },
   cardTextCol: { flex: 1 },
+  cardLabelRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   cardLabel: { color: COLORS.navy, fontSize: 13.5, fontFamily: FONT.bold },
+  primaryBadge: {
+    color: COLORS.amber,
+    fontSize: 9.5,
+    fontFamily: FONT.extrabold,
+    letterSpacing: 0.5,
+  },
   cardFullLabel: { color: COLORS.slate, fontSize: 12, marginTop: 2 },
   cardActions: { flexDirection: "row", gap: 16, flexShrink: 0 },
   addButton: {

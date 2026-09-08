@@ -206,11 +206,9 @@ export default function NewErrandScreen() {
     }
   }
 
-  // Every option's location list can take an extra stop — the only
-  // exception is an option with its own One Way / Round Trip / Multi Stop
-  // selector (Send a Parcel), which already has its own way to add stops
-  // and shouldn't offer two competing controls for the same thing.
-  const showAddStop = selectedOption.supportsTripTypes ? tripType === "multi_stop" : true;
+  // Every option's location list can take an extra stop, regardless of
+  // which trip type is selected for options that also offer that selector.
+  const showAddStop = true;
 
   return (
     <View style={styles.container}>
