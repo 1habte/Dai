@@ -173,8 +173,19 @@ export default function NewErrandScreen() {
     setPickingIndex(null);
   }
 
+  // A trailing dropoff (the required "Deliver to", or Round Trip's
+  // auto-return) always represents the final destination — new stops slot
+  // in immediately before it instead of after, so it stays last no matter
+  // how many get added. An option with nothing trailing (e.g. Queue
+  // Holding's single freeform location) just appends normally.
   function addStop() {
-    setStops((prev) => [...prev, emptyStop("dropoff")]);
+    setStops((prev) => {
+      const newStop = emptyStop("dropoff");
+      if (prev.length > 0 && prev[prev.length - 1].kind === "dropoff") {
+        return [...prev.slice(0, -1), newStop, prev[prev.length - 1]];
+      }
+      return [...prev, newStop];
+    });
   }
 
   function removeStop(index: number) {
@@ -336,12 +347,30 @@ export default function NewErrandScreen() {
             {requiredCount > 1 || stops.length > requiredCount ? "Locations" : "Location"}
           </SectionLabel>
           <View style={styles.stopList}>
-          {stops.map((stop, index) => {
-            const spec = selectedOption.stops[index];
-            const isAutoReturnStop = selectedOption.supportsTripTypes && tripType === "round" && index === requiredCount;
-            const prompt = spec?.prompt ?? (isAutoReturnStop ? "Return to pickup" : "Additional stop");
-            const removable = index >= requiredCount && !isAutoReturnStop;
-            const isSet = stop.lat != null;
+          {(() => {
+            // The required spec array and the live `stops` array only line up
+            // index-for-index at the front (leading required stops never
+            // move) and, for a non-round option, at the very end (the
+            // required dropoff — see addStop). Extras sit in between with no
+            // spec of their own, and Round Trip's auto-return stop is a live
+            // stop with no spec at all, always last.
+            const optionEndsInDropoff = selectedOption.stops[selectedOption.stops.length - 1]?.kind === "dropoff";
+            const isRound = selectedOption.supportsTripTypes && tripType === "round";
+            const leadingRequiredCount = isRound ? requiredCount : requiredCount - (optionEndsInDropoff ? 1 : 0);
+
+            return stops.map((stop, index) => {
+              const isLastStop = index === stops.length - 1;
+              const isAutoReturnStop = isRound && isLastStop;
+              const spec =
+                index < leadingRequiredCount
+                  ? selectedOption.stops[index]
+                  : !isRound && isLastStop && optionEndsInDropoff
+                    ? selectedOption.stops[requiredCount - 1]
+                    : undefined;
+              const prompt = spec?.prompt ?? (isAutoReturnStop ? "Return to pickup" : "Additional stop");
+              const isPinnedTail = isLastStop && (optionEndsInDropoff || isRound);
+              const removable = index >= leadingRequiredCount && !isPinnedTail;
+              const isSet = stop.lat != null;
 
             return (
               <View key={index} style={styles.stopCardWrap}>
@@ -404,7 +433,8 @@ export default function NewErrandScreen() {
                 </View>
               </View>
             );
-          })}
+            });
+          })()}
 
           {showAddStop && (
             <Pressable style={styles.addStopButton} onPress={addStop}>
