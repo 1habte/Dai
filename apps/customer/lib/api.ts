@@ -54,7 +54,7 @@ async function timedFetch(path: string, init: RequestInit): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    return await fetch(`${API_URL}${path}`, { ...init, signal: controller.signal });
+    return await fetch(`${API_URL}${path}`, { ...init, cache: "no-store", signal: controller.signal });
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {
       throw new Error(`Request to ${path} timed out — check that the backend is reachable.`);
