@@ -6,6 +6,7 @@ import * as SplashScreen from "expo-splash-screen";
 import * as Notifications from "expo-notifications";
 import Mapbox from "@rnmapbox/maps";
 import { reRegisterIfAlreadyGranted } from "../lib/pushNotifications";
+import { resumeGuard } from "../lib/appResumeGuard";
 import {
   useFonts,
   PlusJakartaSans_500Medium,
@@ -129,7 +130,11 @@ function RootNavigator() {
   useEffect(() => {
     if (!session || !profile?.fullName) return;
     const sub = AppState.addEventListener("change", (nextState) => {
-      if (appStateRef.current.match(/inactive|background/) && nextState === "active") {
+      if (
+        appStateRef.current.match(/inactive|background/) &&
+        nextState === "active" &&
+        !resumeGuard.suppressed
+      ) {
         router.replace("/");
       }
       appStateRef.current = nextState;

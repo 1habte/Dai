@@ -33,13 +33,10 @@ export interface PillarOption {
   // real pickup and dropoff, while a "buy it for me" option only needs a
   // dropoff since the runner sources the item themselves.
   stops: StopSpec[];
-  // Shows an "+ Add another stop" control on New Errand for free-form jobs
-  // (Other Task). Send a Parcel offers the same thing through its own
-  // One Way / Round Trip / Multi Stop selector instead (see supportsTripTypes).
-  allowExtraStops?: boolean;
   // Shows a One Way / Round Trip / Multi Stop selector on New Errand instead
-  // of a plain add-stop button — Round Trip appends a third stop that
-  // mirrors the pickup automatically; Multi Stop behaves like allowExtraStops.
+  // of the plain "+ Add another stop" control every other option gets —
+  // Round Trip appends a third stop that mirrors the pickup automatically;
+  // Multi Stop behaves like the plain add-stop control.
   supportsTripTypes?: boolean;
   // Real branded artwork for this option's row on New Errand. Falls back to
   // a plain Ionicons badge when none is supplied.
@@ -115,7 +112,6 @@ export const PILLARS: Pillar[] = [
         type: "multi_stop",
         hint: "Describe the task",
         stops: [{ kind: "service_location", prompt: "Starting location" }],
-        allowExtraStops: true,
         fallback: "dots",
       },
     ],

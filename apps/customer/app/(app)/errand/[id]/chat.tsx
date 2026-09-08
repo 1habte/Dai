@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
   },
   bubbleTheirs: { backgroundColor: COLORS.white, borderBottomLeftRadius: 4 },
   bubbleMine: { backgroundColor: COLORS.amber, borderBottomRightRadius: 4 },
-  bubbleText: { color: COLORS.navy, fontSize: 14, lineHeight: 19 },
+  bubbleText: { color: COLORS.navy, fontSize: 15.5, lineHeight: 21 },
   bubbleTextMine: { color: COLORS.white },
   bubbleTime: { color: COLORS.muted, fontSize: 10, marginTop: 4, marginLeft: 4 },
   bubbleTimeMine: { marginLeft: 0, marginRight: 4 },
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 16,
     color: COLORS.navy,
-    fontSize: 14,
+    fontSize: 15.5,
     maxHeight: 100,
   },
   sendButton: {

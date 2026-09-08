@@ -72,6 +72,12 @@ export function LocationSearchModal({
   // flicker, so `center` (which DOES update on every pan) no longer drives
   // the camera at all — only this does.
   const [cameraCenter, setCameraCenter] = useState<PickedLocation | null>(null);
+  // Only the deliberate "jump to a place" actions (search pick, current
+  // location) force this zoom level — tap-to-place re-asserts whatever the
+  // user is currently zoomed to (see zoomRef below) instead, so recentering
+  // on a tap doesn't also snap the zoom back in.
+  const [cameraZoom, setCameraZoom] = useState(16);
+  const zoomRef = useRef(16);
   const [resolving, setResolving] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -94,6 +100,7 @@ export function LocationSearchModal({
       setPhase("map");
       setCenter(initialCenter);
       setCameraCenter(initialCenter);
+      setCameraZoom(16);
     } else {
       setPhase("search");
       setCenter(null);
@@ -119,6 +126,7 @@ export function LocationSearchModal({
     const loc = { lat: s.lat, lng: s.lng, label: s.label };
     setCenter(loc);
     setCameraCenter(loc);
+    setCameraZoom(16);
     setPhase("map");
   }
 
@@ -128,6 +136,7 @@ export function LocationSearchModal({
       const loc = await getCurrentLocation();
       setCenter(loc);
       setCameraCenter(loc);
+      setCameraZoom(16);
       setPhase("map");
     } catch {
       // Silently ignored — the search box is still right there as a fallback.
@@ -153,8 +162,11 @@ export function LocationSearchModal({
   }, []);
 
   const onRegionDidChange = useCallback(
-    (feature: { geometry: { coordinates: number[] } }) => {
+    (feature: { geometry: { coordinates: number[] }; properties: { zoomLevel: number } }) => {
       const [lng, lat] = feature.geometry.coordinates;
+      if (typeof feature.properties?.zoomLevel === "number") {
+        zoomRef.current = feature.properties.zoomLevel;
+      }
       onMapSettled(lat, lng);
     },
     [onMapSettled],
@@ -162,10 +174,14 @@ export function LocationSearchModal({
 
   // Tapping anywhere on the map flies the (screen-center-fixed) pin's camera
   // straight to that point — panning to fine-adjust from there still works
-  // exactly as before.
+  // exactly as before. Re-asserting the zoom the user is already at (instead
+  // of a fixed zoomLevel) keeps this a plain recenter — forcing zoomLevel 16
+  // here made every tap feel like it was zooming back in whenever you'd
+  // zoomed out further than that first.
   const onMapPress = useCallback((feature: { geometry: { coordinates: number[] } }) => {
     const [lng, lat] = feature.geometry.coordinates;
     setCameraCenter({ lat, lng, label: "" });
+    setCameraZoom(zoomRef.current);
   }, []);
 
   return (
@@ -250,7 +266,7 @@ export function LocationSearchModal({
               onPress={onMapPress}
             >
               {cameraCoordinate && (
-                <Mapbox.Camera centerCoordinate={cameraCoordinate} zoomLevel={16} animationDuration={300} />
+                <Mapbox.Camera centerCoordinate={cameraCoordinate} zoomLevel={cameraZoom} animationDuration={300} />
               )}
             </MapView>
 
