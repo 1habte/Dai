@@ -22,6 +22,13 @@ const SessionContext = createContext<{
   // also mean "not loaded yet" and "confirmed no profile" at the same time,
   // silently misrouting to complete-profile whenever a fetch merely failed.
   profileLoadFailed: boolean;
+  // True while a profile fetch triggered by a fresh sign-in is in flight —
+  // distinct from the initial-boot `isLoading`, which is already false by
+  // the time an existing session signs in again. Without this, a returning
+  // user (one who already has a name saved) briefly sees complete-profile
+  // flash before Home, since `profile` reads as null for the instant
+  // between the session appearing and the profile actually arriving.
+  isFetchingProfile: boolean;
   refreshProfile: () => Promise<void>;
   retryProfileLoad: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -59,6 +66,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [profileLoadFailed, setProfileLoadFailed] = useState(false);
+  const [isFetchingProfile, setIsFetchingProfile] = useState(false);
 
   // Throws on failure — callers decide what a failed refresh means for them.
   const refreshProfile = useCallback(async () => {
@@ -87,6 +95,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const refreshProfileWithRetry = useCallback(async () => {
     if (inFlightRef.current) return inFlightRef.current;
 
+    setIsFetchingProfile(true);
     const attempt = (async () => {
       const attempts = 3;
       for (let i = 0; i < attempts; i++) {
@@ -104,6 +113,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       await attempt;
     } finally {
       inFlightRef.current = null;
+      setIsFetchingProfile(false);
     }
   }, [refreshProfile]);
 
@@ -172,6 +182,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         profile,
         isLoading,
         profileLoadFailed,
+        isFetchingProfile,
         refreshProfile,
         retryProfileLoad,
         signOut: async () => {

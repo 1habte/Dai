@@ -48,7 +48,7 @@ const styles = StyleSheet.create({
 });
 
 function RootNavigator() {
-  const { session, profile, isLoading, profileLoadFailed, retryProfileLoad } = useSession();
+  const { session, profile, isLoading, profileLoadFailed, isFetchingProfile, retryProfileLoad } = useSession();
   const [minBootPassed, setMinBootPassed] = useState(false);
   const [fontsLoaded] = useFonts({
     PlusJakartaSans_500Medium,
@@ -75,6 +75,12 @@ function RootNavigator() {
 
   if (!brandRevealDone) return <BootSplash />;
   if (isLoading) return <DataLoadingScreen />;
+
+  // A returning user (one who already has a name saved) signing in fresh —
+  // `profile` is still null for the brief moment between the session
+  // appearing and the profile actually loading. Without this, that gap read
+  // as "no profile yet," briefly flashing complete-profile before Home.
+  if (session && !profile && isFetchingProfile) return <DataLoadingScreen />;
 
   if (session && !profile && profileLoadFailed) {
     return <ConnectionErrorScreen onRetry={retryProfileLoad} />;
