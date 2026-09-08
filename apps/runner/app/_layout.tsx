@@ -1,0 +1,100 @@
+import { useEffect, useState } from "react";
+import { BackHandler, Platform, StyleSheet, View } from "react-native";
+import { Stack, router } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import * as SplashScreen from "expo-splash-screen";
+import {
+  useFonts,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from "@expo-google-fonts/plus-jakarta-sans";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { SessionProvider, useSession } from "../context/session";
+import { BootSplash } from "../components/BootSplash";
+import { DataLoadingScreen } from "../components/DataLoadingScreen";
+import { ConnectionErrorScreen } from "../components/ConnectionErrorScreen";
+
+SplashScreen.preventAutoHideAsync();
+
+const MIN_BOOT_MS = 600;
+
+export default function RootLayout() {
+  useEffect(() => {
+    SplashScreen.hideAsync();
+  }, []);
+
+  return (
+    <View style={styles.webBackdrop}>
+      <View style={styles.webPhoneFrame}>
+        <StatusBar style="light" />
+        <SafeAreaProvider>
+          <SessionProvider>
+            <RootNavigator />
+          </SessionProvider>
+        </SafeAreaProvider>
+      </View>
+    </View>
+  );
+}
+
+// Same web-preview constraint as the customer app — not a real target
+// platform, just a convenient way to iterate on UI quickly.
+const styles = StyleSheet.create({
+  webBackdrop:
+    Platform.OS === "web" ? { flex: 1, backgroundColor: "#1C2126", alignItems: "center" } : { flex: 1 },
+  webPhoneFrame: Platform.OS === "web" ? { flex: 1, width: "100%", maxWidth: 430 } : { flex: 1 },
+});
+
+function RootNavigator() {
+  const { session, profile, isLoading, profileLoadFailed, retryProfileLoad } = useSession();
+  const [minBootPassed, setMinBootPassed] = useState(false);
+  const [fontsLoaded] = useFonts({
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+  });
+
+  useEffect(() => {
+    const timer = setTimeout(() => setMinBootPassed(true), MIN_BOOT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (router.canGoBack()) return false;
+      BackHandler.exitApp();
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
+
+  const brandRevealDone = minBootPassed && fontsLoaded;
+
+  if (!brandRevealDone) return <BootSplash />;
+  if (isLoading) return <DataLoadingScreen />;
+
+  if (session && !profile && profileLoadFailed) {
+    return <ConnectionErrorScreen onRetry={retryProfileLoad} />;
+  }
+
+  const hasCompleteProfile = !!profile?.fullName;
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={!!session && hasCompleteProfile}>
+        <Stack.Screen name="(app)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!session && !hasCompleteProfile}>
+        <Stack.Screen name="complete-profile" />
+      </Stack.Protected>
+      <Stack.Protected guard={!session}>
+        <Stack.Screen name="welcome" />
+        <Stack.Screen name="phone" />
+        <Stack.Screen name="verify" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
