@@ -28,6 +28,14 @@ type ErrandRow = {
   distanceFeeEtb: string;
 };
 
+type ErrandDetail = ErrandRow & {
+  maxBudgetEtb: string | null;
+  inputs: { kind: string; content: string }[];
+  stops: { order: number; type: string; label: string | null }[];
+  runner: { user: { fullName: string | null; phone: string } } | null;
+  business: { name: string } | null;
+};
+
 const STATUS_LABELS: Record<string, string> = {
   requested: "Requested",
   escrow_held: "Payment Held",
@@ -51,6 +59,12 @@ const TYPE_LABELS: Record<string, string> = {
   service_dropoff: "Service Drop-off",
   multi_stop: "Multi-Stop",
   business_order: "Shop Order",
+};
+
+const STOP_TYPE_LABELS: Record<string, string> = {
+  pickup: "Pickup",
+  dropoff: "Drop-off",
+  service_location: "Location",
 };
 
 function statusColorClasses(status: string): string {
@@ -77,6 +91,10 @@ export function CustomersClient({ apiUrl }: { apiUrl: string }) {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [history, setHistory] = useState<ErrandRow[] | null>(null);
 
+  const [expandedErrandId, setExpandedErrandId] = useState<string | null>(null);
+  const [errandDetails, setErrandDetails] = useState<Record<string, ErrandDetail>>({});
+  const [detailLoadingId, setDetailLoadingId] = useState<string | null>(null);
+
   async function authHeaders() {
     const {
       data: { session },
@@ -92,6 +110,8 @@ export function CustomersClient({ apiUrl }: { apiUrl: string }) {
     setFound(null);
     setHistory(null);
     setHistoryOpen(false);
+    setExpandedErrandId(null);
+    setErrandDetails({});
     try {
       const headers = await authHeaders();
       const res = await fetch(
@@ -127,6 +147,26 @@ export function CustomersClient({ apiUrl }: { apiUrl: string }) {
     }
   }
 
+  async function toggleErrandDetail(id: string) {
+    if (expandedErrandId === id) {
+      setExpandedErrandId(null);
+      return;
+    }
+    setExpandedErrandId(id);
+    if (errandDetails[id]) return;
+    setDetailLoadingId(id);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch(`${apiUrl}/errands/${id}`, { headers });
+      if (res.ok) {
+        const detail = await res.json();
+        setErrandDetails((prev) => ({ ...prev, [id]: detail }));
+      }
+    } finally {
+      setDetailLoadingId(null);
+    }
+  }
+
   async function confirmAction() {
     if (!found || !confirmingAction) return;
     setActing(true);
@@ -151,6 +191,8 @@ export function CustomersClient({ apiUrl }: { apiUrl: string }) {
     setHistoryOpen(false);
     setLookupError(null);
     setLocalNumber("");
+    setExpandedErrandId(null);
+    setErrandDetails({});
   }
 
   return (
@@ -270,22 +312,99 @@ export function CustomersClient({ apiUrl }: { apiUrl: string }) {
                 <p className="text-sm text-white/50">No orders yet.</p>
               ) : (
                 <div className="space-y-2">
-                  {history.map((e) => (
-                    <div
-                      key={e.id}
-                      className="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2 text-sm"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-white/80">{TYPE_LABELS[e.type] ?? e.type}</p>
-                        <p className="text-xs text-white/40">{formatDate(e.createdAt)}</p>
+                  {history.map((e) => {
+                    const expanded = expandedErrandId === e.id;
+                    const detail = errandDetails[e.id];
+                    return (
+                      <div key={e.id} className="rounded-lg bg-white/5">
+                        <button
+                          onClick={() => toggleErrandDetail(e.id)}
+                          className="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-2 text-left text-sm"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-white/80">{TYPE_LABELS[e.type] ?? e.type}</p>
+                            <p className="text-xs text-white/40">{formatDate(e.createdAt)}</p>
+                          </div>
+                          <div className="flex flex-shrink-0 items-center gap-2">
+                            <span
+                              className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusColorClasses(e.status)}`}
+                            >
+                              {STATUS_LABELS[e.status] ?? e.status}
+                            </span>
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth={1.8}
+                              className={`h-3.5 w-3.5 text-white/40 transition-transform ${expanded ? "rotate-180" : ""}`}
+                            >
+                              <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+                            </svg>
+                          </div>
+                        </button>
+
+                        {expanded && (
+                          <div className="space-y-3 border-t border-white/10 px-3 py-3">
+                            {detailLoadingId === e.id ? (
+                              <div className="flex justify-center py-2">
+                                <Dots variant="onDark" />
+                              </div>
+                            ) : !detail ? (
+                              <p className="text-sm text-white/40">Couldn't load this order.</p>
+                            ) : (
+                              <>
+                                {detail.business && (
+                                  <p className="text-xs text-white/50">
+                                    Business: <span className="text-white/80">{detail.business.name}</span>
+                                  </p>
+                                )}
+                                {detail.runner && (
+                                  <p className="text-xs text-white/50">
+                                    Runner:{" "}
+                                    <span className="text-white/80">
+                                      {detail.runner.user.fullName ?? detail.runner.user.phone}
+                                    </span>
+                                  </p>
+                                )}
+                                {detail.inputs[0]?.content && (
+                                  <p className="text-sm text-white/80">{detail.inputs[0].content}</p>
+                                )}
+                                {detail.stops.length > 0 && (
+                                  <div className="space-y-1">
+                                    {detail.stops
+                                      .slice()
+                                      .sort((a, b) => a.order - b.order)
+                                      .map((s, i) => (
+                                        <p key={i} className="text-xs text-white/60">
+                                          <span className="font-semibold text-white/40">
+                                            {STOP_TYPE_LABELS[s.type] ?? s.type}:
+                                          </span>{" "}
+                                          {s.label ?? "—"}
+                                        </p>
+                                      ))}
+                                  </div>
+                                )}
+                                <div className="flex items-center justify-between border-t border-white/10 pt-2 text-xs text-white/50">
+                                  <span>Base fee</span>
+                                  <span>{Number(detail.baseSourcingFeeEtb).toLocaleString()} ETB</span>
+                                </div>
+                                <div className="flex items-center justify-between text-xs text-white/50">
+                                  <span>Distance fee</span>
+                                  <span>{Number(detail.distanceFeeEtb).toLocaleString()} ETB</span>
+                                </div>
+                                {detail.maxBudgetEtb && (
+                                  <div className="flex items-center justify-between text-xs text-white/50">
+                                    <span>Max budget</span>
+                                    <span>{Number(detail.maxBudgetEtb).toLocaleString()} ETB</span>
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      <span
-                        className={`flex-shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${statusColorClasses(e.status)}`}
-                      >
-                        {STATUS_LABELS[e.status] ?? e.status}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
