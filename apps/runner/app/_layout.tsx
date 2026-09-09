@@ -3,6 +3,7 @@ import { BackHandler, Platform, StyleSheet, View } from "react-native";
 import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
+import * as Notifications from "expo-notifications";
 import {
   useFonts,
   PlusJakartaSans_500Medium,
@@ -17,6 +18,25 @@ import { DataLoadingScreen } from "../components/DataLoadingScreen";
 import { ConnectionErrorScreen } from "../components/ConnectionErrorScreen";
 
 SplashScreen.preventAutoHideAsync();
+
+// Unlike the customer app, a runner is expected to have this app open and
+// waiting — a new job alert needs its sound even in the foreground, not
+// just when backgrounded.
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+if (Platform.OS === "android") {
+  Notifications.setNotificationChannelAsync("default", {
+    name: "default",
+    importance: Notifications.AndroidImportance.MAX,
+  });
+}
 
 const MIN_BOOT_MS = 2000;
 

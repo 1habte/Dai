@@ -1,14 +1,17 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
-import { useEffect, useState, useCallback } from "react";
-import { Image, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { Animated, Image, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as Notifications from "expo-notifications";
 import { router, useFocusEffect } from "expo-router";
 import { useSession } from "../../context/session";
 import { useRunnerProfile } from "../../context/runnerProfile";
 import { setOnlineStatus } from "../../lib/runners";
-import { getMyActiveErrand, type ActiveErrand } from "../../lib/errands";
+import { getMyActiveErrand, listAvailableErrands, type ActiveErrand } from "../../lib/errands";
 import { BottomNav } from "../../components/BottomNav";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
+
+const POLL_MS = 8000;
 
 export default function RunnerHomeScreen() {
   const { profile } = useSession();
@@ -19,6 +22,11 @@ export default function RunnerHomeScreen() {
   const [isOnline, setIsOnline] = useState(runner?.isOnline ?? false);
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [activeErrand, setActiveErrand] = useState<ActiveErrand | null>(null);
+  const flash = useRef(new Animated.Value(0)).current;
+  // Tracks what's already been seen so a fresh poll only alerts on genuinely
+  // NEW jobs, not the same ones still sitting there — null until the first
+  // poll resolves, so that first read never itself counts as "new".
+  const knownJobIds = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     if (runner) setIsOnline(runner.isOnline);
@@ -32,6 +40,53 @@ export default function RunnerHomeScreen() {
     }, []),
   );
 
+  // While online with nothing active, poll for new jobs and alert (sound +
+  // a brief flash on the status card) the moment one shows up — there's no
+  // live push feed for this yet, so a short poll is the pragmatic stand-in.
+  useEffect(() => {
+    if (!isOnline || activeErrand) {
+      knownJobIds.current = null;
+      return;
+    }
+
+    let cancelled = false;
+
+    async function poll() {
+      try {
+        const jobs = await listAvailableErrands();
+        if (cancelled) return;
+        const ids = new Set(jobs.map((j) => j.id));
+        if (knownJobIds.current) {
+          const hasNew = jobs.some((j) => !knownJobIds.current!.has(j.id));
+          if (hasNew) {
+            Animated.sequence([
+              Animated.timing(flash, { toValue: 1, duration: 200, useNativeDriver: false }),
+              Animated.timing(flash, { toValue: 0, duration: 600, useNativeDriver: false }),
+            ]).start();
+            const { status } = await Notifications.getPermissionsAsync();
+            const granted = status === "granted" ? true : (await Notifications.requestPermissionsAsync()).status === "granted";
+            if (granted) {
+              Notifications.scheduleNotificationAsync({
+                content: { title: "New errand nearby", body: "A new job just became available.", sound: true },
+                trigger: null,
+              });
+            }
+          }
+        }
+        knownJobIds.current = ids;
+      } catch {
+        // A failed poll just tries again next tick — no need to surface this.
+      }
+    }
+
+    poll();
+    const timer = setInterval(poll, POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [isOnline, activeErrand, flash]);
+
   async function toggle(next: boolean) {
     setIsOnline(next);
     setToggleError(null);
@@ -43,6 +98,8 @@ export default function RunnerHomeScreen() {
       setToggleError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not update your status"));
     }
   }
+
+  const flashColor = flash.interpolate({ inputRange: [0, 1], outputRange: [COLORS.navy, COLORS.amber] });
 
   if (!runner) return null;
 
@@ -57,7 +114,7 @@ export default function RunnerHomeScreen() {
       </View>
 
       <View style={styles.body}>
-        <View style={styles.statusCard}>
+        <Animated.View style={[styles.statusCard, { backgroundColor: flashColor }]}>
           <View style={styles.statusRow}>
             <View style={styles.statusLabelRow}>
               <View style={[styles.statusDot, isOnline && styles.statusDotOnline]} />
@@ -73,7 +130,7 @@ export default function RunnerHomeScreen() {
           <Text style={styles.statusHint}>
             {isOnline ? "Waiting for nearby errands…" : "Go online to receive dispatch requests"}
           </Text>
-        </View>
+        </Animated.View>
 
         {toggleError && <Text style={styles.errorText}>{toggleError}</Text>}
 
