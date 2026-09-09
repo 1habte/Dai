@@ -8,16 +8,6 @@ const ACTIVE_STATUSES = new Set(["runner_assigned", "sourcing", "purchased", "en
 const DONE_STATUSES = new Set(["delivered", "completed"]);
 const ISSUE_STATUSES = new Set(["cancelled", "disputed"]);
 
-function isToday(iso: string) {
-  const d = new Date(iso);
-  const now = new Date();
-  return (
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate()
-  );
-}
-
 type RangeKey = "today" | "7d" | "30d" | "6m" | "all" | "custom";
 
 const PRESETS: { key: RangeKey; label: string }[] = [
@@ -99,8 +89,12 @@ export function DispatchDashboardClient({
     },
     { label: "Active", value: filtered.filter((e) => ACTIVE_STATUSES.has(e.status)).length },
     {
-      label: "Completed today",
-      value: filtered.filter((e) => DONE_STATUSES.has(e.status) && isToday(e.createdAt)).length,
+      // Was "Completed today", but with the date-range filter above now
+      // controlling the period, hardcoding "today" here too was redundant
+      // at best and wrong at worst (e.g. showing 0 while viewing "Last 6
+      // months" just because nothing happened to complete today specifically).
+      label: "Completed",
+      value: filtered.filter((e) => DONE_STATUSES.has(e.status)).length,
     },
     {
       label: "Issues",
@@ -129,9 +123,9 @@ export function DispatchDashboardClient({
         <div className="relative" ref={menuRef}>
           <button
             onClick={() => setMenuOpen((v) => !v)}
-            className="flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/10"
+            className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-base font-medium text-white transition-colors hover:bg-white/10"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-4 w-4 text-white/60">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-5 w-5 text-white/60">
               <rect x="3" y="4.5" width="18" height="16" rx="2" />
               <path strokeLinecap="round" d="M3 9.5h18M8 3v3M16 3v3" />
             </svg>
@@ -141,14 +135,14 @@ export function DispatchDashboardClient({
               fill="none"
               stroke="currentColor"
               strokeWidth={1.8}
-              className={`h-3.5 w-3.5 text-white/40 transition-transform ${menuOpen ? "rotate-180" : ""}`}
+              className={`h-4 w-4 text-white/40 transition-transform ${menuOpen ? "rotate-180" : ""}`}
             >
               <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
             </svg>
           </button>
 
           {menuOpen && (
-            <div className="absolute right-0 top-full z-20 mt-2 w-64 rounded-xl border border-white/10 bg-[#0B2440] p-2 shadow-xl">
+            <div className="absolute right-0 top-full z-20 mt-2 w-72 rounded-xl border border-white/10 bg-[#0B2440] p-2 shadow-xl">
               {PRESETS.map((p) => (
                 <button
                   key={p.key}
@@ -156,7 +150,7 @@ export function DispatchDashboardClient({
                     setRange(p.key);
                     setMenuOpen(false);
                   }}
-                  className={`block w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                  className={`block w-full cursor-pointer rounded-lg px-4 py-2.5 text-left text-base transition-colors ${
                     range === p.key
                       ? "bg-[var(--color-amber)] text-white"
                       : "text-white/70 hover:bg-white/10 hover:text-white"
@@ -170,7 +164,7 @@ export function DispatchDashboardClient({
 
               <button
                 onClick={() => setRange("custom")}
-                className={`block w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                className={`block w-full cursor-pointer rounded-lg px-4 py-2.5 text-left text-base transition-colors ${
                   range === "custom"
                     ? "bg-[var(--color-amber)] text-white"
                     : "text-white/70 hover:bg-white/10 hover:text-white"
