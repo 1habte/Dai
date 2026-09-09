@@ -1,6 +1,6 @@
 module.exports = {
   expo: {
-    name: "RUNNR Pro",
+    name: "Dai Pro",
     slug: "runnr-runner",
     version: "1.0.0",
     scheme: "runnrrunner",
@@ -17,7 +17,7 @@ module.exports = {
         monochromeImage: "./assets/android-icon-monochrome.png",
       },
       predictiveBackGestureEnabled: false,
-      package: "com.habcciko.runnrrunner",
+      package: "com.habcciko.dairunner",
     },
     web: {
       favicon: "./assets/favicon.png",
@@ -31,13 +31,13 @@ module.exports = {
       [
         "expo-image-picker",
         {
-          photosPermission: "RUNNR Pro uses your photos to let you share pictures in chat with the customer.",
+          photosPermission: "Dai Pro uses your photos to let you share pictures in chat with the customer.",
         },
       ],
       [
         "expo-audio",
         {
-          microphonePermission: "RUNNR Pro uses your microphone to let you send voice messages in chat.",
+          microphonePermission: "Dai Pro uses your microphone to let you send voice messages in chat.",
         },
       ],
       [

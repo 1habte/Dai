@@ -14,7 +14,7 @@ export default function WelcomeScreen() {
     <View style={styles.container}>
       <View style={styles.content}>
         <Image source={require("../assets/runnr_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
-        <Text style={styles.wordmark}>RUNNR Pro</Text>
+        <Text style={styles.wordmark}>Pro</Text>
         <Text style={styles.tagline}>Deliver errands around Addis Ababa and get paid for it.</Text>
 
         <View style={styles.featureBar}>
@@ -43,7 +43,7 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.navy },
   content: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 28 },
-  mark: { width: 84, height: 84, marginBottom: 18 },
+  mark: { width: 168, height: 79, marginBottom: 10 },
   wordmark: { color: COLORS.white, fontSize: 24, fontFamily: FONT.extrabold, marginBottom: 10 },
   tagline: {
     color: "#B9C4D0",

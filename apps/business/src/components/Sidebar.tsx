@@ -26,7 +26,7 @@ export function Sidebar({ businessName, phone }: { businessName: string; phone: 
   return (
     <aside className="flex h-screen w-56 flex-shrink-0 flex-col bg-[var(--color-navy)]">
       <div className="flex items-center gap-3 px-6 py-6">
-        <Image src="/runnr_mark_on_dark.png" alt="Runnr" width={32} height={32} />
+        <Image src="/runnr_mark_on_dark.png" alt="Dai" width={32} height={32} />
         <span className="truncate font-bold text-white">{businessName}</span>
       </div>
 

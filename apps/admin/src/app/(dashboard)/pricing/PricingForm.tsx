@@ -90,7 +90,7 @@ export function PricingForm({
         {PILLARS.map((pillar) => (
           <div key={pillar.key} className="rounded-xl border border-white/10 bg-white/5 p-6">
             <h2 className="mb-1 text-base font-bold text-white">
-              RUNNR <span className="text-[var(--color-amber)]">{pillar.word}</span>
+              Dai <span className="text-[var(--color-amber)]">{pillar.word}</span>
             </h2>
             <p className="mb-5 text-xs text-white/50">{pillar.hint}</p>
 

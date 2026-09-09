@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RUNNR for Business",
-  description: "Manage your catalog and orders on Runnr",
+  title: "Dai for Business",
+  description: "Manage your catalog and orders on Dai",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -73,7 +73,7 @@ function LoginForm() {
       <div className="w-full max-w-sm text-center">
         <Image
           src="/runnr_mark_on_dark.png"
-          alt="Runnr"
+          alt="Dai"
           width={140}
           height={140}
           className="mx-auto mb-6"

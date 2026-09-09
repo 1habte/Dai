@@ -226,7 +226,7 @@ export default function NewErrandScreen() {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title={`RUNNR ${pillar.word}`} fallbackHref="/" />
+      <ScreenHeader title={`Dai ${pillar.word}`} fallbackHref="/" />
 
       <KeyboardAvoidingView style={styles.scrollArea} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
@@ -247,7 +247,7 @@ export default function NewErrandScreen() {
               locations={[0, 0.5, 1]}
               style={styles.bannerOverlay}
             >
-              <Text style={styles.bannerWord}>RUNNR {pillar.word}</Text>
+              <Text style={styles.bannerWord}>Dai {pillar.word}</Text>
               <Text style={styles.bannerTagline}>{pillar.tagline}</Text>
             </LinearGradient>
           </View>

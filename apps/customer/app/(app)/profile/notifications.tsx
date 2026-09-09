@@ -67,7 +67,7 @@ export default function NotificationsScreen() {
           </View>
           {deniedNotice && (
             <Text style={styles.deniedText}>
-              Notifications are turned off for RUNNR in your device settings — enable them there first.
+              Notifications are turned off for Dai in your device settings — enable them there first.
             </Text>
           )}
           <View style={styles.row}>

@@ -1,6 +1,6 @@
 module.exports = {
   expo: {
-    name: "RUNNR",
+    name: "Dai",
     slug: "runnr-customer",
     version: "1.0.0",
     scheme: "runnr",
@@ -17,7 +17,7 @@ module.exports = {
         monochromeImage: "./assets/android-icon-monochrome.png",
       },
       predictiveBackGestureEnabled: false,
-      package: "com.habcciko.runnrcustomer",
+      package: "com.habcciko.daicustomer",
     },
     web: {
       favicon: "./assets/favicon.png",
@@ -36,13 +36,13 @@ module.exports = {
       [
         "expo-image-picker",
         {
-          photosPermission: "RUNNR uses your photos to let you share pictures in chat with your envoy.",
+          photosPermission: "Dai uses your photos to let you share pictures in chat with your envoy.",
         },
       ],
       [
         "expo-audio",
         {
-          microphonePermission: "RUNNR uses your microphone to let you send voice messages in chat.",
+          microphonePermission: "Dai uses your microphone to let you send voice messages in chat.",
         },
       ],
       [
@@ -72,7 +72,7 @@ module.exports = {
         "expo-location",
         {
           locationWhenInUsePermission:
-            "RUNNR uses your location to fill in your pickup or drop-off address automatically.",
+            "Dai uses your location to fill in your pickup or drop-off address automatically.",
         },
       ],
       // Omitted entirely (rather than included with an undefined token)

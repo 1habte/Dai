@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
-import { Animated, Image, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, StyleSheet, View } from "react-native";
 
-// Same two-stage reveal as the customer app's BootSplash (see
-// apps/customer/components/BootSplash.tsx): the mark holds alone for a
-// moment, then the wordmark fades and rises in underneath it.
+// The Dai mark already reads as a full wordmark on its own (unlike the old
+// icon-only "R" mark), so it holds alone first, then "Pro" + the tagline
+// write themselves in next to/under it — same staged reveal as before, just
+// without a separately-rendered "Dai" text since the image already is one.
 const REVEAL_DELAY_MS = 400;
 const REVEAL_DURATION_MS = 450;
 
@@ -30,15 +31,15 @@ export function BootSplash() {
 
   return (
     <View style={styles.container}>
-      <Image source={require("../assets/runnr_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
-      <Animated.View
-        style={{ opacity: wordmarkOpacity, transform: [{ translateY: wordmarkTranslateY }], alignItems: "center" }}
-      >
-        <Text style={styles.wordmark}>
-          RUNNR <Text style={styles.pro}>Pro</Text>
-        </Text>
-        <Text style={styles.tagline}>ENVOY APP</Text>
-      </Animated.View>
+      <View style={styles.row}>
+        <Image source={require("../assets/runnr_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
+        <Animated.Text
+          style={[styles.pro, { opacity: wordmarkOpacity, transform: [{ translateY: wordmarkTranslateY }] }]}
+        >
+          Pro
+        </Animated.Text>
+      </View>
+      <Animated.Text style={[styles.tagline, { opacity: wordmarkOpacity }]}>ENVOY APP</Animated.Text>
     </View>
   );
 }
@@ -51,14 +52,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
-  mark: { width: 108, height: 108, marginBottom: 22 },
-  wordmark: { color: "#FFFFFF", fontSize: 30, fontWeight: "800", letterSpacing: 0.5 },
-  pro: { color: "#FE5601" },
+  row: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
+  mark: { width: 210, height: 99 },
+  pro: { color: "#FE5601", fontSize: 34, fontWeight: "800", marginBottom: 2 },
   tagline: {
     color: "#7C93AE",
     fontSize: 11.5,
     fontWeight: "700",
     letterSpacing: 3,
-    marginTop: 8,
+    marginTop: 10,
   },
 });

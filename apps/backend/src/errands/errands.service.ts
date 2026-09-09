@@ -292,7 +292,7 @@ export class ErrandsService {
     this.trackingGateway.broadcastStatus({ errandId, status, timestamp: new Date().toISOString() });
     const body = STATUS_NOTIFICATION_TEXT[status];
     if (!body) return;
-    void this.notificationsService.sendToUser(customerId, { title: "RUNNR", body });
+    void this.notificationsService.sendToUser(customerId, { title: "Dai", body });
   }
 
   private readonly CANCELLABLE_STATUSES: ErrandStatus[] = [

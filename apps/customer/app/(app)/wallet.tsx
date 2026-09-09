@@ -27,7 +27,7 @@ export default function WalletScreen() {
             style={styles.balanceCard}
           >
             <Ionicons name="wallet" size={96} color="rgba(255,255,255,0.06)" style={styles.balanceIcon} />
-            <Text style={styles.balanceLabel}>RUNNR Balance</Text>
+            <Text style={styles.balanceLabel}>Dai Balance</Text>
             <Text style={styles.balanceAmount}>
               ETB {(profile?.walletBalanceEtb ?? 0).toLocaleString()}
             </Text>

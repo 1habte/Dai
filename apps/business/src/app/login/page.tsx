@@ -61,12 +61,12 @@ export default function LoginPage() {
       <div className="w-full max-w-sm text-center">
         <Image
           src="/runnr_mark_on_dark.png"
-          alt="Runnr"
+          alt="Dai"
           width={140}
           height={140}
           className="mx-auto mb-6"
         />
-        <h1 className="mb-1 text-2xl font-bold text-white">RUNNR for Business</h1>
+        <h1 className="mb-1 text-2xl font-bold text-white">Dai for Business</h1>
         <p className="mb-8 text-sm text-[#B9C4D0]">
           {step === "phone"
             ? "Sign in with your phone number."

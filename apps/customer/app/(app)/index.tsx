@@ -162,7 +162,7 @@ function PillarCard({ pillar, onPress }: { pillar: Pillar; onPress: () => void }
         <View style={styles.pillarContent}>
           <View style={styles.pillarTextCol}>
             <Text style={styles.pillarBrandRow}>
-              RUNNR <Text style={styles.pillarWord}>{pillar.word}</Text>
+              Dai <Text style={styles.pillarWord}>{pillar.word}</Text>
             </Text>
             <Text style={styles.pillarTagline} numberOfLines={2}>
               {pillar.tagline}

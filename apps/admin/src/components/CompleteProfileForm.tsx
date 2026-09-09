@@ -45,7 +45,7 @@ export function CompleteProfileForm() {
       <div className="w-full max-w-sm text-center">
         <Image
           src="/runnr_mark_on_dark.png"
-          alt="Runnr"
+          alt="Dai"
           width={108}
           height={108}
           className="mx-auto mb-6"

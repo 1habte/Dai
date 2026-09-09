@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
       },
       body: JSON.stringify({
         msisdn,
-        text: `Your RUNNR verification code is ${sms.otp}`,
+        text: `Your Dai verification code is ${sms.otp}`,
       }),
     });
     const rawBody = await res.text();
