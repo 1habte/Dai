@@ -41,7 +41,7 @@ export function BusinessApplicationsList({
 }) {
   const supabase = createClient();
   const [applications, setApplications] = useState(initialApplications);
-  const [filter, setFilter] = useState<FilterKey>("pending");
+  const [filter, setFilter] = useState<FilterKey>("all");
   const [query, setQuery] = useState("");
   const [actingId, setActingId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<{ id: string; action: Action } | null>(null);
