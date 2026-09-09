@@ -50,25 +50,51 @@ export function DispatchDashboardClient({
   onlineRunners: number;
 }) {
   const [range, setRange] = useState<RangeKey>("all");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
+  // Applied only once "Apply" is clicked — the two date inputs get their own
+  // draft state below so typing/picking a date doesn't re-filter the page
+  // (and the dashboard doesn't briefly show a nonsense range) until the
+  // custom range is actually complete and confirmed.
+  const [appliedFrom, setAppliedFrom] = useState("");
+  const [appliedTo, setAppliedTo] = useState("");
+  const [draftFrom, setDraftFrom] = useState("");
+  const [draftTo, setDraftTo] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  // Swaps the dropdown's contents to just the from/to fields + Apply,
+  // hiding the preset list rather than showing both at once.
+  const [customMode, setCustomMode] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+        setCustomMode(false);
+      }
     }
     document.addEventListener("mousedown", onClickOutside);
     return () => document.removeEventListener("mousedown", onClickOutside);
   }, []);
 
+  function openCustomMode() {
+    setDraftFrom(appliedFrom);
+    setDraftTo(appliedTo);
+    setCustomMode(true);
+  }
+
+  function applyCustomRange() {
+    setAppliedFrom(draftFrom);
+    setAppliedTo(draftTo);
+    setRange("custom");
+    setCustomMode(false);
+    setMenuOpen(false);
+  }
+
   const filtered = errands.filter((e) => {
     const created = new Date(e.createdAt);
     if (range === "custom") {
-      if (customFrom && created < new Date(customFrom)) return false;
-      if (customTo) {
-        const to = new Date(customTo);
+      if (appliedFrom && created < new Date(appliedFrom)) return false;
+      if (appliedTo) {
+        const to = new Date(appliedTo);
         to.setHours(23, 59, 59, 999);
         if (created > to) return false;
       }
@@ -107,8 +133,8 @@ export function DispatchDashboardClient({
 
   const rangeLabel =
     range === "custom"
-      ? customFrom || customTo
-        ? `${customFrom || "…"} – ${customTo || "…"}`
+      ? appliedFrom || appliedTo
+        ? `${appliedFrom || "…"} – ${appliedTo || "…"}`
         : "Custom range"
       : (PRESETS.find((p) => p.key === range)?.label ?? "All time");
 
@@ -122,7 +148,10 @@ export function DispatchDashboardClient({
 
         <div className="relative" ref={menuRef}>
           <button
-            onClick={() => setMenuOpen((v) => !v)}
+            onClick={() => {
+              setMenuOpen((v) => !v);
+              setCustomMode(false);
+            }}
             className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-base font-medium text-white transition-colors hover:bg-white/10"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-5 w-5 text-white/60">
@@ -143,57 +172,81 @@ export function DispatchDashboardClient({
 
           {menuOpen && (
             <div className="absolute right-0 top-full z-20 mt-2 w-72 rounded-xl border border-white/10 bg-[#0B2440] p-2 shadow-xl">
-              {PRESETS.map((p) => (
-                <button
-                  key={p.key}
-                  onClick={() => {
-                    setRange(p.key);
-                    setMenuOpen(false);
-                  }}
-                  className={`block w-full cursor-pointer rounded-lg px-4 py-2.5 text-left text-base transition-colors ${
-                    range === p.key
-                      ? "bg-[var(--color-amber)] text-white"
-                      : "text-white/70 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
+              {customMode ? (
+                <>
+                  <div className="mb-1 flex items-center gap-2 px-1 py-1">
+                    <button
+                      onClick={() => setCustomMode(false)}
+                      className="cursor-pointer rounded-lg p-1 text-white/60 hover:bg-white/10 hover:text-white"
+                      aria-label="Back to presets"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-4 w-4">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+                      </svg>
+                    </button>
+                    <span className="text-sm font-semibold text-white">Custom range</span>
+                  </div>
 
-              <div className="my-2 border-t border-white/10" />
+                  <div className="space-y-3 px-1 pb-1 pt-1">
+                    <label className="block text-xs text-white/50">
+                      From
+                      <input
+                        type="date"
+                        value={draftFrom}
+                        onChange={(e) => setDraftFrom(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-sm text-white [color-scheme:dark]"
+                      />
+                    </label>
+                    <label className="block text-xs text-white/50">
+                      To
+                      <input
+                        type="date"
+                        value={draftTo}
+                        onChange={(e) => setDraftTo(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-sm text-white [color-scheme:dark]"
+                      />
+                    </label>
+                    <button
+                      onClick={applyCustomRange}
+                      disabled={!draftFrom && !draftTo}
+                      className="w-full cursor-pointer rounded-lg bg-[var(--color-amber)] py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Apply
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {PRESETS.map((p) => (
+                    <button
+                      key={p.key}
+                      onClick={() => {
+                        setRange(p.key);
+                        setMenuOpen(false);
+                      }}
+                      className={`block w-full cursor-pointer rounded-lg px-4 py-2.5 text-left text-base transition-colors ${
+                        range === p.key
+                          ? "bg-[var(--color-amber)] text-white"
+                          : "text-white/70 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
 
-              <button
-                onClick={() => setRange("custom")}
-                className={`block w-full cursor-pointer rounded-lg px-4 py-2.5 text-left text-base transition-colors ${
-                  range === "custom"
-                    ? "bg-[var(--color-amber)] text-white"
-                    : "text-white/70 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                Custom range
-              </button>
+                  <div className="my-2 border-t border-white/10" />
 
-              {range === "custom" && (
-                <div className="mt-2 space-y-2 px-1 pb-1">
-                  <label className="block text-xs text-white/50">
-                    From
-                    <input
-                      type="date"
-                      value={customFrom}
-                      onChange={(e) => setCustomFrom(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-sm text-white [color-scheme:dark]"
-                    />
-                  </label>
-                  <label className="block text-xs text-white/50">
-                    To
-                    <input
-                      type="date"
-                      value={customTo}
-                      onChange={(e) => setCustomTo(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-sm text-white [color-scheme:dark]"
-                    />
-                  </label>
-                </div>
+                  <button
+                    onClick={openCustomMode}
+                    className={`block w-full cursor-pointer rounded-lg px-4 py-2.5 text-left text-base transition-colors ${
+                      range === "custom"
+                        ? "bg-[var(--color-amber)] text-white"
+                        : "text-white/70 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    Custom range
+                  </button>
+                </>
               )}
             </div>
           )}
