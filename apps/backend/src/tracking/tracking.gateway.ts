@@ -107,8 +107,40 @@ export class TrackingGateway implements OnGatewayInit {
       senderRole: saved.senderRole as "customer" | "runner",
       text: saved.text ?? undefined,
       sentAt: saved.sentAt.toISOString(),
+      readAt: null,
     };
     this.server.to(message.errandId).emit(SOCKET_EVENTS.CHAT_MESSAGE, payload);
+  }
+
+  // Fired when a chat screen opens (or comes back to focus) — marks
+  // whatever the OTHER side has sent as read and tells that side so their
+  // own bubbles can flip from a single tick to a double one live.
+  @SubscribeMessage(SOCKET_EVENTS.CHAT_READ)
+  async onChatRead(@ConnectedSocket() client: Socket, @MessageBody() body: { errandId: string }) {
+    const userId = client.data.userId as string | undefined;
+    if (!userId) return;
+
+    const errand = await this.prisma.errand.findUnique({
+      where: { id: body.errandId },
+      include: { runner: true },
+    });
+    if (!errand) return;
+    const isCustomer = errand.customerId === userId;
+    const isRunner = errand.runner?.userId === userId;
+    if (!isCustomer && !isRunner) return;
+
+    const readerRole: "customer" | "runner" = isCustomer ? "customer" : "runner";
+    const otherRole = readerRole === "customer" ? "runner" : "customer";
+    const readAt = new Date();
+    const { count } = await this.prisma.chatMessage.updateMany({
+      where: { errandId: body.errandId, senderRole: otherRole, readAt: null },
+      data: { readAt },
+    });
+    if (count === 0) return;
+
+    this.server
+      .to(body.errandId)
+      .emit(SOCKET_EVENTS.CHAT_READ, { errandId: body.errandId, readerRole, readAt: readAt.toISOString() });
   }
 
   broadcastStatus(update: ErrandStatusUpdate) {

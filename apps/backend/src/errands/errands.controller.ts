@@ -101,6 +101,15 @@ export class ErrandsController {
     return this.errandsService.rateRunner(id, user.id, rating);
   }
 
+  @Patch(":id/stops/:stopId/complete")
+  markStopComplete(
+    @Param("id") id: string,
+    @Param("stopId") stopId: string,
+    @CurrentUser() user: SupabaseUser,
+  ) {
+    return this.errandsService.markStopComplete(id, stopId, user.id);
+  }
+
   @Patch(":id/stops/:stopId/verify-handoff")
   verifyHandoff(
     @Param("id") id: string,

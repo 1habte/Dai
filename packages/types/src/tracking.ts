@@ -22,10 +22,19 @@ export interface ChatMessage {
   text?: string;
   attachmentUrl?: string;
   sentAt: string;
+  readAt?: string | null;
+}
+
+export interface ChatReadUpdate {
+  errandId: string;
+  /** The role that just read the other side's messages — those are what got marked read. */
+  readerRole: "customer" | "runner";
+  readAt: string;
 }
 
 export const SOCKET_EVENTS = {
   RUNNER_LOCATION: "runner:location",
   ERRAND_STATUS: "errand:status",
   CHAT_MESSAGE: "chat:message",
+  CHAT_READ: "chat:read",
 } as const;

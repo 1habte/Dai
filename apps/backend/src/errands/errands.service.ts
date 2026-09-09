@@ -410,6 +410,32 @@ export class ErrandsService {
     return this.findOne(errandId);
   }
 
+  /**
+   * For stops with no handoff code to verify (pickups, service locations) —
+   * the runner just confirms they've done it. Dropoffs always go through
+   * verifyHandoff instead, so this rejects anything that has a code.
+   */
+  async markStopComplete(errandId: string, stopId: string, supabaseUserId: string) {
+    const runnerProfile = await this.prisma.runnerProfile.findUnique({
+      where: { userId: supabaseUserId },
+    });
+    const errand = await this.findOne(errandId);
+    if (!runnerProfile || errand.runnerId !== runnerProfile.id) {
+      throw new ForbiddenException("You are not the assigned runner for this errand");
+    }
+
+    const stop = errand.stops.find((s) => s.id === stopId);
+    if (!stop) throw new NotFoundException(`Stop ${stopId} not found on this errand`);
+    if (stop.handoffCode) throw new BadRequestException("This stop needs its handoff code verified instead");
+    if (stop.completedAt) throw new BadRequestException("This stop was already confirmed");
+
+    await this.prisma.errandStop.update({
+      where: { id: stopId },
+      data: { completedAt: new Date() },
+    });
+    return this.findOne(errandId);
+  }
+
   /** Sum of haversine distances between each consecutive stop, priced per km via the admin-configured rate. */
   private estimateDistanceFee(
     stops: { lat: number; lng: number; order: number }[],

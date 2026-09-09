@@ -311,6 +311,9 @@ model ChatMessage {
   text          String?
   attachmentUrl String?
   sentAt        DateTime @default(now())
+  // Set when the OTHER participant has opened the chat since this was sent
+  // — drives the single-tick/double-tick read receipt in both apps.
+  readAt        DateTime?
 }
 
 // Singleton row (id is always the literal "default") holding the admin-editable
