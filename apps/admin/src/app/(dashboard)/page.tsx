@@ -84,7 +84,7 @@ export default async function DispatchDashboard() {
       warn: true,
     },
     { label: "Online runners", value: onlineRunners },
-    { label: "Revenue collected", value: `${revenueEtb.toLocaleString()} ETB` },
+    { label: "Total Revenue", value: `${revenueEtb.toLocaleString()} ETB` },
   ];
 
   return (
