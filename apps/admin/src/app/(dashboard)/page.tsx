@@ -66,7 +66,13 @@ export default async function DispatchDashboard() {
   );
 
   const stats = [
-    { label: "Total errands", value: errands.length },
+    {
+      label: "Total errands",
+      // Cancelled/disputed ones are tracked separately under "Issues" —
+      // counting them here too made this read as "everything that ever
+      // happened" instead of "the errands actually in the funnel."
+      value: errands.filter((e) => !ISSUE_STATUSES.has(e.status)).length,
+    },
     { label: "Active", value: errands.filter((e) => ACTIVE_STATUSES.has(e.status)).length },
     {
       label: "Completed today",
