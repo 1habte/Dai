@@ -36,7 +36,7 @@ export function ConfirmDialog({
       >
         <div
           className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full ${
-            danger ? "bg-red-500/15" : "bg-[var(--color-amber)]/15"
+            danger ? "bg-[var(--color-danger)]/15" : "bg-[var(--color-amber)]/15"
           }`}
         >
           <svg
@@ -67,7 +67,7 @@ export function ConfirmDialog({
             onClick={onConfirm}
             disabled={loading}
             className={`flex flex-1 cursor-pointer items-center justify-center rounded-lg py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70 ${
-              danger ? "bg-red-500" : "bg-[var(--color-amber)]"
+              danger ? "bg-[var(--color-danger)]" : "bg-[var(--color-amber)]"
             }`}
           >
             {loading ? <Dots variant={danger ? "onDark" : "onAmber"} /> : confirmLabel}
