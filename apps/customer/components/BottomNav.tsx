@@ -4,12 +4,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 
-type Tab = "home" | "orders" | "wallet" | "profile";
+type Tab = "home" | "orders" | "profile";
 
 const ROUTES = {
   home: "/",
   orders: "/orders",
-  wallet: "/wallet",
   profile: "/profile",
 } as const;
 
@@ -50,17 +49,6 @@ export function BottomNav({ active }: { active: Tab }) {
           />
         </View>
         <Text style={[styles.label, active === "orders" && styles.labelActive]}>Orders</Text>
-      </Pressable>
-
-      <Pressable style={styles.item} onPress={() => go("wallet")}>
-        <View style={[styles.iconWrap, active === "wallet" && styles.iconWrapActive]}>
-          <Ionicons
-            name={active === "wallet" ? "card" : "card-outline"}
-            size={24}
-            color={active === "wallet" ? COLORS.amber : COLORS.muted}
-          />
-        </View>
-        <Text style={[styles.label, active === "wallet" && styles.labelActive]}>Wallet</Text>
       </Pressable>
 
       <Pressable style={styles.item} onPress={() => go("profile")}>

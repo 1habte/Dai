@@ -49,6 +49,7 @@ export default function ProfileScreen() {
         <Text style={styles.phone}>{profile?.phone}</Text>
 
         <View style={styles.menu}>
+          <MenuItem icon="wallet-outline" label="Wallet" onPress={() => router.push("/wallet")} />
           <MenuItem
             icon="location-outline"
             label="Address"

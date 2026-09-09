@@ -30,9 +30,6 @@ export function BootSplash() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.glowAmber} pointerEvents="none" />
-      <View style={styles.glowLight} pointerEvents="none" />
-
       <Image source={require("../assets/runnr_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
       <Animated.View
         style={{ opacity: wordmarkOpacity, transform: [{ translateY: wordmarkTranslateY }], alignItems: "center" }}
@@ -53,24 +50,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-  },
-  glowAmber: {
-    position: "absolute",
-    top: "28%",
-    width: 320,
-    height: 320,
-    borderRadius: 160,
-    backgroundColor: "#FE5601",
-    opacity: 0.16,
-  },
-  glowLight: {
-    position: "absolute",
-    top: "34%",
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    backgroundColor: "#FFFFFF",
-    opacity: 0.05,
   },
   mark: { width: 108, height: 108, marginBottom: 22 },
   wordmark: { color: "#FFFFFF", fontSize: 30, fontWeight: "800", letterSpacing: 0.5 },

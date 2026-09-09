@@ -3,8 +3,7 @@ import { useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { BottomNav } from "../../components/BottomNav";
-import { TabHeader } from "../../components/TabHeader";
+import { ScreenHeader } from "../../components/ScreenHeader";
 import { EmptyState } from "../../components/EmptyState";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { useFadeIn } from "../../hooks/useFadeIn";
@@ -17,7 +16,7 @@ export default function WalletScreen() {
 
   return (
     <View style={styles.container}>
-      <TabHeader title="Wallet" />
+      <ScreenHeader title="Wallet" fallbackHref="/profile" />
 
       <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll}>
         <Animated.View style={bodyAnim}>
@@ -48,8 +47,6 @@ export default function WalletScreen() {
           </View>
         </Animated.View>
       </ScrollView>
-
-      <BottomNav active="wallet" />
 
       <ConfirmModal
         visible={showTopUp}

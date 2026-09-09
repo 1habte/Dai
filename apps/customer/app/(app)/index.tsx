@@ -15,10 +15,14 @@ import {
   type ErrandDetail,
   listMyErrands,
   getErrand,
+  cancelErrand,
 } from "../../lib/errands";
 import { Business, listBusinesses } from "../../lib/businesses";
 import { listAddresses } from "../../lib/addresses";
 import { getSocket } from "../../lib/socket";
+import { ConfirmModal } from "../../components/ConfirmModal";
+import { LoadingDots } from "../../components/LoadingDots";
+import { friendlyErrorMessage } from "../../lib/errorMessage";
 
 const VEHICLE_LABELS: Record<string, string> = {
   motorbike: "Motorbike",
@@ -67,6 +71,11 @@ function RadarPulse() {
     const loops = rings.map((ring, i) =>
       Animated.loop(
         Animated.sequence([
+          // Animated.loop replays this sequence without resetting the value
+          // in between — by the second iteration the ring is already at 1,
+          // so animating "to 1" again was a no-op, which read as the pulse
+          // playing once and then just stopping.
+          Animated.timing(ring, { toValue: 0, duration: 0, useNativeDriver: true }),
           Animated.delay(i * 550),
           Animated.timing(ring, { toValue: 1, duration: 1650, easing: Easing.out(Easing.ease), useNativeDriver: true }),
         ]),
@@ -178,6 +187,15 @@ export default function HomeScreen() {
   const [primaryAddress, setPrimaryAddress] = useState<string | null>(null);
   const [activeSummary, setActiveSummary] = useState<ErrandSummary | null>(null);
   const [activeDetail, setActiveDetail] = useState<ErrandDetail | null>(null);
+  // Both start false and only ever flip to true — Home used to render the
+  // browse UI (or "Add a delivery address") immediately, THEN swap to the
+  // real active-order/address state once these two independent fetches
+  // resolved, which looked like the wrong screen flashing before the right
+  // one loaded. Gating first render on both, once, avoids that without
+  // re-showing a loading state on every later refocus.
+  const [activeChecked, setActiveChecked] = useState(false);
+  const [addressChecked, setAddressChecked] = useState(false);
+  const initialReady = activeChecked && addressChecked;
 
   useEffect(() => {
     listBusinesses()
@@ -194,7 +212,8 @@ export default function HomeScreen() {
     useCallback(() => {
       listMyErrands()
         .then((list) => setActiveSummary(list.find((e) => ACTIVE_STATUSES.includes(e.status)) ?? null))
-        .catch(() => setActiveSummary(null));
+        .catch(() => setActiveSummary(null))
+        .finally(() => setActiveChecked(true));
     }, []),
   );
 
@@ -250,13 +269,25 @@ export default function HomeScreen() {
         })
         .catch(() => {
           // No saved addresses yet — the placeholder text covers this.
-        });
+        })
+        .finally(() => setAddressChecked(true));
     }, []),
   );
 
   function runSearch() {
     if (!query.trim()) return;
     router.push({ pathname: "/new-errand", params: { pillar: "find", query: query.trim() } });
+  }
+
+  if (!initialReady) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.centered}>
+          <LoadingDots />
+        </View>
+        <BottomNav active="home" />
+      </View>
+    );
   }
 
   return (
@@ -295,7 +326,11 @@ export default function HomeScreen() {
       </Animated.View>
 
       {activeSummary ? (
-        <ActiveErrandPanel errandId={activeSummary.id} detail={activeDetail} />
+        <ActiveErrandPanel
+          errandId={activeSummary.id}
+          detail={activeDetail}
+          onCancelled={() => setActiveSummary(null)}
+        />
       ) : (
         <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           <Animated.View style={heroAnim}>
@@ -330,7 +365,7 @@ export default function HomeScreen() {
             </Animated.View>
           )}
 
-          <Animated.View style={categoriesAnim}>
+          <View>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>What do you need done?</Text>
             </View>
@@ -344,7 +379,7 @@ export default function HomeScreen() {
                 />
               ))}
             </View>
-          </Animated.View>
+          </View>
         </ScrollView>
       )}
 
@@ -361,8 +396,32 @@ export default function HomeScreen() {
 // really an "order" yet) — meaning this panel is the ONLY place a still-
 // searching request is reachable at all, so the way to cancel it has to live
 // here too, not just once an envoy is found.
-function ActiveErrandPanel({ errandId, detail }: { errandId: string; detail: ErrandDetail | null }) {
+function ActiveErrandPanel({
+  errandId,
+  detail,
+  onCancelled,
+}: {
+  errandId: string;
+  detail: ErrandDetail | null;
+  onCancelled: () => void;
+}) {
   const runner = detail?.runner;
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+
+  async function confirmCancel() {
+    setConfirmOpen(false);
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      await cancelErrand(errandId);
+      onCancelled();
+    } catch (err) {
+      setCancelError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not cancel this request"));
+      setCancelling(false);
+    }
+  }
 
   if (runner) {
     return (
@@ -424,18 +483,33 @@ function ActiveErrandPanel({ errandId, detail }: { errandId: string; detail: Err
         </Text>
       </View>
 
-      <Pressable
-        style={styles.cancelLink}
-        onPress={() => router.push({ pathname: "/errand/[id]", params: { id: errandId } })}
-      >
-        <Text style={styles.cancelLinkText}>Need to cancel? View request details</Text>
+      {cancelError && <Text style={styles.cancelErrorText}>{cancelError}</Text>}
+
+      <Pressable style={styles.cancelButton} onPress={() => setConfirmOpen(true)} disabled={cancelling}>
+        {cancelling ? (
+          <LoadingDots colors={[COLORS.red, COLORS.red, COLORS.red]} />
+        ) : (
+          <Text style={styles.cancelButtonText}>Cancel</Text>
+        )}
       </Pressable>
+
+      <ConfirmModal
+        visible={confirmOpen}
+        icon="close-circle-outline"
+        title="Cancel this request?"
+        message="We'll stop looking for an envoy and refund anything held."
+        confirmLabel="Cancel Request"
+        danger
+        onConfirm={confirmCancel}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
+  centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   fixedHeader: { paddingHorizontal: 20, backgroundColor: COLORS.bg },
   scrollArea: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingBottom: 12 },
@@ -499,8 +573,17 @@ const styles = StyleSheet.create({
     ...SHADOW.card,
   },
   messageBoxText: { flex: 1, color: COLORS.navy, fontSize: 13, lineHeight: 19 },
-  cancelLink: { marginTop: 20, padding: 8 },
-  cancelLinkText: { color: COLORS.slate, fontSize: 12.5, fontFamily: FONT.semibold, textDecorationLine: "underline" },
+  cancelErrorText: { color: COLORS.red, fontSize: 12.5, textAlign: "center", marginTop: 20 },
+  cancelButton: {
+    marginTop: 20,
+    borderWidth: 1.5,
+    borderColor: COLORS.red,
+    borderRadius: 999,
+    paddingVertical: 14,
+    paddingHorizontal: 40,
+    alignItems: "center",
+  },
+  cancelButtonText: { color: COLORS.red, fontSize: 14, fontFamily: FONT.bold },
   envoyCard: {
     flexDirection: "row",
     alignItems: "center",

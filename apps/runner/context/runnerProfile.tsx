@@ -1,5 +1,6 @@
 import { createContext, use, useCallback, useEffect, useRef, useState, type PropsWithChildren } from "react";
 import * as Notifications from "expo-notifications";
+import { router } from "expo-router";
 import { SOCKET_EVENTS, type ChatMessage } from "@runnr/types";
 import { getMyRunnerProfile, type RunnerProfile } from "../lib/runners";
 import { getMyActiveErrand } from "../lib/errands";
@@ -52,6 +53,7 @@ export function RunnerProfileProvider({ children }: PropsWithChildren) {
   // currently active, so a text lands even while sitting on Home or Jobs.
   const approved = runner?.applicationStatus === "approved";
   const joinedErrandId = useRef<string | null>(null);
+  const activeCustomerName = useRef<string | null>(null);
 
   useEffect(() => {
     if (!approved) return;
@@ -61,11 +63,19 @@ export function RunnerProfileProvider({ children }: PropsWithChildren) {
 
     function onMessage(message: ChatMessage) {
       if (message.senderRole !== "customer" || message.errandId !== joinedErrandId.current) return;
+      const errandId = message.errandId;
       Notifications.getPermissionsAsync().then(async ({ status }) => {
         const granted = status === "granted" ? true : (await Notifications.requestPermissionsAsync()).status === "granted";
         if (!granted) return;
         Notifications.scheduleNotificationAsync({
-          content: { title: "New message", body: message.text ?? "Sent a message", sound: true },
+          content: {
+            // The customer's own name, not a generic "New message" — the
+            // whole point is knowing who's texting before opening the app.
+            title: activeCustomerName.current ?? "New message",
+            body: message.text ?? "Sent a message",
+            sound: true,
+            data: { errandId },
+          },
           trigger: null,
         });
       });
@@ -77,6 +87,7 @@ export function RunnerProfileProvider({ children }: PropsWithChildren) {
         const active = await getMyActiveErrand();
         if (cancelled) return;
         joinedErrandId.current = active?.id ?? null;
+        activeCustomerName.current = active?.customer.fullName ?? active?.customer.phone ?? null;
         if (active) socket.emit("errand:join", active.id);
       } catch {
         // Try again next tick.
@@ -91,6 +102,18 @@ export function RunnerProfileProvider({ children }: PropsWithChildren) {
       socket.off(SOCKET_EVENTS.CHAT_MESSAGE, onMessage);
     };
   }, [approved]);
+
+  // Tapping the notification should land directly in that conversation,
+  // not just open the app to whatever screen it was last on.
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const errandId = response.notification.request.content.data?.errandId;
+      if (typeof errandId === "string") {
+        router.push({ pathname: "/chat" as never, params: { id: errandId } });
+      }
+    });
+    return () => sub.remove();
+  }, []);
 
   return <RunnerProfileContext value={{ runner, isLoading, error, refresh }}>{children}</RunnerProfileContext>;
 }

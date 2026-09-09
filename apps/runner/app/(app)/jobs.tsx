@@ -2,7 +2,6 @@ import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
 import { useCallback, useState } from "react";
 import {
   FlatList,
-  Image,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -135,15 +134,13 @@ export default function JobsScreen() {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-    >
+    <View style={styles.container}>
+      {/* BottomNav is deliberately OUTSIDE this — wrapping it too made
+          Android's keyboard-avoidance shrink the tab bar's position along
+          with the content, pushing it up to sit awkwardly just above the
+          keyboard instead of staying put while the keyboard covers it. */}
+      <KeyboardAvoidingView style={styles.flexOne} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <View style={styles.header}>
-        <View style={styles.brandRow}>
-          <Image source={require("../../assets/runnr_mark.png")} style={styles.brandMark} resizeMode="contain" />
-          <Text style={styles.eyebrow}>RUNNR PRO</Text>
-        </View>
         <Text style={styles.title}>{active ? "Active Job" : "Available Jobs"}</Text>
       </View>
 
@@ -205,9 +202,10 @@ export default function JobsScreen() {
           }}
         />
       )}
+      </KeyboardAvoidingView>
 
       <BottomNav active="jobs" />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -423,11 +421,9 @@ function StopCard({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
+  flexOne: { flex: 1 },
   header: { paddingTop: 60, paddingHorizontal: 20, paddingBottom: 16 },
-  brandRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 },
-  brandMark: { width: 16, height: 16 },
-  eyebrow: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.bold, letterSpacing: 1 },
-  title: { color: COLORS.navy, fontSize: 24, fontFamily: FONT.extrabold, marginTop: 4 },
+  title: { color: COLORS.navy, fontSize: 24, fontFamily: FONT.extrabold },
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   errorText: { color: COLORS.red, fontSize: 13, textAlign: "center", padding: 20 },
   list: { padding: 20, paddingTop: 0, gap: 12, flexGrow: 1 },

@@ -257,81 +257,98 @@ export default function ChatScreen() {
     }
   }
 
+  // Every handler below is wrapped end-to-end — these run straight off a
+  // button tap with nothing else catching a rejection, so a permission API
+  // failing or the picker throwing would otherwise be an unhandled
+  // rejection with no visible error, not just a silently-ignored tap.
   async function pickImage() {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      setError("Allow photo access in Settings to send images.");
-      return;
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setError("Allow photo access in Settings to send images.");
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 });
+      if (result.canceled || !result.assets[0]) return;
+      const asset = result.assets[0];
+      const tempId = newTempId();
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: tempId,
+          senderRole: "customer",
+          text: "",
+          sentAt: new Date().toISOString(),
+          read: false,
+          pending: true,
+          uploading: true,
+          attachmentType: "image",
+          localUri: asset.uri,
+        },
+      ]);
+      await sendAttachment(
+        tempId,
+        asset.uri,
+        () =>
+          uploadChatMedia(id, asset.uri, asset.fileName ?? `photo-${Date.now()}.jpg`, asset.mimeType ?? "image/jpeg"),
+        "image",
+      );
+    } catch (err) {
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not pick an image"));
     }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 });
-    if (result.canceled || !result.assets[0]) return;
-    const asset = result.assets[0];
-    const tempId = newTempId();
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: tempId,
-        senderRole: "customer",
-        text: "",
-        sentAt: new Date().toISOString(),
-        read: false,
-        pending: true,
-        uploading: true,
-        attachmentType: "image",
-        localUri: asset.uri,
-      },
-    ]);
-    await sendAttachment(
-      tempId,
-      asset.uri,
-      () => uploadChatMedia(id, asset.uri, asset.fileName ?? `photo-${Date.now()}.jpg`, asset.mimeType ?? "image/jpeg"),
-      "image",
-    );
   }
 
   async function startRecording() {
-    const status = await requestRecordingPermissionsAsync();
-    if (!status.granted) {
-      setError("Allow microphone access in Settings to send voice messages.");
-      return;
+    try {
+      const status = await requestRecordingPermissionsAsync();
+      if (!status.granted) {
+        setError("Allow microphone access in Settings to send voice messages.");
+        return;
+      }
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+    } catch (err) {
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not start recording"));
     }
-    await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
-    await recorder.prepareToRecordAsync();
-    recorder.record();
   }
 
   async function stopRecordingAndSend() {
-    await recorder.stop();
-    const uri = recorder.uri;
-    const durationMs = Math.round(recorderState.durationMillis ?? 0);
-    if (!uri || durationMs < 500) return;
-    const tempId = newTempId();
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: tempId,
-        senderRole: "customer",
-        text: "",
-        sentAt: new Date().toISOString(),
-        read: false,
-        pending: true,
-        uploading: true,
-        attachmentType: "voice",
-        localUri: uri,
+    try {
+      await recorder.stop();
+      const uri = recorder.uri;
+      const durationMs = Math.round(recorderState.durationMillis ?? 0);
+      if (!uri || durationMs < 500) return;
+      const tempId = newTempId();
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: tempId,
+          senderRole: "customer",
+          text: "",
+          sentAt: new Date().toISOString(),
+          read: false,
+          pending: true,
+          uploading: true,
+          attachmentType: "voice",
+          localUri: uri,
+          durationMs,
+        },
+      ]);
+      await sendAttachment(
+        tempId,
+        uri,
+        () => uploadChatMedia(id, uri, `voice-${Date.now()}.m4a`, "audio/m4a"),
+        "voice",
         durationMs,
-      },
-    ]);
-    await sendAttachment(
-      tempId,
-      uri,
-      () => uploadChatMedia(id, uri, `voice-${Date.now()}.m4a`, "audio/m4a"),
-      "voice",
-      durationMs,
-    );
+      );
+    } catch (err) {
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not send this recording"));
+    }
   }
 
   async function cancelRecording() {
-    await recorder.stop();
+    await recorder.stop().catch(() => {});
   }
 
   return (
@@ -430,9 +447,6 @@ export default function ChatScreen() {
         </View>
       ) : (
         <View style={[styles.inputRow, { paddingBottom: 14 + insets.bottom }]}>
-          <Pressable style={styles.iconButton} onPress={pickImage} hitSlop={8}>
-            <Ionicons name="image-outline" size={22} color={COLORS.slate} />
-          </Pressable>
           <TextInput
             style={styles.input}
             placeholder="Type a message"
@@ -441,6 +455,11 @@ export default function ChatScreen() {
             onChangeText={setDraft}
             multiline
           />
+          {!draft.trim() && (
+            <Pressable style={styles.iconButton} onPress={pickImage} hitSlop={8}>
+              <Ionicons name="attach" size={22} color={COLORS.slate} />
+            </Pressable>
+          )}
           {draft.trim() ? (
             <Pressable style={styles.sendButton} onPress={send}>
               <Ionicons name="send" size={17} color={COLORS.white} />

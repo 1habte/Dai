@@ -1,6 +1,6 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../../../lib/theme";
 import { useCallback, useEffect, useState } from "react";
-import { Animated, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFadeIn } from "../../../../hooks/useFadeIn";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -105,6 +105,8 @@ export default function ErrandTrackingScreen() {
   const [cancelling, setCancelling] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState<"cancel" | "reject" | null>(null);
   const [ratingDraft, setRatingDraft] = useState(0);
+  const [ratingModalVisible, setRatingModalVisible] = useState(false);
+  const [ratingModalDismissed, setRatingModalDismissed] = useState(false);
   const [liveRunnerLocation, setLiveRunnerLocation] = useState<{ lat: number; lng: number } | null>(null);
   // A native Android ScrollView intercepts touches for its children based on
   // vertical drag distance — including a second finger mid-pinch on the
@@ -179,6 +181,23 @@ export default function ErrandTrackingScreen() {
     };
   }, [errand?.id, load]);
 
+  // Pops up the moment the handoff code is verified and the errand lands on
+  // delivered/completed — rating was previously just another card at the
+  // bottom of the screen, easy to miss if you didn't scroll back down to it.
+  const isCompletedForRating = errand?.status === "delivered" || errand?.status === "completed";
+  useEffect(() => {
+    if (isCompletedForRating && errand?.runner && errand.customerRating == null && !ratingModalDismissed) {
+      setRatingModalVisible(true);
+    }
+  }, [isCompletedForRating, errand?.runner, errand?.customerRating, ratingModalDismissed]);
+
+  // Closes itself once a rating actually lands — whether that happened via
+  // this modal's own Submit or (if dismissed) the same rating card still
+  // further down the screen.
+  useEffect(() => {
+    if (errand?.customerRating != null) setRatingModalVisible(false);
+  }, [errand?.customerRating]);
+
   async function runAction(action: () => Promise<ErrandDetail>) {
     setActionError(null);
     setSubmitting(true);
@@ -193,9 +212,15 @@ export default function ErrandTrackingScreen() {
   }
 
   const dropoff = errand?.stops.find((s) => s.type === "dropoff") ?? errand?.stops[0];
+  // Business orders have a real, exactly-tracked item cost (actual product
+  // prices) that's genuinely part of what's charged through the app. Every
+  // other errand type's "item cost" was just the customer's own optional
+  // budget ceiling, not money RUNNR ever collects — whatever a parcel,
+  // errand, or shopping trip actually costs gets settled directly between
+  // customer and envoy, so it doesn't belong in this total at all.
   const itemsCost = errand?.business
     ? errand.orderItems.reduce((sum, item) => sum + item.quantity * item.unitPriceEtb, 0)
-    : (errand?.maxBudgetEtb ?? 0);
+    : 0;
   const total = errand ? itemsCost + errand.baseSourcingFeeEtb + errand.distanceFeeEtb : 0;
   const ordinal = errand ? STATUS_ORDINAL[errand.status] : -1;
   const isTerminalIssue = errand?.status === "cancelled" || errand?.status === "disputed";
@@ -405,16 +430,14 @@ export default function ErrandTrackingScreen() {
           </View>
 
           <View style={styles.card}>
+            {errand.business && (
+              <View style={styles.row}>
+                <Text style={styles.cardLabel}>Items subtotal</Text>
+                <Text style={styles.cardValue}>{itemsCost} ETB</Text>
+              </View>
+            )}
             <View style={styles.row}>
-              <Text style={styles.cardLabel}>
-                {errand.business ? "Items subtotal" : "Estimated item cost"}
-              </Text>
-              <Text style={styles.cardValue}>{itemsCost} ETB</Text>
-            </View>
-            <View style={styles.row}>
-              <Text style={styles.cardLabel}>
-                {errand.business ? "Delivery fee" : "Base sourcing fee"}
-              </Text>
+              <Text style={styles.cardLabel}>{errand.business ? "Delivery fee" : "Base fee"}</Text>
               <Text style={styles.cardValue}>{errand.baseSourcingFeeEtb} ETB</Text>
             </View>
             <View style={styles.row}>
@@ -559,6 +582,51 @@ export default function ErrandTrackingScreen() {
           if (action === "reject") runAction(() => rejectReceipt(errand.id));
         }}
       />
+
+      <Modal visible={ratingModalVisible} transparent animationType="fade" statusBarTranslucent>
+        <View style={styles.ratingBackdrop}>
+          <View style={styles.ratingCard}>
+            <View style={styles.ratingIconWrap}>
+              <Ionicons name="checkmark" size={30} color={COLORS.white} />
+            </View>
+            <Text style={styles.ratingTitle}>Delivered!</Text>
+            <Text style={styles.ratingSubtitle}>How was {errand?.runner?.user.fullName ?? "your envoy"}?</Text>
+
+            <View style={[styles.starsRow, { marginTop: 20 }]}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Pressable key={n} onPress={() => setRatingDraft(n)} hitSlop={4}>
+                  <Ionicons name={n <= ratingDraft ? "star" : "star-outline"} size={34} color={COLORS.amber} />
+                </Pressable>
+              ))}
+            </View>
+
+            <Pressable
+              style={[styles.submitRatingButton, ratingDraft === 0 && styles.submitRatingButtonDisabled]}
+              onPress={() => {
+                if (!errand) return;
+                runAction(() => rateRunner(errand.id, ratingDraft));
+              }}
+              disabled={ratingDraft === 0 || submitting}
+            >
+              {submitting ? (
+                <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
+              ) : (
+                <Text style={styles.submitRatingText}>Submit Rating</Text>
+              )}
+            </Pressable>
+
+            <Pressable
+              style={styles.ratingDismiss}
+              onPress={() => {
+                setRatingModalVisible(false);
+                setRatingModalDismissed(true);
+              }}
+            >
+              <Text style={styles.ratingDismissText}>Not Now</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -712,4 +780,32 @@ const styles = StyleSheet.create({
   submitRatingText: { color: COLORS.white, fontSize: 13, fontFamily: FONT.bold },
   cancelRow: { alignItems: "center", paddingVertical: 14, marginBottom: 4 },
   cancelRowText: { color: "#DC2626", fontSize: 13, fontFamily: FONT.bold },
+  ratingBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(3,27,53,0.6)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 28,
+  },
+  ratingCard: {
+    width: "100%",
+    maxWidth: 340,
+    backgroundColor: COLORS.white,
+    borderRadius: 24,
+    padding: 28,
+    alignItems: "center",
+  },
+  ratingIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: COLORS.green,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
+  },
+  ratingTitle: { color: COLORS.navy, fontSize: 20, fontFamily: FONT.extrabold, marginBottom: 4 },
+  ratingSubtitle: { color: COLORS.slate, fontSize: 13.5, textAlign: "center" },
+  ratingDismiss: { marginTop: 14, padding: 6 },
+  ratingDismissText: { color: COLORS.slate, fontSize: 13, fontFamily: FONT.semibold },
 });

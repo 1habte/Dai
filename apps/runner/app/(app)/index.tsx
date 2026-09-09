@@ -1,5 +1,5 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
-import { Animated, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import * as Notifications from "expo-notifications";
@@ -29,25 +29,65 @@ const STOP_TYPE_LABELS: Record<StopType, string> = {
 // online" treatment Yango/Uber's driver apps use, since a driver toggling
 // this dozens of times a day deserves a more deliberate, satisfying target
 // than a small system switch buried in a card.
+const THUMB_SIZE = 52;
+const TOGGLE_PADDING = 6;
+const TAP_THRESHOLD = 6;
+
+// A real drag, not just a tap-triggered animation — swipe the thumb across
+// like answering a call, and it tracks your finger the whole way instead of
+// only reacting once you lift it. Release past the midpoint (or a plain tap,
+// which counts as toggling from wherever it already is) commits the new
+// state; anything else springs back to where it started.
 function OnlineToggle({ isOnline, onToggle }: { isOnline: boolean; onToggle: (next: boolean) => void }) {
   const [trackWidth, setTrackWidth] = useState(0);
   const anim = useRef(new Animated.Value(isOnline ? 1 : 0)).current;
+  const dragProgress = useRef(isOnline ? 1 : 0);
+  const dragging = useRef(false);
+  const maxTravel = Math.max(1, trackWidth - THUMB_SIZE - TOGGLE_PADDING * 2);
 
   useEffect(() => {
+    if (dragging.current) return;
+    dragProgress.current = isOnline ? 1 : 0;
     Animated.spring(anim, { toValue: isOnline ? 1 : 0, useNativeDriver: false, speed: 16, bounciness: 6 }).start();
   }, [isOnline, anim]);
 
-  const THUMB_SIZE = 52;
-  const PADDING = 6;
+  // Deliberately NOT memoized in a ref — PanResponder.create is cheap, and a
+  // ref's initial value is only ever evaluated once, which would freeze
+  // these handlers' closures on the very first isOnline/maxTravel instead of
+  // tracking whichever render most recently ran.
+  const panResponder = PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderGrant: () => {
+      dragging.current = true;
+    },
+    onPanResponderMove: (_evt, gesture) => {
+      const start = isOnline ? 1 : 0;
+      const next = Math.max(0, Math.min(1, start + gesture.dx / maxTravel));
+      dragProgress.current = next;
+      anim.setValue(next);
+    },
+    onPanResponderRelease: (_evt, gesture) => {
+      dragging.current = false;
+      const shouldBeOnline = Math.abs(gesture.dx) < TAP_THRESHOLD ? !isOnline : dragProgress.current > 0.5;
+      Animated.spring(anim, { toValue: shouldBeOnline ? 1 : 0, useNativeDriver: false, speed: 16, bounciness: 6 }).start();
+      if (shouldBeOnline !== isOnline) onToggle(shouldBeOnline);
+    },
+    onPanResponderTerminate: () => {
+      dragging.current = false;
+      Animated.spring(anim, { toValue: isOnline ? 1 : 0, useNativeDriver: false, speed: 16, bounciness: 6 }).start();
+    },
+  });
+
   const thumbTranslate = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: [PADDING, Math.max(PADDING, trackWidth - THUMB_SIZE - PADDING)],
+    outputRange: [TOGGLE_PADDING, Math.max(TOGGLE_PADDING, trackWidth - THUMB_SIZE - TOGGLE_PADDING)],
   });
   const trackColor = anim.interpolate({ inputRange: [0, 1], outputRange: ["#D8DEE6", COLORS.green] });
 
   return (
-    <Pressable onPress={() => onToggle(!isOnline)} onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}>
-      <Animated.View style={[styles.toggleTrack, { backgroundColor: trackColor }]}>
+    <View onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}>
+      <Animated.View style={[styles.toggleTrack, { backgroundColor: trackColor }]} {...panResponder.panHandlers}>
         <Animated.Text
           style={[
             styles.toggleLabel,
@@ -70,7 +110,7 @@ function OnlineToggle({ isOnline, onToggle }: { isOnline: boolean; onToggle: (ne
           <Ionicons name={isOnline ? "flash" : "flash-outline"} size={22} color={isOnline ? COLORS.green : COLORS.slate} />
         </Animated.View>
       </Animated.View>
-    </Pressable>
+    </View>
   );
 }
 

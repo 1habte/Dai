@@ -1,6 +1,6 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
 import { useState } from "react";
-import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSession } from "../../context/session";
 import { useRunnerProfile } from "../../context/runnerProfile";
@@ -55,10 +55,6 @@ export default function RunnerProfileScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <View style={styles.brandRow}>
-          <Image source={require("../../assets/runnr_mark.png")} style={styles.brandMark} resizeMode="contain" />
-          <Text style={styles.eyebrow}>RUNNR PRO</Text>
-        </View>
         <Text style={styles.title}>Profile</Text>
       </View>
 
@@ -160,10 +156,7 @@ export default function RunnerProfileScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   header: { paddingTop: 60, paddingHorizontal: 20, paddingBottom: 20 },
-  brandRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 },
-  brandMark: { width: 16, height: 16 },
-  eyebrow: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.bold, letterSpacing: 1 },
-  title: { color: COLORS.navy, fontSize: 24, fontFamily: FONT.extrabold, marginTop: 4 },
+  title: { color: COLORS.navy, fontSize: 24, fontFamily: FONT.extrabold },
   body: { flex: 1, paddingHorizontal: 20, alignItems: "center" },
   avatar: {
     width: 72,
