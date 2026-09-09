@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 
-const NAVY = "#031B35";
-const AMBER = "#FE5601";
+const NAVY = "#181818";
+const AMBER = "#F22B1D";
 
 interface LoadingDotsProps {
   colors?: string[];

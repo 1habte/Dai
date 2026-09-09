@@ -744,7 +744,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: "rgba(254,86,1,0.12)",
+    backgroundColor: "rgba(242,43,29,0.12)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -782,7 +782,7 @@ const styles = StyleSheet.create({
   cancelRowText: { color: "#DC2626", fontSize: 13, fontFamily: FONT.bold },
   ratingBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(3,27,53,0.6)",
+    backgroundColor: "rgba(24,24,24,0.6)",
     alignItems: "center",
     justifyContent: "center",
     padding: 28,

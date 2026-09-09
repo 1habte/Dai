@@ -12,7 +12,7 @@ module.exports = {
     },
     android: {
       adaptiveIcon: {
-        backgroundColor: "#FFFFFF",
+        backgroundColor: "#F22B1D",
         foregroundImage: "./assets/android-icon-foreground.png",
         monochromeImage: "./assets/android-icon-monochrome.png",
       },
@@ -46,7 +46,7 @@ module.exports = {
           // See apps/customer/app.config.js for why this is a real
           // (invisible) image rather than omitted entirely.
           image: "./assets/splash_blank.png",
-          backgroundColor: "#031B35",
+          backgroundColor: "#181818",
         },
       ],
     ],

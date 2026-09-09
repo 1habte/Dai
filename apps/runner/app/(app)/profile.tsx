@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
   signOutText: { color: COLORS.red, fontSize: 14, fontFamily: FONT.bold },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(3,27,53,0.55)",
+    backgroundColor: "rgba(24,24,24,0.55)",
     alignItems: "center",
     justifyContent: "center",
     padding: 28,

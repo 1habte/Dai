@@ -13,7 +13,7 @@ export default function WelcomeScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.content}>
-        <Image source={require("../assets/dai_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
+        <Image source={require("../assets/dai_wordmark_white.png")} style={styles.mark} resizeMode="contain" />
         <Text style={styles.wordmark}>Pro</Text>
         <Text style={styles.tagline}>Deliver errands around Addis Ababa and get paid for it.</Text>
 

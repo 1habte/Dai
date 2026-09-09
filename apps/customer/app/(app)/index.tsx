@@ -675,7 +675,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(254,86,1,0.1)",
+    backgroundColor: "rgba(242,43,29,0.1)",
   },
   pillarContent: {
     flex: 1,

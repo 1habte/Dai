@@ -243,7 +243,7 @@ export default function NewErrandScreen() {
               </View>
             )}
             <LinearGradient
-              colors={["transparent", "rgba(3,27,53,0.32)", "rgba(3,27,53,0.92)"]}
+              colors={["transparent", "rgba(24,24,24,0.32)", "rgba(24,24,24,0.92)"]}
               locations={[0, 0.5, 1]}
               style={styles.bannerOverlay}
             >
@@ -668,7 +668,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 6,
-    backgroundColor: "rgba(254,86,1,0.06)",
+    backgroundColor: "rgba(242,43,29,0.06)",
     borderRadius: 10,
     padding: 8,
   },
@@ -693,7 +693,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
     borderWidth: 1.5,
-    borderColor: "rgba(254,86,1,0.35)",
+    borderColor: "rgba(242,43,29,0.35)",
     borderStyle: "dashed",
     borderRadius: 14,
     paddingVertical: 12,

@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: "rgba(3,27,53,0.45)",
+    backgroundColor: "rgba(24,24,24,0.45)",
   },
   content: {
     flex: 1,

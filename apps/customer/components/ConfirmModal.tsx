@@ -56,7 +56,7 @@ export function ConfirmModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(3,27,53,0.55)",
+    backgroundColor: "rgba(24,24,24,0.55)",
     alignItems: "center",
     justifyContent: "center",
     padding: 28,
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 16,
-    backgroundColor: "rgba(254,86,1,0.12)",
+    backgroundColor: "rgba(242,43,29,0.12)",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 16,

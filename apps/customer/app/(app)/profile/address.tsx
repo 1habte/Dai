@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   addButtonText: { color: COLORS.amber, fontSize: 13.5, fontFamily: FONT.bold },
   labelBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(3,27,53,0.55)",
+    backgroundColor: "rgba(24,24,24,0.55)",
     alignItems: "center",
     justifyContent: "center",
     padding: 28,

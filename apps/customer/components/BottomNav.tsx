@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  iconWrapActive: { backgroundColor: "rgba(254,86,1,0.12)" },
+  iconWrapActive: { backgroundColor: "rgba(242,43,29,0.12)" },
   label: { fontSize: 10, fontFamily: FONT.semibold, color: COLORS.muted },
   labelActive: { color: COLORS.amber, fontFamily: FONT.bold },
 });

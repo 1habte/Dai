@@ -60,7 +60,10 @@ function VehicleForm({
 
   return (
     <View style={styles.container}>
-      <Image source={require("../../assets/dai_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
+      {/* This screen's background is light (COLORS.bg), unlike the other
+          auth screens — the red mark, not the white one, so it's actually
+          visible here. */}
+      <Image source={require("../../assets/dai_mark_red.png")} style={styles.mark} resizeMode="contain" />
       <Text style={styles.greeting}>{name ? `Hi, ${name.split(" ")[0]}` : "Welcome"}</Text>
       <Text style={styles.title}>{rejected ? "Reapply as a Runner" : "Become a Runner"}</Text>
 

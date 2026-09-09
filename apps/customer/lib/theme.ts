@@ -2,13 +2,20 @@
 // used to redeclare its own local `const COLORS = {...}` with a different
 // subset of the palette, which is how drift starts even when the values
 // happen to agree today.
+// Rebranded from navy/amber to the new red identity — token NAMES kept as
+// "navy"/"amber" rather than renamed throughout every screen (a mechanical
+// rename with no functional benefit), but the VALUES are now a near-black
+// neutral and the brand red respectively. "red" below is the pre-existing
+// danger/destructive semantic (Cancel, Delete, ...) — deliberately a
+// different, more crimson shade from the brand red so the two don't read as
+// the same color despite both being "red family".
 export const COLORS = {
-  navy: "#031B35",
-  navyLight: "#0E2C4D",
-  navySoft: "rgba(3,27,53,0.18)",
-  amber: "#FE5601",
-  amberSoft: "rgba(254,86,1,0.1)",
-  amberBorder: "rgba(254,86,1,0.3)",
+  navy: "#181818",
+  navyLight: "#2A2A2A",
+  navySoft: "rgba(24,24,24,0.18)",
+  amber: "#F22B1D",
+  amberSoft: "rgba(242,43,29,0.1)",
+  amberBorder: "rgba(242,43,29,0.3)",
   slate: "#6D7278",
   muted: "#9AA6B2",
   white: "#FFFFFF",
