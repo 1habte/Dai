@@ -220,7 +220,7 @@ export function RunnersList({
                     <div>
                       <p className="text-xs text-white/40">Rating</p>
                       <p className="text-white/80">
-                        {app.rating.toFixed(1)} ({app.ratingCount})
+                        ★ {app.rating.toFixed(1)} ({app.ratingCount})
                       </p>
                     </div>
                     <div>
