@@ -6,6 +6,17 @@ import type { PricingConfig } from "@prisma/client";
 import { CreateErrandDto } from "./dto/create-errand.dto";
 import type { ErrandStatus, ErrandType } from "@prisma/client";
 
+// Mirrors RunnersService's own ACTIVE_STATUSES (kept local rather than
+// exported/shared — small enough that duplicating it beats wiring up a
+// cross-module import for one const).
+const RUNNER_ACTIVE_STATUSES: ErrandStatus[] = [
+  "runner_assigned",
+  "sourcing",
+  "awaiting_customer_approval",
+  "purchased",
+  "en_route",
+];
+
 // Every status a push is worth sending for — silence for the ones with no
 // clear customer-facing meaning (e.g. escrow_held is an implementation
 // detail of "requested"). Kept next to STATUS_LABELS-equivalents in every
@@ -192,6 +203,21 @@ export class ErrandsService {
       where: { status: "requested", runnerId: null },
       include: { inputs: true, stops: true },
       orderBy: { createdAt: "asc" },
+    });
+  }
+
+  /**
+   * The runner app's own "what am I working on right now" check — needed so
+   * reopening the app (after being killed mid-job, say) lands back on the
+   * active job instead of the available-jobs list with no memory of it.
+   */
+  async findMyActiveForRunner(supabaseUserId: string) {
+    const profile = await this.prisma.runnerProfile.findUnique({ where: { userId: supabaseUserId } });
+    if (!profile) return null;
+    return this.prisma.errand.findFirst({
+      where: { runnerId: profile.id, status: { in: RUNNER_ACTIVE_STATUSES } },
+      include: DETAIL_INCLUDE,
+      orderBy: { createdAt: "desc" },
     });
   }
 

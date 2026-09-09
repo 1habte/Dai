@@ -50,6 +50,13 @@ export class ErrandsController {
     return this.errandsService.findAll();
   }
 
+  // The runner app's own "what am I on right now" check on boot — must also
+  // come before ":id".
+  @Get("mine/active")
+  findMyActive(@CurrentUser() user: SupabaseUser) {
+    return this.errandsService.findMyActiveForRunner(user.id);
+  }
+
   @Get(":id")
   findOne(@Param("id") id: string) {
     return this.errandsService.findOne(id);
