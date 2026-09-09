@@ -256,17 +256,22 @@ export default function ErrandTrackingScreen() {
                   const reached = ordinal >= i;
                   const current = ordinal === i;
                   const isLast = i === MAIN_STEPS.length - 1;
+                  // The final step has nothing further to be "in progress"
+                  // toward — being current there means it's actually done,
+                  // not still underway, so it gets the same checked look as
+                  // any earlier completed step instead of the current-step one.
+                  const done = reached && (!current || isLast);
                   return (
                     <View key={step.label} style={styles.stepRow}>
                       <View style={styles.stepIndicatorCol}>
                         <View
                           style={[
                             styles.stepDot,
-                            reached && !current && styles.stepDotDone,
-                            current && styles.stepDotCurrent,
+                            done && styles.stepDotDone,
+                            current && !isLast && styles.stepDotCurrent,
                           ]}
                         >
-                          {reached && !current && <Ionicons name="checkmark" size={12} color={COLORS.white} />}
+                          {done && <Ionicons name="checkmark" size={12} color={COLORS.white} />}
                         </View>
                         {!isLast && (
                           <View

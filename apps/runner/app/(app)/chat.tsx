@@ -117,9 +117,14 @@ export default function RunnerChatScreen() {
         <Pressable onPress={() => router.back()} hitSlop={10}>
           <Ionicons name="chevron-back" size={24} color={COLORS.navy} />
         </Pressable>
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          {customerName ?? "Chat"}
-        </Text>
+        <View style={styles.headerTitleRow}>
+          <View style={styles.headerAvatar}>
+            <Text style={styles.headerAvatarText}>{customerName?.[0]?.toUpperCase() ?? "C"}</Text>
+          </View>
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {customerName ?? "Chat"}
+          </Text>
+        </View>
         <View style={{ width: 24 }} />
       </View>
 
@@ -191,7 +196,17 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
-  headerTitle: { flex: 1, textAlign: "center", color: COLORS.navy, fontSize: 16, fontFamily: FONT.extrabold },
+  headerTitleRow: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  headerAvatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: COLORS.navy,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerAvatarText: { color: COLORS.white, fontSize: 12.5, fontFamily: FONT.extrabold },
+  headerTitle: { color: COLORS.navy, fontSize: 16, fontFamily: FONT.extrabold },
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   error: { color: COLORS.red, fontSize: 13, textAlign: "center", paddingHorizontal: 30 },
   list: { padding: 16, flexGrow: 1 },

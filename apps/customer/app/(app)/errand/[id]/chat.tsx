@@ -11,14 +11,13 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SOCKET_EVENTS, type ChatMessage, type ChatReadUpdate } from "@runnr/types";
 import { useSession } from "../../../../context/session";
 import { getErrand } from "../../../../lib/errands";
 import { getSocket } from "../../../../lib/socket";
 import { LoadingDots } from "../../../../components/LoadingDots";
-import { ScreenHeader } from "../../../../components/ScreenHeader";
 import { friendlyErrorMessage } from "../../../../lib/errorMessage";
 
 interface Message {
@@ -121,7 +120,20 @@ export default function ChatScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <ScreenHeader title={envoyName ?? "Chat"} />
+      <View style={[styles.header, { paddingTop: 16 + insets.top }]}>
+        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} hitSlop={10}>
+          <Ionicons name="chevron-back" size={22} color={COLORS.navy} />
+        </Pressable>
+        <View style={styles.headerTitleRow}>
+          <View style={styles.headerAvatar}>
+            <Text style={styles.headerAvatarText}>{envoyName?.[0]?.toUpperCase() ?? "R"}</Text>
+          </View>
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {envoyName ?? "Chat"}
+          </Text>
+        </View>
+        <View style={{ width: 22 }} />
+      </View>
 
       {loading ? (
         <View style={styles.centered}>
@@ -181,6 +193,27 @@ export default function ChatScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    backgroundColor: COLORS.white,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  headerTitleRow: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  headerAvatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: COLORS.navy,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerAvatarText: { color: COLORS.white, fontSize: 12.5, fontFamily: FONT.extrabold },
+  headerTitle: { color: COLORS.navy, fontSize: 16, fontFamily: FONT.bold },
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   error: { color: COLORS.red, fontSize: 13, textAlign: "center", paddingHorizontal: 30 },
   list: { padding: 16, flexGrow: 1 },
