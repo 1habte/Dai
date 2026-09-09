@@ -32,6 +32,9 @@ export default function WelcomeScreen() {
           <Text style={styles.primaryButtonText}>Get Started</Text>
           <Ionicons name="arrow-forward" size={18} color={COLORS.white} />
         </Pressable>
+        <Pressable style={styles.secondaryButton} onPress={() => router.push("/phone")}>
+          <Text style={styles.secondaryButtonText}>Login</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -65,7 +68,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 13,
   },
-  actions: { paddingHorizontal: 28, paddingBottom: 60 },
+  actions: { paddingHorizontal: 28, paddingBottom: 60, gap: 10 },
   primaryButton: {
     backgroundColor: COLORS.amber,
     borderRadius: 999,
@@ -76,4 +79,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   primaryButtonText: { color: COLORS.white, fontSize: 16, fontFamily: FONT.bold },
+  secondaryButton: {
+    borderWidth: 1.5,
+    borderColor: "rgba(255,255,255,0.3)",
+    borderRadius: 999,
+    paddingVertical: 15,
+    alignItems: "center",
+  },
+  secondaryButtonText: { color: COLORS.white, fontSize: 15, fontFamily: FONT.bold },
 });

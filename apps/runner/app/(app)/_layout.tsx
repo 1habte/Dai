@@ -25,6 +25,7 @@ function Gate() {
         <Stack.Screen name="index" />
         <Stack.Screen name="jobs" />
         <Stack.Screen name="profile" />
+        <Stack.Screen name="chat" />
       </Stack.Protected>
       <Stack.Protected guard={!approved}>
         <Stack.Screen name="apply" />

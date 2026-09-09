@@ -6,9 +6,40 @@ import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../components/BottomNav";
 import { HeroCarousel, type HeroSlide } from "../../components/HeroCarousel";
-import { PILLARS, type Pillar } from "../../lib/errands";
+import { PILLARS, type Pillar, type ErrandStatus, type ErrandSummary, listMyErrands } from "../../lib/errands";
 import { Business, listBusinesses } from "../../lib/businesses";
 import { listAddresses } from "../../lib/addresses";
+
+const ACTIVE_STATUSES: ErrandStatus[] = [
+  "requested",
+  "escrow_held",
+  "runner_assigned",
+  "sourcing",
+  "awaiting_customer_approval",
+  "purchased",
+  "en_route",
+];
+
+const TYPE_LABELS: Record<string, string> = {
+  custom_procurement: "Find & Buy",
+  forgotten_essentials: "Forgotten Item",
+  parcel_transport: "Parcel",
+  document_service: "Print / Copy",
+  queue_holding: "Queue Holding",
+  service_dropoff: "Service Drop-off",
+  multi_stop: "Multi-Stop",
+  business_order: "Shop Order",
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  requested: "Finding an envoy…",
+  escrow_held: "Finding an envoy…",
+  runner_assigned: "Envoy assigned",
+  sourcing: "Sourcing",
+  awaiting_customer_approval: "Awaiting your approval",
+  purchased: "Purchased",
+  en_route: "On the way",
+};
 
 function useFadeIn(delay: number) {
   const value = useRef(new Animated.Value(0)).current;
@@ -102,12 +133,25 @@ export default function HomeScreen() {
   const [query, setQuery] = useState("");
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [primaryAddress, setPrimaryAddress] = useState<string | null>(null);
+  const [activeErrand, setActiveErrand] = useState<ErrandSummary | null>(null);
 
   useEffect(() => {
     listBusinesses()
       .then(setBusinesses)
       .catch(() => setBusinesses([]));
   }, []);
+
+  // Surfaces whatever's currently in progress right on Home — a request
+  // still being matched to an envoy isn't really an "order" yet (see
+  // orders.tsx, which hides it until assigned), so this is the only place
+  // it's visible at all until then.
+  useFocusEffect(
+    useCallback(() => {
+      listMyErrands()
+        .then((list) => setActiveErrand(list.find((e) => ACTIVE_STATUSES.includes(e.status)) ?? null))
+        .catch(() => setActiveErrand(null));
+    }, []),
+  );
 
   // Re-fetches on every focus (not just on mount) so picking a new primary
   // address on the Saved Addresses screen shows up here the moment you come
@@ -167,6 +211,24 @@ export default function HomeScreen() {
       </Animated.View>
 
       <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        {activeErrand && (
+          <Animated.View style={heroAnim}>
+            <Pressable
+              style={styles.activeCard}
+              onPress={() => router.push({ pathname: "/errand/[id]", params: { id: activeErrand.id } })}
+            >
+              <View style={styles.activeIconWrap}>
+                <Ionicons name="navigate" size={20} color={COLORS.white} />
+              </View>
+              <View style={styles.activeTextCol}>
+                <Text style={styles.activeTitle}>{TYPE_LABELS[activeErrand.type] ?? activeErrand.type}</Text>
+                <Text style={styles.activeSubtitle}>{STATUS_LABELS[activeErrand.status] ?? "In progress"}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.white} />
+            </Pressable>
+          </Animated.View>
+        )}
+
         <Animated.View style={heroAnim}>
           <HeroCarousel slides={HERO_SLIDES} />
         </Animated.View>
@@ -259,6 +321,27 @@ const styles = StyleSheet.create({
     fontSize: 13,
     paddingVertical: 10,
   },
+  activeCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: COLORS.navy,
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 16,
+    ...SHADOW.heavy,
+  },
+  activeIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: "rgba(254,86,1,0.25)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  activeTextCol: { flex: 1 },
+  activeTitle: { color: COLORS.white, fontSize: 14, fontFamily: FONT.bold },
+  activeSubtitle: { color: COLORS.amber, fontSize: 12, fontFamily: FONT.semibold, marginTop: 2 },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",

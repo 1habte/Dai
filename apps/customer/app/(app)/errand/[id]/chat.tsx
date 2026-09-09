@@ -12,7 +12,8 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
-import { SOCKET_EVENTS, type ChatMessage } from "@runnr/types";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SOCKET_EVENTS, type ChatMessage, type ChatReadUpdate } from "@runnr/types";
 import { useSession } from "../../../../context/session";
 import { getErrand } from "../../../../lib/errands";
 import { getSocket } from "../../../../lib/socket";
@@ -25,6 +26,7 @@ interface Message {
   senderRole: "customer" | "runner";
   text: string;
   sentAt: string;
+  read: boolean;
 }
 
 function formatTime(iso: string) {
@@ -32,6 +34,7 @@ function formatTime(iso: string) {
 }
 
 export default function ChatScreen() {
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile } = useSession();
   const [envoyName, setEnvoyName] = useState<string | null>(null);
@@ -50,7 +53,13 @@ export default function ChatScreen() {
         setMessages(
           errand.chatMessages
             .filter((m) => m.text)
-            .map((m) => ({ id: m.id, senderRole: m.senderRole, text: m.text!, sentAt: m.sentAt })),
+            .map((m) => ({
+              id: m.id,
+              senderRole: m.senderRole,
+              text: m.text!,
+              sentAt: m.sentAt,
+              read: m.readAt != null,
+            })),
         );
       } catch (err) {
         setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not load this chat"));
@@ -63,19 +72,36 @@ export default function ChatScreen() {
   useEffect(() => {
     const socket = getSocket();
     socket.emit("errand:join", id);
+    // Marks whatever the envoy has already sent as read — a no-op if
+    // there's nothing unread — so their bubbles flip to a double tick.
+    socket.emit(SOCKET_EVENTS.CHAT_READ, { errandId: id });
 
     function onMessage(message: ChatMessage) {
       if (message.errandId !== id || !message.text) return;
       setMessages((prev) =>
         prev.some((m) => m.id === message.id)
           ? prev
-          : [...prev, { id: message.id, senderRole: message.senderRole, text: message.text!, sentAt: message.sentAt }],
+          : [
+              ...prev,
+              { id: message.id, senderRole: message.senderRole, text: message.text!, sentAt: message.sentAt, read: false },
+            ],
       );
+      // A message arriving while this screen is open means it was seen the
+      // instant it landed — tell the envoy right away instead of waiting
+      // for the next mount.
+      if (message.senderRole === "runner") socket.emit(SOCKET_EVENTS.CHAT_READ, { errandId: id });
     }
     socket.on(SOCKET_EVENTS.CHAT_MESSAGE, onMessage);
 
+    function onRead(update: ChatReadUpdate) {
+      if (update.errandId !== id || update.readerRole !== "runner") return;
+      setMessages((prev) => prev.map((m) => (m.senderRole === "customer" ? { ...m, read: true } : m)));
+    }
+    socket.on(SOCKET_EVENTS.CHAT_READ, onRead);
+
     return () => {
       socket.off(SOCKET_EVENTS.CHAT_MESSAGE, onMessage);
+      socket.off(SOCKET_EVENTS.CHAT_READ, onRead);
     };
   }, [id]);
 
@@ -95,7 +121,7 @@ export default function ChatScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <ScreenHeader title={envoyName ? `Chat with ${envoyName}` : "Chat"} />
+      <ScreenHeader title={envoyName ?? "Chat"} />
 
       {loading ? (
         <View style={styles.centered}>
@@ -120,14 +146,23 @@ export default function ChatScreen() {
                 <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
                   <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{item.text}</Text>
                 </View>
-                <Text style={[styles.bubbleTime, mine && styles.bubbleTimeMine]}>{formatTime(item.sentAt)}</Text>
+                <View style={styles.bubbleMetaRow}>
+                  <Text style={styles.bubbleTime}>{formatTime(item.sentAt)}</Text>
+                  {mine && (
+                    <Ionicons
+                      name={item.read ? "checkmark-done" : "checkmark"}
+                      size={14}
+                      color={item.read ? COLORS.amber : COLORS.muted}
+                    />
+                  )}
+                </View>
               </View>
             );
           }}
         />
       )}
 
-      <View style={styles.inputRow}>
+      <View style={[styles.inputRow, { paddingBottom: 14 + insets.bottom }]}>
         <TextInput
           style={styles.input}
           placeholder="Type a message"
@@ -162,8 +197,8 @@ const styles = StyleSheet.create({
   bubbleMine: { backgroundColor: COLORS.amber, borderBottomRightRadius: 4 },
   bubbleText: { color: COLORS.navy, fontSize: 15.5, lineHeight: 21 },
   bubbleTextMine: { color: COLORS.white },
-  bubbleTime: { color: COLORS.muted, fontSize: 10, marginTop: 4, marginLeft: 4 },
-  bubbleTimeMine: { marginLeft: 0, marginRight: 4 },
+  bubbleMetaRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
+  bubbleTime: { color: COLORS.muted, fontSize: 10 },
   inputRow: {
     flexDirection: "row",
     alignItems: "flex-end",

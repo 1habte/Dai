@@ -57,8 +57,17 @@ export interface AvailableErrand {
   stops: ErrandStop[];
 }
 
+export interface ChatMessageRecord {
+  id: string;
+  senderRole: "customer" | "runner";
+  text: string | null;
+  sentAt: string;
+  readAt: string | null;
+}
+
 export interface ActiveErrand extends AvailableErrand {
   customer: { fullName: string | null; phone: string };
+  chatMessages: ChatMessageRecord[];
 }
 
 export function listAvailableErrands() {
@@ -67,6 +76,10 @@ export function listAvailableErrands() {
 
 export function getMyActiveErrand() {
   return apiGet<ActiveErrand | null>("/errands/mine/active");
+}
+
+export function getErrand(id: string) {
+  return apiGet<ActiveErrand>(`/errands/${id}`);
 }
 
 export function acceptErrand(id: string) {
@@ -79,4 +92,15 @@ export function updateErrandStatus(id: string, status: ErrandStatus) {
 
 export function verifyHandoff(id: string, stopId: string, code: string) {
   return apiPatch<ActiveErrand>(`/errands/${id}/stops/${stopId}/verify-handoff`, { code });
+}
+
+export function markStopComplete(id: string, stopId: string) {
+  return apiPatch<ActiveErrand>(`/errands/${id}/stops/${stopId}/complete`, {});
+}
+
+// Mirrors the backend's TYPE_TO_PILLAR (errands.service.ts) — only Find
+// jobs involve actually sourcing/buying an item before heading back.
+const FIND_TYPES: ErrandType[] = ["custom_procurement", "forgotten_essentials", "business_order"];
+export function isFindPillar(type: ErrandType): boolean {
+  return FIND_TYPES.includes(type);
 }

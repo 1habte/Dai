@@ -1,12 +1,14 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
 import { useCallback, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
+import { FlatList, Image, Linking, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import {
   acceptErrand,
   getMyActiveErrand,
+  isFindPillar,
   listAvailableErrands,
+  markStopComplete,
   updateErrandStatus,
   verifyHandoff,
   type ActiveErrand,
@@ -43,23 +45,42 @@ const STATUS_LABELS: Record<ErrandStatus, string> = {
   disputed: "Disputed",
 };
 
-// A runner doesn't have to walk every status in order — the two live
-// options per state give a shortcut for jobs that don't need on-the-spot
-// sourcing before heading out.
-const NEXT_STATUS: Partial<Record<ErrandStatus, { status: ErrandStatus; label: string; icon: keyof typeof Ionicons.glyphMap }[]>> = {
-  runner_assigned: [
-    { status: "sourcing", label: "Start Sourcing", icon: "search-outline" },
-    { status: "en_route", label: "Heading to Deliver", icon: "navigate-outline" },
-  ],
-  sourcing: [{ status: "en_route", label: "Heading to Deliver", icon: "navigate-outline" }],
-  awaiting_customer_approval: [{ status: "en_route", label: "Heading to Deliver", icon: "navigate-outline" }],
-  purchased: [{ status: "en_route", label: "Heading to Deliver", icon: "navigate-outline" }],
-  en_route: [{ status: "delivered", label: "Mark Delivered", icon: "checkmark-circle-outline" }],
-};
+interface NextOption {
+  status: ErrandStatus;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}
+
+// Sourcing (buying the item) only applies to Find jobs — Do/Send jobs skip
+// straight to heading out. Once a Find job has sourced the item, the next
+// leg is described as bringing it back, not a generic "deliver."
+function nextOptionsFor(errand: ActiveErrand): NextOption[] {
+  const find = isFindPillar(errand.type);
+  switch (errand.status) {
+    case "runner_assigned":
+      return find
+        ? [{ status: "sourcing", label: "Start Sourcing", icon: "search-outline" }]
+        : [{ status: "en_route", label: "Heading to Deliver", icon: "navigate-outline" }];
+    case "sourcing":
+      return [{ status: "en_route", label: "Heading Back With the Item", icon: "navigate-outline" }];
+    case "en_route":
+      return [{ status: "delivered", label: "Mark Delivered", icon: "checkmark-circle-outline" }];
+    default:
+      return [];
+  }
+}
 
 function fee(e: AvailableErrand) {
   const total = Number(e.baseSourcingFeeEtb) + Number(e.distanceFeeEtb);
   return total.toLocaleString();
+}
+
+// Opens the device's own maps app for turn-by-turn directions — the
+// universal Google Maps URL works on both platforms (opens the app if
+// installed, the browser otherwise) without needing a routing engine of
+// our own.
+function navigateTo(lat: number, lng: number) {
+  Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`);
 }
 
 export default function JobsScreen() {
@@ -103,7 +124,10 @@ export default function JobsScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>RUNNR PRO</Text>
+        <View style={styles.brandRow}>
+          <Image source={require("../../assets/runnr_mark.png")} style={styles.brandMark} resizeMode="contain" />
+          <Text style={styles.eyebrow}>RUNNR PRO</Text>
+        </View>
         <Text style={styles.title}>{active ? "Active Job" : "Available Jobs"}</Text>
       </View>
 
@@ -182,18 +206,23 @@ function ActiveJobView({
   onError: (msg: string | null) => void;
   error: string | null;
 }) {
-  const [advancing, setAdvancing] = useState(false);
-  const nextOptions = NEXT_STATUS[errand.status] ?? [];
+  // The specific status being applied, not just a boolean — with two
+  // buttons possibly on screen at once, a shared boolean made BOTH show a
+  // spinner the instant either was tapped.
+  const [advancingStatus, setAdvancingStatus] = useState<ErrandStatus | null>(null);
+  const nextOptions = nextOptionsFor(errand);
+  const sortedStops = errand.stops.slice().sort((a, b) => a.order - b.order);
+  const nextStop = sortedStops.find((s) => !s.completedAt);
 
   async function advance(status: ErrandStatus) {
-    setAdvancing(true);
+    setAdvancingStatus(status);
     onError(null);
     try {
       onChange(await updateErrandStatus(errand.id, status));
     } catch (err) {
       onError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not update status"));
     } finally {
-      setAdvancing(false);
+      setAdvancingStatus(null);
     }
   }
 
@@ -208,18 +237,37 @@ function ActiveJobView({
         </View>
         {errand.inputs[0] && <Text style={styles.jobDescription}>{errand.inputs[0].content}</Text>}
         <View style={styles.customerRow}>
-          <Ionicons name="person-circle-outline" size={16} color={COLORS.slate} />
-          <Text style={styles.customerText}>{errand.customer.fullName ?? errand.customer.phone}</Text>
+          <View style={styles.customerNameRow}>
+            <Ionicons name="person-circle-outline" size={16} color={COLORS.slate} />
+            <Text style={styles.customerText}>{errand.customer.fullName ?? errand.customer.phone}</Text>
+          </View>
+          <View style={styles.contactButtons}>
+            <Pressable
+              style={styles.contactButton}
+              onPress={() => router.push({ pathname: "/chat" as never, params: { id: errand.id } })}
+            >
+              <Ionicons name="chatbubble" size={15} color={COLORS.navy} />
+            </Pressable>
+            <Pressable
+              style={[styles.contactButton, styles.callButton]}
+              onPress={() => Linking.openURL(`tel:${errand.customer.phone}`)}
+            >
+              <Ionicons name="call" size={15} color={COLORS.white} />
+            </Pressable>
+          </View>
         </View>
       </View>
 
       <Text style={styles.sectionLabel}>Stops</Text>
-      {errand.stops
-        .slice()
-        .sort((a, b) => a.order - b.order)
-        .map((stop) => (
-          <StopCard key={stop.id} stop={stop} errandId={errand.id} onVerified={onChange} />
-        ))}
+      {sortedStops.map((stop) => (
+        <StopCard
+          key={stop.id}
+          stop={stop}
+          errandId={errand.id}
+          isNext={stop.id === nextStop?.id}
+          onVerified={onChange}
+        />
+      ))}
 
       {error && <Text style={styles.errorText}>{error}</Text>}
 
@@ -228,11 +276,11 @@ function ActiveJobView({
           {nextOptions.map((opt) => (
             <Pressable
               key={opt.status}
-              style={[styles.advanceButton, advancing && styles.acceptButtonDisabled]}
+              style={[styles.advanceButton, advancingStatus !== null && styles.acceptButtonDisabled]}
               onPress={() => advance(opt.status)}
-              disabled={advancing}
+              disabled={advancingStatus !== null}
             >
-              {advancing ? (
+              {advancingStatus === opt.status ? (
                 <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
               ) : (
                 <>
@@ -251,41 +299,69 @@ function ActiveJobView({
 function StopCard({
   stop,
   errandId,
+  isNext,
   onVerified,
 }: {
   stop: ActiveErrand["stops"][number];
   errandId: string;
+  isNext: boolean;
   onVerified: (e: ActiveErrand) => void;
 }) {
   const [code, setCode] = useState("");
-  const [verifying, setVerifying] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const needsCode = !!stop.handoffCode && !stop.completedAt;
+  const done = !!stop.completedAt;
+  const needsCode = !!stop.handoffCode;
 
   async function verify() {
-    setVerifying(true);
+    setBusy(true);
     setError(null);
     try {
       onVerified(await verifyHandoff(errandId, stop.id, code.trim()));
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : "Incorrect code"));
     } finally {
-      setVerifying(false);
+      setBusy(false);
+    }
+  }
+
+  async function confirmArrival() {
+    setBusy(true);
+    setError(null);
+    try {
+      onVerified(await markStopComplete(errandId, stop.id));
+    } catch (err) {
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not confirm this stop"));
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
-    <View style={styles.stopCard}>
+    <View style={[styles.stopCard, isNext && styles.stopCardNext]}>
       <View
         style={[styles.stopBadge, { backgroundColor: stop.type === "dropoff" ? COLORS.amber : COLORS.navy }]}
       >
-        <Text style={styles.stopBadgeText}>{stop.order}</Text>
+        {done ? (
+          <Ionicons name="checkmark" size={13} color={COLORS.white} />
+        ) : (
+          <Text style={styles.stopBadgeText}>{stop.order}</Text>
+        )}
       </View>
       <View style={styles.stopTextCol}>
-        <Text style={styles.stopLabel} numberOfLines={2}>
-          {stop.label ?? "Location"}
-        </Text>
-        {stop.completedAt ? (
+        <View style={styles.stopLabelRow}>
+          <Text style={styles.stopLabel} numberOfLines={2}>
+            {stop.label ?? "Location"}
+          </Text>
+          {!done && (
+            <Pressable style={styles.navigateButton} onPress={() => navigateTo(stop.lat, stop.lng)} hitSlop={6}>
+              <Ionicons name="navigate" size={13} color={COLORS.amber} />
+              <Text style={styles.navigateButtonText}>Navigate</Text>
+            </Pressable>
+          )}
+        </View>
+
+        {done ? (
           <View style={styles.stopDoneRow}>
             <Ionicons name="checkmark-circle" size={14} color={COLORS.green} />
             <Text style={styles.stopDoneText}>Confirmed</Text>
@@ -302,14 +378,27 @@ function StopCard({
               onChangeText={setCode}
             />
             <Pressable
-              style={[styles.codeButton, (code.length < 6 || verifying) && styles.acceptButtonDisabled]}
+              style={[styles.codeButton, (code.length < 6 || busy) && styles.codeButtonDisabled]}
               onPress={verify}
-              disabled={code.length < 6 || verifying}
+              disabled={code.length < 6 || busy}
             >
-              {verifying ? <LoadingDots size={5} /> : <Text style={styles.codeButtonText}>Verify</Text>}
+              {busy ? <LoadingDots size={5} colors={[COLORS.white, COLORS.white, COLORS.white]} /> : <Text style={styles.codeButtonText}>Verify</Text>}
             </Pressable>
           </View>
-        ) : null}
+        ) : (
+          <Pressable style={[styles.confirmButton, busy && styles.acceptButtonDisabled]} onPress={confirmArrival} disabled={busy}>
+            {busy ? (
+              <LoadingDots size={5} colors={[COLORS.navy, COLORS.navy, COLORS.navy]} />
+            ) : (
+              <>
+                <Ionicons name="checkmark-circle-outline" size={15} color={COLORS.navy} />
+                <Text style={styles.confirmButtonText}>
+                  {stop.type === "pickup" ? "Confirm Pickup" : "Confirm Arrival"}
+                </Text>
+              </>
+            )}
+          </Pressable>
+        )}
         {error && <Text style={styles.stopError}>{error}</Text>}
       </View>
     </View>
@@ -319,6 +408,8 @@ function StopCard({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   header: { paddingTop: 60, paddingHorizontal: 20, paddingBottom: 16 },
+  brandRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 },
+  brandMark: { width: 16, height: 16 },
   eyebrow: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.bold, letterSpacing: 1 },
   title: { color: COLORS.navy, fontSize: 24, fontFamily: FONT.extrabold, marginTop: 4 },
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
@@ -355,8 +446,19 @@ const styles = StyleSheet.create({
   activeCardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
   statusBadge: { backgroundColor: COLORS.amberSoft, borderRadius: RADIUS.pill, paddingVertical: 4, paddingHorizontal: 10 },
   statusBadgeText: { color: COLORS.amber, fontSize: 10.5, fontFamily: FONT.bold },
-  customerRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 },
+  customerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 10 },
+  customerNameRow: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1, minWidth: 0 },
   customerText: { color: COLORS.slate, fontSize: 12.5, fontFamily: FONT.semibold },
+  contactButtons: { flexDirection: "row", gap: 8, flexShrink: 0 },
+  contactButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.amberSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  callButton: { backgroundColor: COLORS.navy },
   sectionLabel: {
     color: COLORS.slate,
     fontSize: 11,
@@ -372,35 +474,56 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     padding: 14,
     marginBottom: 10,
+    borderWidth: 1.5,
+    borderColor: "transparent",
     ...SHADOW.card,
   },
+  stopCardNext: { borderColor: COLORS.amberBorder },
   stopBadge: { width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   stopBadgeText: { color: COLORS.white, fontSize: 11, fontFamily: FONT.extrabold },
   stopTextCol: { flex: 1 },
-  stopLabel: { color: COLORS.navy, fontSize: 13.5, fontFamily: FONT.semibold, marginBottom: 6 },
+  stopLabelRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginBottom: 8 },
+  stopLabel: { flex: 1, color: COLORS.navy, fontSize: 13.5, fontFamily: FONT.semibold },
+  navigateButton: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 },
+  navigateButtonText: { color: COLORS.amber, fontSize: 11.5, fontFamily: FONT.bold },
   stopDoneRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   stopDoneText: { color: COLORS.green, fontSize: 12, fontFamily: FONT.semibold },
   codeRow: { flexDirection: "row", gap: 8 },
   codeInput: {
     flex: 1,
     backgroundColor: COLORS.bg,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: COLORS.border,
-    borderRadius: RADIUS.sm,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    fontSize: 13,
-    letterSpacing: 2,
+    borderRadius: RADIUS.md,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    fontSize: 15,
+    fontFamily: FONT.bold,
+    letterSpacing: 4,
     color: COLORS.navy,
   },
   codeButton: {
-    backgroundColor: COLORS.navy,
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: 16,
+    backgroundColor: COLORS.amber,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 18,
     alignItems: "center",
     justifyContent: "center",
+    minWidth: 76,
   },
-  codeButtonText: { color: COLORS.white, fontSize: 12.5, fontFamily: FONT.bold },
+  codeButtonDisabled: { backgroundColor: COLORS.border },
+  codeButtonText: { color: COLORS.white, fontSize: 13, fontFamily: FONT.bold },
+  confirmButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingVertical: 10,
+  },
+  confirmButtonText: { color: COLORS.navy, fontSize: 12.5, fontFamily: FONT.bold },
   stopError: { color: COLORS.red, fontSize: 11.5, marginTop: 6 },
   nextActions: { gap: 10, marginTop: 6 },
   advanceButton: {

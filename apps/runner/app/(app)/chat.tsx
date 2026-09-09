@@ -1,0 +1,243 @@
+import { COLORS, RADIUS, SHADOW, FONT } from "../../lib/theme";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { router, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SOCKET_EVENTS, type ChatMessage, type ChatReadUpdate } from "@runnr/types";
+import { getErrand } from "../../lib/errands";
+import { getSocket } from "../../lib/socket";
+import { LoadingDots } from "../../components/LoadingDots";
+import { friendlyErrorMessage } from "../../lib/errorMessage";
+
+interface Message {
+  id: string;
+  senderRole: "customer" | "runner";
+  text: string;
+  sentAt: string;
+  read: boolean;
+}
+
+function formatTime(iso: string) {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+export default function RunnerChatScreen() {
+  const insets = useSafeAreaInsets();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [customerName, setCustomerName] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const listRef = useRef<FlatList>(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setError(null);
+        const errand = await getErrand(id);
+        setCustomerName(errand.customer.fullName ?? errand.customer.phone);
+        setMessages(
+          errand.chatMessages
+            .filter((m) => m.text)
+            .map((m) => ({
+              id: m.id,
+              senderRole: m.senderRole,
+              text: m.text!,
+              sentAt: m.sentAt,
+              read: m.readAt != null,
+            })),
+        );
+      } catch (err) {
+        setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not load this chat"));
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [id]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    socket.emit("errand:join", id);
+    socket.emit(SOCKET_EVENTS.CHAT_READ, { errandId: id });
+
+    function onMessage(message: ChatMessage) {
+      if (message.errandId !== id || !message.text) return;
+      setMessages((prev) =>
+        prev.some((m) => m.id === message.id)
+          ? prev
+          : [
+              ...prev,
+              { id: message.id, senderRole: message.senderRole, text: message.text!, sentAt: message.sentAt, read: false },
+            ],
+      );
+      if (message.senderRole === "customer") socket.emit(SOCKET_EVENTS.CHAT_READ, { errandId: id });
+    }
+    socket.on(SOCKET_EVENTS.CHAT_MESSAGE, onMessage);
+
+    function onRead(update: ChatReadUpdate) {
+      if (update.errandId !== id || update.readerRole !== "customer") return;
+      setMessages((prev) => prev.map((m) => (m.senderRole === "runner" ? { ...m, read: true } : m)));
+    }
+    socket.on(SOCKET_EVENTS.CHAT_READ, onRead);
+
+    return () => {
+      socket.off(SOCKET_EVENTS.CHAT_MESSAGE, onMessage);
+      socket.off(SOCKET_EVENTS.CHAT_READ, onRead);
+    };
+  }, [id]);
+
+  const send = useCallback(() => {
+    const text = draft.trim();
+    if (!text) return;
+    getSocket().emit(SOCKET_EVENTS.CHAT_MESSAGE, {
+      errandId: id,
+      senderId: "",
+      senderRole: "runner",
+      text,
+      id: "",
+      sentAt: "",
+    });
+    setDraft("");
+  }, [draft, id]);
+
+  return (
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <View style={[styles.header, { paddingTop: 12 + insets.top }]}>
+        <Pressable onPress={() => router.back()} hitSlop={10}>
+          <Ionicons name="chevron-back" size={24} color={COLORS.navy} />
+        </Pressable>
+        <Text style={styles.headerTitle} numberOfLines={1}>
+          {customerName ?? "Chat"}
+        </Text>
+        <View style={{ width: 24 }} />
+      </View>
+
+      {loading ? (
+        <View style={styles.centered}>
+          <LoadingDots />
+        </View>
+      ) : error ? (
+        <View style={styles.centered}>
+          <Text style={styles.error}>{error}</Text>
+        </View>
+      ) : (
+        <FlatList
+          ref={listRef}
+          data={messages}
+          keyExtractor={(m) => m.id}
+          contentContainerStyle={styles.list}
+          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+          ListEmptyComponent={<Text style={styles.emptyText}>Say hello to your customer.</Text>}
+          renderItem={({ item }) => {
+            const mine = item.senderRole === "runner";
+            return (
+              <View style={[styles.bubbleRow, mine && styles.bubbleRowMine]}>
+                <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
+                  <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{item.text}</Text>
+                </View>
+                <View style={styles.bubbleMetaRow}>
+                  <Text style={styles.bubbleTime}>{formatTime(item.sentAt)}</Text>
+                  {mine && (
+                    <Ionicons
+                      name={item.read ? "checkmark-done" : "checkmark"}
+                      size={14}
+                      color={item.read ? COLORS.amber : COLORS.muted}
+                    />
+                  )}
+                </View>
+              </View>
+            );
+          }}
+        />
+      )}
+
+      <View style={[styles.inputRow, { paddingBottom: 14 + insets.bottom }]}>
+        <TextInput
+          style={styles.input}
+          placeholder="Type a message"
+          placeholderTextColor="#9AA6B2"
+          value={draft}
+          onChangeText={setDraft}
+          multiline
+        />
+        <Pressable style={[styles.sendButton, !draft.trim() && styles.sendButtonDisabled]} onPress={send} disabled={!draft.trim()}>
+          <Ionicons name="send" size={17} color={COLORS.white} />
+        </Pressable>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: COLORS.bg },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+    backgroundColor: COLORS.white,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  headerTitle: { flex: 1, textAlign: "center", color: COLORS.navy, fontSize: 16, fontFamily: FONT.extrabold },
+  centered: { flex: 1, alignItems: "center", justifyContent: "center" },
+  error: { color: COLORS.red, fontSize: 13, textAlign: "center", paddingHorizontal: 30 },
+  list: { padding: 16, flexGrow: 1 },
+  emptyText: { color: COLORS.muted, fontSize: 13, textAlign: "center", marginTop: 40 },
+  bubbleRow: { marginBottom: 12, maxWidth: "78%", alignSelf: "flex-start" },
+  bubbleRowMine: { alignSelf: "flex-end", alignItems: "flex-end" },
+  bubble: {
+    borderRadius: RADIUS.lg,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    ...SHADOW.card,
+  },
+  bubbleTheirs: { backgroundColor: COLORS.white, borderBottomLeftRadius: 4 },
+  bubbleMine: { backgroundColor: COLORS.navy, borderBottomRightRadius: 4 },
+  bubbleText: { color: COLORS.navy, fontSize: 15.5, lineHeight: 21 },
+  bubbleTextMine: { color: COLORS.white },
+  bubbleMetaRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
+  bubbleTime: { color: COLORS.muted, fontSize: 10 },
+  inputRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 10,
+    padding: 14,
+    backgroundColor: COLORS.white,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  input: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 18,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    color: COLORS.navy,
+    fontSize: 15.5,
+    maxHeight: 100,
+  },
+  sendButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.amber,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sendButtonDisabled: { opacity: 0.5 },
+});

@@ -4,7 +4,7 @@ import { Animated, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { useFadeIn } from "../../../../hooks/useFadeIn";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { SOCKET_EVENTS, type RunnerLocationUpdate } from "@runnr/types";
+import { SOCKET_EVENTS, type ErrandStatusUpdate, type RunnerLocationUpdate } from "@runnr/types";
 import {
   ErrandDetail,
   ErrandStatus,
@@ -95,6 +95,7 @@ export default function ErrandTrackingScreen() {
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState<"cancel" | "reject" | null>(null);
   const [ratingDraft, setRatingDraft] = useState(0);
   const [liveRunnerLocation, setLiveRunnerLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -145,6 +146,25 @@ export default function ErrandTrackingScreen() {
       socket.off(SOCKET_EVENTS.RUNNER_LOCATION, onLocation);
     };
   }, [errand?.id, errand?.runner, errand?.status]);
+
+  // Live status updates (an envoy accepting, in particular) — re-fetches
+  // the full detail rather than trusting the bare status string in the
+  // event, since an assignment also brings in the envoy's own info.
+  useEffect(() => {
+    if (!errand?.id) return;
+    const errandId = errand.id;
+    const socket = getSocket();
+    socket.emit("errand:join", errandId);
+
+    function onStatus(update: ErrandStatusUpdate) {
+      if (update.errandId === errandId) load();
+    }
+    socket.on(SOCKET_EVENTS.ERRAND_STATUS, onStatus);
+
+    return () => {
+      socket.off(SOCKET_EVENTS.ERRAND_STATUS, onStatus);
+    };
+  }, [errand?.id, load]);
 
   async function runAction(action: () => Promise<ErrandDetail>) {
     setActionError(null);
@@ -464,7 +484,11 @@ export default function ErrandTrackingScreen() {
               onPress={() => setConfirmOpen("cancel")}
               disabled={submitting}
             >
-              <Text style={styles.cancelRowText}>Cancel Request</Text>
+              {cancelling ? (
+                <LoadingDots size={6} colors={["#DC2626", "#DC2626", "#DC2626"]} />
+              ) : (
+                <Text style={styles.cancelRowText}>Cancel Request</Text>
+              )}
             </Pressable>
           )}
 
@@ -501,7 +525,10 @@ export default function ErrandTrackingScreen() {
           const action = confirmOpen;
           setConfirmOpen(null);
           if (!errand) return;
-          if (action === "cancel") runAction(() => cancelErrand(errand.id));
+          if (action === "cancel") {
+            setCancelling(true);
+            runAction(() => cancelErrand(errand.id)).finally(() => setCancelling(false));
+          }
           if (action === "reject") runAction(() => rejectReceipt(errand.id));
         }}
       />

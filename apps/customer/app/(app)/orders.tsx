@@ -95,7 +95,10 @@ export default function OrdersScreen() {
     try {
       setError(null);
       const data = await listMyErrands();
-      setErrands(data);
+      // A request with no envoy assigned yet isn't really an "order" —
+      // Home shows it live instead (see index.tsx's activeErrand card)
+      // while it's still being matched.
+      setErrands(data.filter((e) => e.status !== "requested" && e.status !== "escrow_held"));
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not load your orders"));
     } finally {

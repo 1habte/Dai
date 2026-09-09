@@ -1,6 +1,6 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
 import { useEffect, useState, useCallback } from "react";
-import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useSession } from "../../context/session";
@@ -49,7 +49,10 @@ export default function RunnerHomeScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>RUNNR PRO</Text>
+        <View style={styles.brandRow}>
+          <Image source={require("../../assets/runnr_mark.png")} style={styles.brandMark} resizeMode="contain" />
+          <Text style={styles.eyebrow}>RUNNR PRO</Text>
+        </View>
         <Text style={styles.title}>{profile?.fullName ? `Hi, ${profile.fullName.split(" ")[0]}` : "Home"}</Text>
       </View>
 
@@ -107,6 +110,8 @@ export default function RunnerHomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   header: { paddingTop: 60, paddingHorizontal: 20, paddingBottom: 20 },
+  brandRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 },
+  brandMark: { width: 16, height: 16 },
   eyebrow: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.bold, letterSpacing: 1 },
   title: { color: COLORS.navy, fontSize: 24, fontFamily: FONT.extrabold, marginTop: 4 },
   body: { flex: 1, paddingHorizontal: 20, gap: 16 },

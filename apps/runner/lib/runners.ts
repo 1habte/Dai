@@ -26,6 +26,10 @@ export function applyAsRunner(vehicleType: VehicleType) {
   return apiPost<RunnerProfile>("/runners/apply", { vehicleType });
 }
 
+export function updateVehicleType(vehicleType: VehicleType) {
+  return apiPatch<RunnerProfile>("/runners/me/vehicle", { vehicleType });
+}
+
 export function setOnlineStatus(isOnline: boolean) {
   return apiPatch<RunnerProfile>("/runners/online-status", { isOnline });
 }

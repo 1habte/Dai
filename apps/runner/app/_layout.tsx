@@ -18,7 +18,7 @@ import { ConnectionErrorScreen } from "../components/ConnectionErrorScreen";
 
 SplashScreen.preventAutoHideAsync();
 
-const MIN_BOOT_MS = 600;
+const MIN_BOOT_MS = 2000;
 
 export default function RootLayout() {
   useEffect(() => {

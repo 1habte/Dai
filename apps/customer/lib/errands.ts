@@ -271,6 +271,7 @@ export interface ErrandDetail extends ErrandSummary {
     senderRole: "customer" | "runner";
     text: string | null;
     sentAt: string;
+    readAt: string | null;
   }[];
 }
 
