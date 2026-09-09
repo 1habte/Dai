@@ -32,7 +32,7 @@ export function BootSplash() {
   return (
     <View style={styles.container}>
       <View style={styles.row}>
-        <Image source={require("../assets/runnr_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
+        <Image source={require("../assets/dai_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
         <Animated.Text
           style={[styles.pro, { opacity: wordmarkOpacity, transform: [{ translateY: wordmarkTranslateY }] }]}
         >

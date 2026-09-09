@@ -28,7 +28,7 @@ export function BootSplash() {
   return (
     <View style={styles.container}>
       <Animated.Image
-        source={require("../assets/runnr_boot_wordmark.png")}
+        source={require("../assets/dai_boot_wordmark.png")}
         style={{ width: lockupWidth, height: lockupHeight, opacity, transform: [{ scale }] }}
         resizeMode="contain"
       />

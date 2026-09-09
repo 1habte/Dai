@@ -44,7 +44,7 @@ export function CompleteProfileForm() {
     <main className="flex min-h-screen items-center justify-center bg-[var(--color-navy)] px-6">
       <div className="w-full max-w-sm text-center">
         <Image
-          src="/runnr_mark_on_dark.png"
+          src="/dai_mark_on_dark.png"
           alt="Dai"
           width={108}
           height={108}

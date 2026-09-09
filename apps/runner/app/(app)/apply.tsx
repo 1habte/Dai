@@ -60,7 +60,7 @@ function VehicleForm({
 
   return (
     <View style={styles.container}>
-      <Image source={require("../../assets/runnr_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
+      <Image source={require("../../assets/dai_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
       <Text style={styles.greeting}>{name ? `Hi, ${name.split(" ")[0]}` : "Welcome"}</Text>
       <Text style={styles.title}>{rejected ? "Reapply as a Runner" : "Become a Runner"}</Text>
 
