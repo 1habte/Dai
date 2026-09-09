@@ -50,6 +50,13 @@ const TYPE_LABELS: Record<string, string> = {
   business_order: "Shop Order",
 };
 
+const VEHICLE_LABELS: Record<string, string> = {
+  motorbike: "Motorbike",
+  bicycle: "Bicycle",
+  on_foot: "On Foot",
+  car: "Car",
+};
+
 // Four phases, each covering several backend statuses — matches every
 // status onto the nearest visible step so ones that aren't their own step
 // (e.g. escrow_held, sourcing) still light up the tracker sensibly.
@@ -337,7 +344,10 @@ export default function ErrandTrackingScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.envoyName}>{errand.runner.user.fullName ?? "Your envoy"}</Text>
-                  <Text style={styles.envoyPhone}>{errand.runner.user.phone}</Text>
+                  <Text style={styles.envoyPhone}>
+                    {VEHICLE_LABELS[errand.runner.vehicleType] ?? errand.runner.vehicleType} · ★{" "}
+                    {errand.runner.rating.toFixed(1)}
+                  </Text>
                 </View>
                 <Pressable
                   style={styles.chatButton}

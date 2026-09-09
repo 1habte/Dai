@@ -257,6 +257,8 @@ export interface ErrandDetail extends ErrandSummary {
     user: { fullName: string | null; phone: string };
     currentLat: number | null;
     currentLng: number | null;
+    vehicleType: "motorbike" | "bicycle" | "on_foot" | "car";
+    rating: number;
   } | null;
   business: { id: string; name: string } | null;
   orderItems: {
