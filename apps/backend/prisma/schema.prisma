@@ -211,7 +211,7 @@ model Errand {
   // Lets a customer remove a cancelled order from their own Orders list
   // without touching the underlying record — admin/runner views are
   // unaffected. See ErrandsService.removeFromHistory.
-  hiddenFromCustomerAt DateTime?
+  removed            Boolean      @default(false)
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
 

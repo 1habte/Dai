@@ -1,8 +1,10 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import type { AuthUser as SupabaseUser } from "../auth/supabase.service";
-import type { User as PrismaUser, ErrandStatus } from "@prisma/client";
+import type { ErrandStatus } from "@prisma/client";
 import { SupabaseAuthGuard } from "../auth/supabase-auth.guard";
-import { CurrentUser, CurrentProfile } from "../auth/current-user.decorator";
+import { RolesGuard } from "../auth/roles.guard";
+import { Roles } from "../auth/roles.decorator";
+import { CurrentUser } from "../auth/current-user.decorator";
 import { ErrandsService } from "./errands.service";
 import { CreateErrandDto } from "./dto/create-errand.dto";
 import { CreateBusinessOrderDto } from "./dto/create-business-order.dto";
@@ -22,15 +24,30 @@ export class ErrandsController {
     return this.errandsService.createBusinessOrder(user.id, dto.businessId, dto.items, dto.dropoff);
   }
 
+  // Always scoped to the caller's own errands — an admin using the customer
+  // app to place their own orders (a real setup: nothing stops one account
+  // from being both) needs their OWN list here, not the dashboard's global
+  // one. That used to key off the caller's role, so an admin account's own
+  // Orders screen silently got the unscoped view instead — every errand
+  // from every customer, with hiddenFromCustomerAt/removal ignored entirely
+  // since that filter only applies when a customerId is given. See "all"
+  // below for the dashboard's actual unscoped view.
   @Get()
-  findMine(@CurrentUser() user: SupabaseUser, @CurrentProfile() profile: PrismaUser) {
-    return this.errandsService.findAll(profile.role === "admin" ? undefined : user.id);
+  findMine(@CurrentUser() user: SupabaseUser) {
+    return this.errandsService.findAll(user.id);
   }
 
-  // Must come before ":id" — otherwise Nest matches "available" as an :id param.
+  // Must come before ":id" — otherwise Nest matches "available"/"all" as an :id param.
   @Get("available")
   findAvailable() {
     return this.errandsService.findAvailable();
+  }
+
+  @UseGuards(RolesGuard)
+  @Roles("admin")
+  @Get("all")
+  findAllForAdmin() {
+    return this.errandsService.findAll();
   }
 
   @Get(":id")

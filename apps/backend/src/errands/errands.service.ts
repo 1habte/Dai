@@ -99,9 +99,10 @@ export class ErrandsService {
 
   findAll(customerId?: string) {
     return this.prisma.errand.findMany({
-      // hiddenFromCustomerAt only filters the requesting customer's own list —
-      // an admin's unscoped view (customerId undefined) still sees everything.
-      where: customerId ? { customerId, hiddenFromCustomerAt: null } : undefined,
+      // `removed` only filters the requesting customer's own list — the
+      // dashboard's unscoped view (customerId undefined, see
+      // ErrandsController.findAllForAdmin) still sees everything.
+      where: customerId ? { customerId, removed: false } : undefined,
       include: DETAIL_INCLUDE,
       orderBy: { createdAt: "desc" },
     });
@@ -278,7 +279,7 @@ export class ErrandsService {
     }
     await this.prisma.errand.update({
       where: { id: errandId },
-      data: { hiddenFromCustomerAt: new Date() },
+      data: { removed: true },
     });
   }
 

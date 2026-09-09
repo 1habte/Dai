@@ -29,7 +29,7 @@ async function getErrands(): Promise<{ errands: Errand[]; onlineRunners: number;
     const headers = { Authorization: `Bearer ${session?.access_token}` };
 
     const [errandsRes, runnersRes] = await Promise.all([
-      fetch(`${API_URL}/errands`, { headers, cache: "no-store" }),
+      fetch(`${API_URL}/errands/all`, { headers, cache: "no-store" }),
       fetch(`${API_URL}/runners/applications?status=approved`, { headers, cache: "no-store" }),
     ]);
     if (!errandsRes.ok) throw new Error(`API responded with ${errandsRes.status}`);
