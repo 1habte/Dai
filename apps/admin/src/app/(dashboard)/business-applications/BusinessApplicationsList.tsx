@@ -11,10 +11,17 @@ export type Application = {
   phone: string;
   description: string | null;
   addressLabel: string | null;
+  lat: number;
+  lng: number;
+  createdAt: string;
   applicationStatus: "pending" | "approved" | "rejected";
-  owner: { fullName: string | null; phone: string };
+  owner: { fullName: string | null; phone: string; email: string | null };
   _count: { products: number };
 };
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
+}
 
 const STATUS_BADGE: Record<Application["applicationStatus"], string> = {
   pending: "bg-amber-500/15 text-amber-300",
@@ -114,77 +121,135 @@ export function BusinessApplicationsList({
           {filtered.map((app) => {
             const busy = actingId === app.id;
             return (
-              <div
+              <details
                 key={app.id}
-                className="flex flex-col gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 transition-colors hover:bg-white/[0.08] sm:flex-row sm:items-center"
+                className="group rounded-xl border border-white/10 bg-white/5 transition-colors open:bg-white/[0.08] hover:bg-white/[0.08]"
               >
-                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-[var(--color-amber)]/15 text-[var(--color-amber)]">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-5 w-5">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M3 9.75 12 3l9 6.75V21a.75.75 0 0 1-.75.75H15v-6h-6v6H3.75A.75.75 0 0 1 3 21V9.75Z"
-                    />
-                  </svg>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-white">{app.name}</p>
-                  {app.description && (
-                    <p className="mt-0.5 line-clamp-1 text-sm text-white/50">{app.description}</p>
+                <summary className="flex cursor-pointer list-none flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
+                  <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-[var(--color-amber)]/15 text-[var(--color-amber)]">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-5 w-5">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M3 9.75 12 3l9 6.75V21a.75.75 0 0 1-.75.75H15v-6h-6v6H3.75A.75.75 0 0 1 3 21V9.75Z"
+                      />
+                    </svg>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium text-white">{app.name}</p>
+                    {app.description && (
+                      <p className="mt-0.5 line-clamp-1 text-sm text-white/50">{app.description}</p>
+                    )}
+                    <p className="mt-0.5 truncate text-sm text-white/60">
+                      {app.phone}
+                      {app.addressLabel ? ` · ${app.addressLabel}` : ""} · owner:{" "}
+                      {app.owner.fullName ?? app.owner.phone}
+                    </p>
+                  </div>
+                  {app.applicationStatus === "approved" && (
+                    <span className="flex-shrink-0 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/70">
+                      {app._count.products} {app._count.products === 1 ? "product" : "products"}
+                    </span>
                   )}
-                  <p className="mt-0.5 truncate text-sm text-white/60">
-                    {app.phone}
-                    {app.addressLabel ? ` · ${app.addressLabel}` : ""} · owner:{" "}
-                    {app.owner.fullName ?? app.owner.phone}
-                  </p>
-                </div>
-                {app.applicationStatus === "approved" && (
-                  <span className="flex-shrink-0 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/70">
-                    {app._count.products} {app._count.products === 1 ? "product" : "products"}
+                  <span
+                    className={`flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold capitalize ${STATUS_BADGE[app.applicationStatus]}`}
+                  >
+                    {app.applicationStatus}
                   </span>
-                )}
-                <span
-                  className={`flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold capitalize ${STATUS_BADGE[app.applicationStatus]}`}
-                >
-                  {app.applicationStatus}
-                </span>
-                <div className="flex flex-shrink-0 items-center gap-2 self-end sm:self-auto">
-                  {busy ? (
-                    <div className="flex w-[90px] items-center justify-center py-1.5">
-                      <Dots variant="onDark" />
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                    className="h-4 w-4 flex-shrink-0 self-end text-white/40 transition-transform group-open:rotate-180 sm:self-auto"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                  </svg>
+                </summary>
+
+                <div className="space-y-4 border-t border-white/10 px-4 py-3 text-sm">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <div>
+                      <p className="text-xs text-white/40">Business ID</p>
+                      <p className="truncate font-mono text-xs text-white/50">{app.id}</p>
                     </div>
-                  ) : app.applicationStatus === "pending" ? (
-                    <>
-                      <button
-                        onClick={() => setConfirming({ id: app.id, action: "approve" })}
-                        className="cursor-pointer rounded-lg bg-[var(--color-amber)] px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-                      >
-                        Approve
-                      </button>
+                    <div>
+                      <p className="text-xs text-white/40">Applied</p>
+                      <p className="text-white/80">{formatDate(app.createdAt)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-white/40">Business phone</p>
+                      <p className="text-white/80">{app.phone}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-white/40">Owner</p>
+                      <p className="text-white/80">{app.owner.fullName ?? "Unnamed"}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-white/40">Owner phone</p>
+                      <p className="text-white/80">{app.owner.phone}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-white/40">Owner email</p>
+                      <p className="text-white/80">{app.owner.email ?? "—"}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-white/40">Location</p>
+                      <p className="text-white/80">
+                        {app.addressLabel ?? `${app.lat.toFixed(5)}, ${app.lng.toFixed(5)}`}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-white/40">Products</p>
+                      <p className="text-white/80">{app._count.products}</p>
+                    </div>
+                  </div>
+
+                  {app.description && (
+                    <div>
+                      <p className="mb-1 text-xs text-white/40">Description</p>
+                      <p className="text-white/80">{app.description}</p>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-2 border-t border-white/10 pt-3">
+                    {busy ? (
+                      <div className="flex w-[90px] items-center justify-center py-1.5">
+                        <Dots variant="onDark" />
+                      </div>
+                    ) : app.applicationStatus === "pending" ? (
+                      <>
+                        <button
+                          onClick={() => setConfirming({ id: app.id, action: "approve" })}
+                          className="cursor-pointer rounded-lg bg-[var(--color-amber)] px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          onClick={() => setConfirming({ id: app.id, action: "reject" })}
+                          className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:bg-white/5"
+                        >
+                          Reject
+                        </button>
+                      </>
+                    ) : app.applicationStatus === "approved" ? (
                       <button
                         onClick={() => setConfirming({ id: app.id, action: "reject" })}
+                        className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:border-[var(--color-danger)]/40 hover:bg-[var(--color-danger)]/10 hover:text-[var(--color-danger)]"
+                      >
+                        Deactivate
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => setConfirming({ id: app.id, action: "approve" })}
                         className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:bg-white/5"
                       >
-                        Reject
+                        Reconsider
                       </button>
-                    </>
-                  ) : app.applicationStatus === "approved" ? (
-                    <button
-                      onClick={() => setConfirming({ id: app.id, action: "reject" })}
-                      className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:border-[var(--color-danger)]/40 hover:bg-[var(--color-danger)]/10 hover:text-[var(--color-danger)]"
-                    >
-                      Deactivate
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => setConfirming({ id: app.id, action: "approve" })}
-                      className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:bg-white/5"
-                    >
-                      Reconsider
-                    </button>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
+              </details>
             );
           })}
         </div>

@@ -12,8 +12,13 @@ export type Application = {
   isOnline: boolean;
   rating: number;
   ratingCount: number;
-  user: { fullName: string | null; phone: string };
+  floatBalanceEtb: string;
+  user: { fullName: string | null; phone: string; email: string | null; createdAt: string };
 };
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
+}
 
 const VEHICLE_LABELS: Record<string, string> = {
   motorbike: "Motorbike",
@@ -144,81 +149,132 @@ export function RunnersList({
           {filtered.map((app) => {
             const busy = actingId === app.id;
             return (
-              <div
+              <details
                 key={app.id}
-                className="flex flex-wrap items-center gap-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3 transition-colors hover:bg-white/[0.08]"
+                className="group rounded-xl border border-white/10 bg-white/5 transition-colors open:bg-white/[0.08] hover:bg-white/[0.08]"
               >
-                <div className="relative flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[var(--color-amber)] font-bold text-[var(--color-navy)]">
-                  {(app.user.fullName ?? app.user.phone)[0]?.toUpperCase()}
-                  {app.applicationStatus === "approved" && (
-                    <span
-                      className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--color-navy-light)] ${
-                        app.isOnline ? "bg-emerald-400" : "bg-white/30"
-                      }`}
-                      title={app.isOnline ? "Online" : "Offline"}
-                    />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-white">{app.user.fullName ?? "Unnamed"}</p>
-                  <p className="truncate text-sm text-white/60">{app.user.phone}</p>
-                </div>
-                {app.applicationStatus === "approved" && (
-                  <div className="flex flex-shrink-0 items-center gap-1 text-sm text-white/70">
-                    <span>★</span>
-                    <span>{app.rating.toFixed(1)}</span>
-                    <span className="text-white/40">({app.ratingCount})</span>
+                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-4 px-4 py-3">
+                  <div className="relative flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[var(--color-amber)] font-bold text-[var(--color-navy)]">
+                    {(app.user.fullName ?? app.user.phone)[0]?.toUpperCase()}
+                    {app.applicationStatus === "approved" && (
+                      <span
+                        className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--color-navy-light)] ${
+                          app.isOnline ? "bg-emerald-400" : "bg-white/30"
+                        }`}
+                        title={app.isOnline ? "Online" : "Offline"}
+                      />
+                    )}
                   </div>
-                )}
-                <span
-                  className={`flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-                    VEHICLE_COLORS[app.vehicleType] ?? "bg-white/10 text-white/70"
-                  }`}
-                >
-                  {VEHICLE_LABELS[app.vehicleType] ?? app.vehicleType}
-                </span>
-                <span
-                  className={`flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold capitalize ${STATUS_BADGE[app.applicationStatus]}`}
-                >
-                  {app.applicationStatus}
-                </span>
-                <div className="flex flex-shrink-0 items-center gap-2">
-                  {busy ? (
-                    <div className="flex w-[90px] items-center justify-center py-1.5">
-                      <Dots variant="onDark" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium text-white">{app.user.fullName ?? "Unnamed"}</p>
+                    <p className="truncate text-sm text-white/60">{app.user.phone}</p>
+                  </div>
+                  {app.applicationStatus === "approved" && (
+                    <div className="flex flex-shrink-0 items-center gap-1 text-sm text-white/70">
+                      <span>★</span>
+                      <span>{app.rating.toFixed(1)}</span>
+                      <span className="text-white/40">({app.ratingCount})</span>
                     </div>
-                  ) : app.applicationStatus === "pending" ? (
-                    <>
-                      <button
-                        onClick={() => setConfirming({ id: app.id, action: "approve" })}
-                        className="cursor-pointer rounded-lg bg-[var(--color-amber)] px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-                      >
-                        Approve
-                      </button>
+                  )}
+                  <span
+                    className={`flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
+                      VEHICLE_COLORS[app.vehicleType] ?? "bg-white/10 text-white/70"
+                    }`}
+                  >
+                    {VEHICLE_LABELS[app.vehicleType] ?? app.vehicleType}
+                  </span>
+                  <span
+                    className={`flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold capitalize ${STATUS_BADGE[app.applicationStatus]}`}
+                  >
+                    {app.applicationStatus}
+                  </span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                    className="h-4 w-4 flex-shrink-0 text-white/40 transition-transform group-open:rotate-180"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                  </svg>
+                </summary>
+
+                <div className="space-y-4 border-t border-white/10 px-4 py-3 text-sm">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <div>
+                      <p className="text-xs text-white/40">Runner ID</p>
+                      <p className="truncate font-mono text-xs text-white/50">{app.id}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-white/40">Joined</p>
+                      <p className="text-white/80">{formatDate(app.user.createdAt)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-white/40">Email</p>
+                      <p className="text-white/80">{app.user.email ?? "—"}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-white/40">Vehicle</p>
+                      <p className="text-white/80">{VEHICLE_LABELS[app.vehicleType] ?? app.vehicleType}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-white/40">Rating</p>
+                      <p className="text-white/80">
+                        {app.rating.toFixed(1)} ({app.ratingCount})
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-white/40">Float Balance</p>
+                      <p className="font-semibold text-[var(--color-amber)]">
+                        {Number(app.floatBalanceEtb).toLocaleString()} ETB
+                      </p>
+                    </div>
+                    {app.applicationStatus === "approved" && (
+                      <div>
+                        <p className="text-xs text-white/40">Online</p>
+                        <p className="text-white/80">{app.isOnline ? "Yes" : "No"}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 border-t border-white/10 pt-3">
+                    {busy ? (
+                      <div className="flex w-[90px] items-center justify-center py-1.5">
+                        <Dots variant="onDark" />
+                      </div>
+                    ) : app.applicationStatus === "pending" ? (
+                      <>
+                        <button
+                          onClick={() => setConfirming({ id: app.id, action: "approve" })}
+                          className="cursor-pointer rounded-lg bg-[var(--color-amber)] px-3 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          onClick={() => setConfirming({ id: app.id, action: "reject" })}
+                          className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:bg-white/5"
+                        >
+                          Reject
+                        </button>
+                      </>
+                    ) : app.applicationStatus === "approved" ? (
                       <button
                         onClick={() => setConfirming({ id: app.id, action: "reject" })}
+                        className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:border-[var(--color-danger)]/40 hover:bg-[var(--color-danger)]/10 hover:text-[var(--color-danger)]"
+                      >
+                        Revoke
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => setConfirming({ id: app.id, action: "approve" })}
                         className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:bg-white/5"
                       >
-                        Reject
+                        Reconsider
                       </button>
-                    </>
-                  ) : app.applicationStatus === "approved" ? (
-                    <button
-                      onClick={() => setConfirming({ id: app.id, action: "reject" })}
-                      className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:border-[var(--color-danger)]/40 hover:bg-[var(--color-danger)]/10 hover:text-[var(--color-danger)]"
-                    >
-                      Revoke
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => setConfirming({ id: app.id, action: "approve" })}
-                      className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:bg-white/5"
-                    >
-                      Reconsider
-                    </button>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
+              </details>
             );
           })}
         </div>
