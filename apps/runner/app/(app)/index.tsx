@@ -1,17 +1,39 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Animated, Image, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Notifications from "expo-notifications";
 import { router, useFocusEffect } from "expo-router";
 import { useSession } from "../../context/session";
 import { useRunnerProfile } from "../../context/runnerProfile";
 import { setOnlineStatus } from "../../lib/runners";
-import { getMyActiveErrand, listAvailableErrands, type ActiveErrand } from "../../lib/errands";
+import {
+  acceptErrand,
+  getMyActiveErrand,
+  listAvailableErrands,
+  type ActiveErrand,
+  type AvailableErrand,
+} from "../../lib/errands";
 import { BottomNav } from "../../components/BottomNav";
+import { LoadingDots } from "../../components/LoadingDots";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 
 const POLL_MS = 8000;
+
+const TYPE_LABELS: Record<string, string> = {
+  custom_procurement: "Find & Buy",
+  forgotten_essentials: "Forgotten Item",
+  parcel_transport: "Parcel",
+  document_service: "Print / Copy",
+  queue_holding: "Queue Holding",
+  service_dropoff: "Service Drop-off",
+  multi_stop: "Multi-Stop",
+  business_order: "Shop Order",
+};
+
+function fee(e: AvailableErrand) {
+  return (Number(e.baseSourcingFeeEtb) + Number(e.distanceFeeEtb)).toLocaleString();
+}
 
 export default function RunnerHomeScreen() {
   const { profile } = useSession();
@@ -22,7 +44,10 @@ export default function RunnerHomeScreen() {
   const [isOnline, setIsOnline] = useState(runner?.isOnline ?? false);
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [activeErrand, setActiveErrand] = useState<ActiveErrand | null>(null);
-  const flash = useRef(new Animated.Value(0)).current;
+  const [available, setAvailable] = useState<AvailableErrand[]>([]);
+  const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
+  const [acting, setActing] = useState<"accept" | "reject" | null>(null);
+  const [jobError, setJobError] = useState<string | null>(null);
   // Tracks what's already been seen so a fresh poll only alerts on genuinely
   // NEW jobs, not the same ones still sitting there — null until the first
   // poll resolves, so that first read never itself counts as "new".
@@ -40,12 +65,13 @@ export default function RunnerHomeScreen() {
     }, []),
   );
 
-  // While online with nothing active, poll for new jobs and alert (sound +
-  // a brief flash on the status card) the moment one shows up — there's no
-  // live push feed for this yet, so a short poll is the pragmatic stand-in.
+  // The incoming-job card itself, showing up right on Home with full
+  // details and Accept/Reject, IS the alert — a sound plays alongside it,
+  // but there's no separate push notification you'd have to go dig up.
   useEffect(() => {
     if (!isOnline || activeErrand) {
       knownJobIds.current = null;
+      setAvailable([]);
       return;
     }
 
@@ -59,10 +85,6 @@ export default function RunnerHomeScreen() {
         if (knownJobIds.current) {
           const hasNew = jobs.some((j) => !knownJobIds.current!.has(j.id));
           if (hasNew) {
-            Animated.sequence([
-              Animated.timing(flash, { toValue: 1, duration: 200, useNativeDriver: false }),
-              Animated.timing(flash, { toValue: 0, duration: 600, useNativeDriver: false }),
-            ]).start();
             const { status } = await Notifications.getPermissionsAsync();
             const granted = status === "granted" ? true : (await Notifications.requestPermissionsAsync()).status === "granted";
             if (granted) {
@@ -74,6 +96,7 @@ export default function RunnerHomeScreen() {
           }
         }
         knownJobIds.current = ids;
+        setAvailable(jobs);
       } catch {
         // A failed poll just tries again next tick — no need to surface this.
       }
@@ -85,7 +108,7 @@ export default function RunnerHomeScreen() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [isOnline, activeErrand, flash]);
+  }, [isOnline, activeErrand]);
 
   async function toggle(next: boolean) {
     setIsOnline(next);
@@ -99,7 +122,28 @@ export default function RunnerHomeScreen() {
     }
   }
 
-  const flashColor = flash.interpolate({ inputRange: [0, 1], outputRange: [COLORS.navy, COLORS.amber] });
+  const featured = available.find((j) => !dismissedIds.has(j.id)) ?? null;
+
+  async function accept() {
+    if (!featured) return;
+    setActing("accept");
+    setJobError(null);
+    try {
+      setActiveErrand(await acceptErrand(featured.id));
+    } catch (err) {
+      setJobError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not accept this job"));
+    } finally {
+      setActing(null);
+    }
+  }
+
+  // Purely local — the job stays available to every other online runner.
+  // There's no "I'm not interested" concept on the backend, just this
+  // runner's own view of the feed moving on to the next one.
+  function reject() {
+    if (!featured) return;
+    setDismissedIds((prev) => new Set(prev).add(featured.id));
+  }
 
   if (!runner) return null;
 
@@ -114,7 +158,7 @@ export default function RunnerHomeScreen() {
       </View>
 
       <View style={styles.body}>
-        <Animated.View style={[styles.statusCard, { backgroundColor: flashColor }]}>
+        <View style={styles.statusCard}>
           <View style={styles.statusRow}>
             <View style={styles.statusLabelRow}>
               <View style={[styles.statusDot, isOnline && styles.statusDotOnline]} />
@@ -127,10 +171,7 @@ export default function RunnerHomeScreen() {
               thumbColor={COLORS.white}
             />
           </View>
-          <Text style={styles.statusHint}>
-            {isOnline ? "Waiting for nearby errands…" : "Go online to receive dispatch requests"}
-          </Text>
-        </Animated.View>
+        </View>
 
         {toggleError && <Text style={styles.errorText}>{toggleError}</Text>}
 
@@ -147,16 +188,42 @@ export default function RunnerHomeScreen() {
           </Pressable>
         )}
 
-        <View style={styles.statRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{runner.rating.toFixed(1)}</Text>
-            <Text style={styles.statLabel}>Rating</Text>
+        {featured && (
+          <View style={styles.jobCard}>
+            <Text style={styles.jobCardEyebrow}>New Errand Nearby</Text>
+            <View style={styles.jobCardHeader}>
+              <Text style={styles.jobType}>{TYPE_LABELS[featured.type] ?? featured.type}</Text>
+              <Text style={styles.jobFee}>{fee(featured)} ETB</Text>
+            </View>
+            {featured.inputs[0] && (
+              <Text style={styles.jobDescription} numberOfLines={3}>
+                {featured.inputs[0].content}
+              </Text>
+            )}
+            <View style={styles.jobStopRow}>
+              <Ionicons name="location-outline" size={14} color={COLORS.slate} />
+              <Text style={styles.jobStopText} numberOfLines={1}>
+                {(featured.stops.find((s) => s.type === "dropoff") ?? featured.stops[featured.stops.length - 1])
+                  ?.label ?? "Location not set"}
+              </Text>
+            </View>
+
+            {jobError && <Text style={styles.errorText}>{jobError}</Text>}
+
+            <View style={styles.jobActionsRow}>
+              <Pressable style={[styles.rejectButton, acting !== null && styles.buttonDisabled]} onPress={reject} disabled={acting !== null}>
+                <Text style={styles.rejectButtonText}>Reject</Text>
+              </Pressable>
+              <Pressable style={[styles.acceptButton, acting !== null && styles.buttonDisabled]} onPress={accept} disabled={acting !== null}>
+                {acting === "accept" ? (
+                  <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+                ) : (
+                  <Text style={styles.acceptButtonText}>Accept</Text>
+                )}
+              </Pressable>
+            </View>
           </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{Number(runner.floatBalanceEtb).toLocaleString()} ETB</Text>
-            <Text style={styles.statLabel}>Float Balance</Text>
-          </View>
-        </View>
+        )}
       </View>
 
       <BottomNav active="home" />
@@ -182,7 +249,6 @@ const styles = StyleSheet.create({
   statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#5A6C82" },
   statusDotOnline: { backgroundColor: COLORS.amber },
   statusLabel: { color: COLORS.white, fontSize: 17, fontFamily: FONT.bold },
-  statusHint: { color: "#B9C4D0", fontSize: 12.5, marginTop: 10 },
   errorText: { color: COLORS.red, fontSize: 13, textAlign: "center" },
   activeJobCard: {
     flexDirection: "row",
@@ -203,15 +269,45 @@ const styles = StyleSheet.create({
   activeJobTextCol: { flex: 1 },
   activeJobTitle: { color: COLORS.white, fontSize: 14, fontFamily: FONT.bold },
   activeJobSubtitle: { color: "rgba(255,255,255,0.85)", fontSize: 11.5, marginTop: 2 },
-  statRow: { flexDirection: "row", gap: 12 },
-  statCard: {
-    flex: 1,
+  jobCard: {
     backgroundColor: COLORS.white,
     borderRadius: RADIUS.lg,
-    padding: 16,
-    alignItems: "center",
-    ...SHADOW.card,
+    padding: 18,
+    borderWidth: 1.5,
+    borderColor: COLORS.amberBorder,
+    ...SHADOW.heavy,
   },
-  statValue: { color: COLORS.navy, fontSize: 18, fontFamily: FONT.extrabold },
-  statLabel: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.semibold, marginTop: 4 },
+  jobCardEyebrow: {
+    color: COLORS.amber,
+    fontSize: 10.5,
+    fontFamily: FONT.extrabold,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    marginBottom: 8,
+  },
+  jobCardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
+  jobType: { color: COLORS.navy, fontSize: 16, fontFamily: FONT.extrabold },
+  jobFee: { color: COLORS.amber, fontSize: 17, fontFamily: FONT.extrabold },
+  jobDescription: { color: COLORS.slate, fontSize: 13, lineHeight: 18, marginBottom: 10 },
+  jobStopRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 16 },
+  jobStopText: { flex: 1, color: COLORS.slate, fontSize: 12.5 },
+  jobActionsRow: { flexDirection: "row", gap: 10 },
+  rejectButton: {
+    flex: 1,
+    borderWidth: 1.5,
+    borderColor: COLORS.amberBorder,
+    borderRadius: RADIUS.md,
+    paddingVertical: 13,
+    alignItems: "center",
+  },
+  rejectButtonText: { color: COLORS.amber, fontSize: 14, fontFamily: FONT.bold },
+  acceptButton: {
+    flex: 1,
+    backgroundColor: COLORS.green,
+    borderRadius: RADIUS.md,
+    paddingVertical: 13,
+    alignItems: "center",
+  },
+  acceptButtonText: { color: COLORS.white, fontSize: 14, fontFamily: FONT.bold },
+  buttonDisabled: { opacity: 0.5 },
 });

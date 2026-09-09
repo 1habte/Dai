@@ -1,5 +1,9 @@
-import { createContext, use, useCallback, useEffect, useState, type PropsWithChildren } from "react";
+import { createContext, use, useCallback, useEffect, useRef, useState, type PropsWithChildren } from "react";
+import * as Notifications from "expo-notifications";
+import { SOCKET_EVENTS, type ChatMessage } from "@runnr/types";
 import { getMyRunnerProfile, type RunnerProfile } from "../lib/runners";
+import { getMyActiveErrand } from "../lib/errands";
+import { getSocket } from "../lib/socket";
 
 const RunnerProfileContext = createContext<{
   // null distinctly means "never applied" — not "still loading".
@@ -14,6 +18,8 @@ export function useRunnerProfile() {
   if (!value) throw new Error("useRunnerProfile must be used within a RunnerProfileProvider");
   return value;
 }
+
+const ACTIVE_ERRAND_POLL_MS = 15000;
 
 // Fetched once here (rather than separately by Home/Jobs/Profile) so every
 // screen agrees on application status without re-implementing the same
@@ -38,6 +44,53 @@ export function RunnerProfileProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // A message notification used to only ever reach the runner while the
+  // chat screen itself happened to be open (its socket listener is
+  // unmounted the moment you navigate away) — this keeps one lightweight
+  // listener alive for the whole app instead, joined to whatever errand is
+  // currently active, so a text lands even while sitting on Home or Jobs.
+  const approved = runner?.applicationStatus === "approved";
+  const joinedErrandId = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!approved) return;
+
+    let cancelled = false;
+    const socket = getSocket();
+
+    function onMessage(message: ChatMessage) {
+      if (message.senderRole !== "customer" || message.errandId !== joinedErrandId.current) return;
+      Notifications.getPermissionsAsync().then(async ({ status }) => {
+        const granted = status === "granted" ? true : (await Notifications.requestPermissionsAsync()).status === "granted";
+        if (!granted) return;
+        Notifications.scheduleNotificationAsync({
+          content: { title: "New message", body: message.text ?? "Sent a message", sound: true },
+          trigger: null,
+        });
+      });
+    }
+    socket.on(SOCKET_EVENTS.CHAT_MESSAGE, onMessage);
+
+    async function trackActiveErrand() {
+      try {
+        const active = await getMyActiveErrand();
+        if (cancelled) return;
+        joinedErrandId.current = active?.id ?? null;
+        if (active) socket.emit("errand:join", active.id);
+      } catch {
+        // Try again next tick.
+      }
+    }
+
+    trackActiveErrand();
+    const timer = setInterval(trackActiveErrand, ACTIVE_ERRAND_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      socket.off(SOCKET_EVENTS.CHAT_MESSAGE, onMessage);
+    };
+  }, [approved]);
 
   return <RunnerProfileContext value={{ runner, isLoading, error, refresh }}>{children}</RunnerProfileContext>;
 }

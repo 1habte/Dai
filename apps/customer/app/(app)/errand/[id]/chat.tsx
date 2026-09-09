@@ -26,6 +26,11 @@ interface Message {
   text: string;
   sentAt: string;
   read: boolean;
+  // Shown immediately on send rather than waiting for the server's own
+  // broadcast to round-trip back — that round trip not always reaching this
+  // same socket promptly (or at all, if the room-join raced it) is what
+  // made a just-sent message seem to vanish until reconciled below.
+  pending?: boolean;
 }
 
 function formatTime(iso: string) {
@@ -77,14 +82,30 @@ export default function ChatScreen() {
 
     function onMessage(message: ChatMessage) {
       if (message.errandId !== id || !message.text) return;
-      setMessages((prev) =>
-        prev.some((m) => m.id === message.id)
-          ? prev
-          : [
-              ...prev,
-              { id: message.id, senderRole: message.senderRole, text: message.text!, sentAt: message.sentAt, read: false },
-            ],
-      );
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === message.id)) return prev;
+        // The server's echo of a message THIS client just sent — reconcile
+        // it into the pending optimistic copy (real id, real timestamp)
+        // instead of appending a second bubble for the same text.
+        if (message.senderRole === "customer") {
+          const pendingIndex = prev.findIndex((m) => m.pending && m.text === message.text);
+          if (pendingIndex !== -1) {
+            const next = [...prev];
+            next[pendingIndex] = {
+              id: message.id,
+              senderRole: message.senderRole,
+              text: message.text!,
+              sentAt: message.sentAt,
+              read: false,
+            };
+            return next;
+          }
+        }
+        return [
+          ...prev,
+          { id: message.id, senderRole: message.senderRole, text: message.text!, sentAt: message.sentAt, read: false },
+        ];
+      });
       // A message arriving while this screen is open means it was seen the
       // instant it landed — tell the envoy right away instead of waiting
       // for the next mount.
@@ -107,6 +128,11 @@ export default function ChatScreen() {
   const send = useCallback(() => {
     const text = draft.trim();
     if (!text) return;
+    const tempId = `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    setMessages((prev) => [
+      ...prev,
+      { id: tempId, senderRole: "customer", text, sentAt: new Date().toISOString(), read: false, pending: true },
+    ]);
     getSocket().emit(SOCKET_EVENTS.CHAT_MESSAGE, {
       errandId: id,
       senderId: profile?.id ?? "",

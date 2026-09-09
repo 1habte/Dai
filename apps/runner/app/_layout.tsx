@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { BackHandler, Platform, StyleSheet, View } from "react-native";
-import { Stack, router } from "expo-router";
+import { Stack, router, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import * as Notifications from "expo-notifications";
@@ -82,14 +82,30 @@ function RootNavigator() {
     return () => clearTimeout(timer);
   }, []);
 
+  // The approval gate inside (app)/_layout.tsx adds a second nested Stack
+  // on top of this one (approved-tabs vs apply/pending) — canGoBack() wasn't
+  // reliably reflecting that extra depth, so BottomNav's own "always
+  // collapse tab switches through Home" was getting fought by the hardware
+  // back key on the tab screens themselves. Handling the three tab-root
+  // paths explicitly sidesteps trusting stack depth entirely; anything else
+  // (chat, apply, the auth flow) still uses ordinary pop-based back.
+  const pathname = usePathname();
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (pathname === "/") {
+        BackHandler.exitApp();
+        return true;
+      }
+      if (pathname === "/jobs" || pathname === "/profile") {
+        router.replace("/");
+        return true;
+      }
       if (router.canGoBack()) return false;
       BackHandler.exitApp();
       return true;
     });
     return () => sub.remove();
-  }, []);
+  }, [pathname]);
 
   const brandRevealDone = minBootPassed && fontsLoaded;
 

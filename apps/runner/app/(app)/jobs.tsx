@@ -1,6 +1,19 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
 import { useCallback, useState } from "react";
-import { FlatList, Image, Linking, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  FlatList,
+  Image,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import {
@@ -51,20 +64,20 @@ interface NextOption {
   icon: keyof typeof Ionicons.glyphMap;
 }
 
-// Sourcing (buying the item) only applies to Find jobs — Do/Send jobs skip
-// straight to heading out. Once a Find job has sourced the item, the next
-// leg is described as bringing it back, not a generic "deliver."
+// Sourcing (buying the item) only applies to Find jobs — everything else
+// (a parcel, a forgotten item, a service drop-off, a queue) is entirely
+// driven by confirming stops instead: confirming a pickup advances straight
+// to "on the way" on its own, and confirming the dropoff's handoff code is
+// what actually marks it delivered. There's deliberately no manual
+// "Mark Delivered" button — that used to let a runner skip verifying the
+// handoff code entirely.
 function nextOptionsFor(errand: ActiveErrand): NextOption[] {
-  const find = isFindPillar(errand.type);
+  if (!isFindPillar(errand.type)) return [];
   switch (errand.status) {
     case "runner_assigned":
-      return find
-        ? [{ status: "sourcing", label: "Start Sourcing", icon: "search-outline" }]
-        : [{ status: "en_route", label: "Heading to Deliver", icon: "navigate-outline" }];
+      return [{ status: "sourcing", label: "Start Sourcing", icon: "search-outline" }];
     case "sourcing":
       return [{ status: "en_route", label: "Heading Back With the Item", icon: "navigate-outline" }];
-    case "en_route":
-      return [{ status: "delivered", label: "Mark Delivered", icon: "checkmark-circle-outline" }];
     default:
       return [];
   }
@@ -122,7 +135,10 @@ export default function JobsScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
       <View style={styles.header}>
         <View style={styles.brandRow}>
           <Image source={require("../../assets/runnr_mark.png")} style={styles.brandMark} resizeMode="contain" />
@@ -191,7 +207,7 @@ export default function JobsScreen() {
       )}
 
       <BottomNav active="jobs" />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -227,7 +243,7 @@ function ActiveJobView({
   }
 
   return (
-    <View style={styles.activeContainer}>
+    <ScrollView style={styles.activeContainer} contentContainerStyle={styles.activeContent} keyboardShouldPersistTaps="handled">
       <View style={styles.activeCard}>
         <View style={styles.activeCardTop}>
           <Text style={styles.jobType}>{TYPE_LABELS[errand.type] ?? errand.type}</Text>
@@ -292,7 +308,7 @@ function ActiveJobView({
           ))}
         </View>
       )}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -435,7 +451,8 @@ const styles = StyleSheet.create({
   },
   acceptButtonDisabled: { opacity: 0.5 },
   acceptButtonText: { color: COLORS.white, fontSize: 13.5, fontFamily: FONT.bold },
-  activeContainer: { flex: 1, padding: 20, paddingTop: 0 },
+  activeContainer: { flex: 1 },
+  activeContent: { padding: 20, paddingTop: 0, paddingBottom: 32 },
   activeCard: {
     backgroundColor: COLORS.white,
     borderRadius: RADIUS.lg,

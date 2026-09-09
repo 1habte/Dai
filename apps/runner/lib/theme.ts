@@ -27,6 +27,13 @@ export const SHADOW = {
     shadowRadius: 12,
     elevation: 2,
   },
+  heavy: {
+    shadowColor: "#0B1B2B",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 14,
+    elevation: 3,
+  },
 };
 
 export const FONT = {

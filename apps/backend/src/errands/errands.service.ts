@@ -433,10 +433,30 @@ export class ErrandsService {
       where: { id: stopId },
       data: { completedAt: new Date() },
     });
-    return this.findOne(errandId);
+
+    // Confirming a stop is itself the status-driving action for a
+    // pickup/dropoff (or single-location) job — there's no separate manual
+    // "next" button for these the way sourcing/en_route works for a Find
+    // job, so the customer only ever sees real progress once it happened.
+    const refreshed = await this.findOne(errandId);
+    const allStopsDone = refreshed.stops.every((s) => s.completedAt != null);
+    if (allStopsDone) {
+      return this.updateStatus(errandId, "delivered");
+    }
+    if (stop.type === "pickup" && refreshed.status === "runner_assigned") {
+      return this.updateStatus(errandId, "en_route");
+    }
+    return refreshed;
   }
 
   /** Sum of haversine distances between each consecutive stop, priced per km via the admin-configured rate. */
+  // A tap on the map while zoomed out to a world/continent view (a real
+  // thing that happened during testing — a stop landed on the other side of
+  // Africa) produced a legitimate-looking but absurd fee (44,000+ ETB) with
+  // nothing anywhere validating that stops are actually within the city
+  // this service operates in.
+  private static readonly MAX_LEG_KM = 100;
+
   private estimateDistanceFee(
     stops: { lat: number; lng: number; order: number }[],
     feePerKmEtb: number,
@@ -445,7 +465,13 @@ export class ErrandsService {
     const sorted = [...stops].sort((a, b) => a.order - b.order);
     let totalKm = 0;
     for (let i = 1; i < sorted.length; i++) {
-      totalKm += this.haversineKm(sorted[i - 1].lat, sorted[i - 1].lng, sorted[i].lat, sorted[i].lng);
+      const legKm = this.haversineKm(sorted[i - 1].lat, sorted[i - 1].lng, sorted[i].lat, sorted[i].lng);
+      if (legKm > ErrandsService.MAX_LEG_KM) {
+        throw new BadRequestException(
+          `That stop is ${Math.round(legKm)}km from the previous one — check the pin is actually on the right spot.`,
+        );
+      }
+      totalKm += legKm;
     }
     return Math.round(totalKm * feePerKmEtb);
   }
