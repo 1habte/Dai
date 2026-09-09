@@ -310,6 +310,12 @@ model ChatMessage {
   senderRole    String
   text          String?
   attachmentUrl String?
+  // "image" | "voice" — null for a plain text message. Determines which
+  // bubble renderer (thumbnail vs. play/duration) the clients use.
+  attachmentType String?
+  // Voice notes only — captured client-side at record time since the
+  // server never decodes the audio file itself.
+  durationMs    Int?
   sentAt        DateTime @default(now())
   // Set when the OTHER participant has opened the chat since this was sent
   // — drives the single-tick/double-tick read receipt in both apps.

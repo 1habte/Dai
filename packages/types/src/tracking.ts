@@ -21,8 +21,15 @@ export interface ChatMessage {
   senderRole: "customer" | "runner";
   text?: string;
   attachmentUrl?: string;
+  attachmentType?: "image" | "voice";
+  /** Voice attachments only. */
+  durationMs?: number;
   sentAt: string;
   readAt?: string | null;
+  /** Client-generated, echoed back by the server on this same connection's
+   *  broadcast only so the sender can reconcile its own optimistic bubble —
+   *  never persisted, never meaningful to the other participant. */
+  clientId?: string;
 }
 
 export interface ChatReadUpdate {

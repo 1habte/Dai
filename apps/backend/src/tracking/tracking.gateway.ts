@@ -77,7 +77,8 @@ export class TrackingGateway implements OnGatewayInit {
   @SubscribeMessage(SOCKET_EVENTS.CHAT_MESSAGE)
   async onChatMessage(@ConnectedSocket() client: Socket, @MessageBody() message: ChatMessage) {
     const userId = client.data.userId as string | undefined;
-    if (!userId || !message.text?.trim()) return;
+    const text = message.text?.trim();
+    if (!userId || (!text && !message.attachmentUrl)) return;
 
     const errand = await this.prisma.errand.findUnique({
       where: { id: message.errandId },
@@ -96,7 +97,10 @@ export class TrackingGateway implements OnGatewayInit {
         errandId: message.errandId,
         senderId: userId,
         senderRole: isCustomer ? "customer" : "runner",
-        text: message.text.trim(),
+        text: text || null,
+        attachmentUrl: message.attachmentUrl,
+        attachmentType: message.attachmentType,
+        durationMs: message.durationMs,
       },
     });
 
@@ -106,8 +110,15 @@ export class TrackingGateway implements OnGatewayInit {
       senderId: saved.senderId,
       senderRole: saved.senderRole as "customer" | "runner",
       text: saved.text ?? undefined,
+      attachmentUrl: saved.attachmentUrl ?? undefined,
+      attachmentType: (saved.attachmentType as "image" | "voice" | null) ?? undefined,
+      durationMs: saved.durationMs ?? undefined,
       sentAt: saved.sentAt.toISOString(),
       readAt: null,
+      // Passed through only to let the SENDER's own client match this
+      // broadcast back to the optimistic bubble it already rendered —
+      // never persisted, meaningless to any other participant.
+      clientId: message.clientId,
     };
     this.server.to(message.errandId).emit(SOCKET_EVENTS.CHAT_MESSAGE, payload);
   }

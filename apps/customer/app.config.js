@@ -34,6 +34,18 @@ module.exports = {
       "expo-font",
       "expo-notifications",
       [
+        "expo-image-picker",
+        {
+          photosPermission: "RUNNR uses your photos to let you share pictures in chat with your envoy.",
+        },
+      ],
+      [
+        "expo-audio",
+        {
+          microphonePermission: "RUNNR uses your microphone to let you send voice messages in chat.",
+        },
+      ],
+      [
         "expo-splash-screen",
         {
           // Fully transparent, not omitted — the plugin's Android resource

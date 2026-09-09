@@ -2,7 +2,9 @@ import { COLORS, RADIUS, SHADOW, FONT } from "../../../../lib/theme";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FlatList,
+  Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -13,9 +15,19 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as ImagePicker from "expo-image-picker";
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioPlayer,
+  useAudioPlayerStatus,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from "expo-audio";
 import { SOCKET_EVENTS, type ChatMessage, type ChatReadUpdate } from "@runnr/types";
 import { useSession } from "../../../../context/session";
-import { getErrand } from "../../../../lib/errands";
+import { getErrand, uploadChatMedia } from "../../../../lib/errands";
 import { getSocket } from "../../../../lib/socket";
 import { LoadingDots } from "../../../../components/LoadingDots";
 import { friendlyErrorMessage } from "../../../../lib/errorMessage";
@@ -31,10 +43,60 @@ interface Message {
   // same socket promptly (or at all, if the room-join raced it) is what
   // made a just-sent message seem to vanish until reconciled below.
   pending?: boolean;
+  attachmentType?: "image" | "voice";
+  attachmentUrl?: string;
+  durationMs?: number;
+  // The picked/recorded file's local path — shown immediately so the
+  // sender sees their own photo/voice note before the upload finishes.
+  localUri?: string;
+  uploading?: boolean;
+  failed?: boolean;
 }
 
 function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+function formatDuration(seconds: number) {
+  const total = Math.max(0, Math.round(seconds));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function VoiceBubble({
+  uri,
+  durationMs,
+  mine,
+  uploading,
+}: {
+  uri: string | null;
+  durationMs: number;
+  mine: boolean;
+  uploading?: boolean;
+}) {
+  const player = useAudioPlayer(uri ?? undefined);
+  const status = useAudioPlayerStatus(player);
+  const totalSeconds = status.duration || durationMs / 1000;
+  const progress = totalSeconds ? Math.min(1, status.currentTime / totalSeconds) : 0;
+
+  return (
+    <Pressable
+      style={styles.voiceRow}
+      disabled={!uri}
+      onPress={() => (status.playing ? player.pause() : player.play())}
+    >
+      <View style={[styles.voicePlayBtn, mine && styles.voicePlayBtnMine]}>
+        <Ionicons name={status.playing ? "pause" : "play"} size={13} color={mine ? COLORS.white : COLORS.navy} />
+      </View>
+      <View style={styles.voiceBarTrack}>
+        <View style={[styles.voiceBarFill, mine && styles.voiceBarFillMine, { width: `${progress * 100}%` }]} />
+      </View>
+      <Text style={[styles.voiceDuration, mine && styles.voiceDurationMine]}>
+        {uploading ? "…" : formatDuration(status.playing || status.currentTime > 0 ? status.currentTime : totalSeconds)}
+      </Text>
+    </Pressable>
+  );
 }
 
 export default function ChatScreen() {
@@ -46,7 +108,11 @@ export default function ChatScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [previewUri, setPreviewUri] = useState<string | null>(null);
   const listRef = useRef<FlatList>(null);
+
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorderState = useAudioRecorderState(recorder, 200);
 
   useEffect(() => {
     (async () => {
@@ -56,13 +122,16 @@ export default function ChatScreen() {
         setEnvoyName(errand.runner?.user.fullName ?? "Your envoy");
         setMessages(
           errand.chatMessages
-            .filter((m) => m.text)
+            .filter((m) => m.text || m.attachmentUrl)
             .map((m) => ({
               id: m.id,
               senderRole: m.senderRole,
-              text: m.text!,
+              text: m.text ?? "",
               sentAt: m.sentAt,
               read: m.readAt != null,
+              attachmentType: m.attachmentType ?? undefined,
+              attachmentUrl: m.attachmentUrl ?? undefined,
+              durationMs: m.durationMs ?? undefined,
             })),
         );
       } catch (err) {
@@ -81,29 +150,41 @@ export default function ChatScreen() {
     socket.emit(SOCKET_EVENTS.CHAT_READ, { errandId: id });
 
     function onMessage(message: ChatMessage) {
-      if (message.errandId !== id || !message.text) return;
+      if (message.errandId !== id || (!message.text && !message.attachmentUrl)) return;
       setMessages((prev) => {
         if (prev.some((m) => m.id === message.id)) return prev;
         // The server's echo of a message THIS client just sent — reconcile
-        // it into the pending optimistic copy (real id, real timestamp)
-        // instead of appending a second bubble for the same text.
-        if (message.senderRole === "customer") {
-          const pendingIndex = prev.findIndex((m) => m.pending && m.text === message.text);
+        // it into the pending optimistic copy (matched by the clientId this
+        // same tab generated) instead of appending a second bubble for it.
+        if (message.clientId) {
+          const pendingIndex = prev.findIndex((m) => m.id === message.clientId);
           if (pendingIndex !== -1) {
             const next = [...prev];
             next[pendingIndex] = {
               id: message.id,
               senderRole: message.senderRole,
-              text: message.text!,
+              text: message.text ?? "",
               sentAt: message.sentAt,
               read: false,
+              attachmentType: message.attachmentType,
+              attachmentUrl: message.attachmentUrl,
+              durationMs: message.durationMs,
             };
             return next;
           }
         }
         return [
           ...prev,
-          { id: message.id, senderRole: message.senderRole, text: message.text!, sentAt: message.sentAt, read: false },
+          {
+            id: message.id,
+            senderRole: message.senderRole,
+            text: message.text ?? "",
+            sentAt: message.sentAt,
+            read: false,
+            attachmentType: message.attachmentType,
+            attachmentUrl: message.attachmentUrl,
+            durationMs: message.durationMs,
+          },
         ];
       });
       // A message arriving while this screen is open means it was seen the
@@ -125,10 +206,14 @@ export default function ChatScreen() {
     };
   }, [id]);
 
+  function newTempId() {
+    return `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
   const send = useCallback(() => {
     const text = draft.trim();
     if (!text) return;
-    const tempId = `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const tempId = newTempId();
     setMessages((prev) => [
       ...prev,
       { id: tempId, senderRole: "customer", text, sentAt: new Date().toISOString(), read: false, pending: true },
@@ -140,9 +225,114 @@ export default function ChatScreen() {
       text,
       id: "",
       sentAt: "",
+      clientId: tempId,
     });
     setDraft("");
   }, [draft, id, profile?.id]);
+
+  async function sendAttachment(
+    tempId: string,
+    localUri: string,
+    upload: () => ReturnType<typeof uploadChatMedia>,
+    attachmentType: "image" | "voice",
+    durationMs?: number,
+  ) {
+    try {
+      const { url } = await upload();
+      setMessages((prev) => prev.map((m) => (m.id === tempId ? { ...m, uploading: false } : m)));
+      getSocket().emit(SOCKET_EVENTS.CHAT_MESSAGE, {
+        errandId: id,
+        senderId: profile?.id ?? "",
+        senderRole: "customer",
+        text: "",
+        id: "",
+        sentAt: "",
+        clientId: tempId,
+        attachmentUrl: url,
+        attachmentType,
+        durationMs,
+      });
+    } catch {
+      setMessages((prev) => prev.map((m) => (m.id === tempId ? { ...m, uploading: false, failed: true } : m)));
+    }
+  }
+
+  async function pickImage() {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setError("Allow photo access in Settings to send images.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 });
+    if (result.canceled || !result.assets[0]) return;
+    const asset = result.assets[0];
+    const tempId = newTempId();
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: tempId,
+        senderRole: "customer",
+        text: "",
+        sentAt: new Date().toISOString(),
+        read: false,
+        pending: true,
+        uploading: true,
+        attachmentType: "image",
+        localUri: asset.uri,
+      },
+    ]);
+    await sendAttachment(
+      tempId,
+      asset.uri,
+      () => uploadChatMedia(id, asset.uri, asset.fileName ?? `photo-${Date.now()}.jpg`, asset.mimeType ?? "image/jpeg"),
+      "image",
+    );
+  }
+
+  async function startRecording() {
+    const status = await requestRecordingPermissionsAsync();
+    if (!status.granted) {
+      setError("Allow microphone access in Settings to send voice messages.");
+      return;
+    }
+    await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+    await recorder.prepareToRecordAsync();
+    recorder.record();
+  }
+
+  async function stopRecordingAndSend() {
+    await recorder.stop();
+    const uri = recorder.uri;
+    const durationMs = Math.round(recorderState.durationMillis ?? 0);
+    if (!uri || durationMs < 500) return;
+    const tempId = newTempId();
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: tempId,
+        senderRole: "customer",
+        text: "",
+        sentAt: new Date().toISOString(),
+        read: false,
+        pending: true,
+        uploading: true,
+        attachmentType: "voice",
+        localUri: uri,
+        durationMs,
+      },
+    ]);
+    await sendAttachment(
+      tempId,
+      uri,
+      () => uploadChatMedia(id, uri, `voice-${Date.now()}.m4a`, "audio/m4a"),
+      "voice",
+      durationMs,
+    );
+  }
+
+  async function cancelRecording() {
+    await recorder.stop();
+  }
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : "height"}>
@@ -181,10 +371,35 @@ export default function ChatScreen() {
             const mine = item.senderRole === "customer";
             return (
               <View style={[styles.bubbleRow, mine && styles.bubbleRowMine]}>
-                <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
-                  <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{item.text}</Text>
+                <View
+                  style={[
+                    styles.bubble,
+                    mine ? styles.bubbleMine : styles.bubbleTheirs,
+                    item.attachmentType === "image" && styles.bubbleImageWrap,
+                  ]}
+                >
+                  {item.attachmentType === "image" ? (
+                    <Pressable onPress={() => setPreviewUri(item.localUri ?? item.attachmentUrl ?? null)}>
+                      <Image source={{ uri: item.localUri ?? item.attachmentUrl }} style={styles.imageBubble} />
+                      {item.uploading && (
+                        <View style={styles.uploadOverlay}>
+                          <LoadingDots size={5} colors={[COLORS.white, COLORS.white, COLORS.white]} />
+                        </View>
+                      )}
+                    </Pressable>
+                  ) : item.attachmentType === "voice" ? (
+                    <VoiceBubble
+                      uri={item.localUri ?? item.attachmentUrl ?? null}
+                      durationMs={item.durationMs ?? 0}
+                      mine={mine}
+                      uploading={item.uploading}
+                    />
+                  ) : (
+                    <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{item.text}</Text>
+                  )}
                 </View>
                 <View style={styles.bubbleMetaRow}>
+                  {item.failed && <Text style={styles.failedText}>Failed to send</Text>}
                   <Text style={styles.bubbleTime}>{formatTime(item.sentAt)}</Text>
                   {mine && (
                     <Ionicons
@@ -200,19 +415,49 @@ export default function ChatScreen() {
         />
       )}
 
-      <View style={[styles.inputRow, { paddingBottom: 14 + insets.bottom }]}>
-        <TextInput
-          style={styles.input}
-          placeholder="Type a message"
-          placeholderTextColor="#9AA6B2"
-          value={draft}
-          onChangeText={setDraft}
-          multiline
-        />
-        <Pressable style={[styles.sendButton, !draft.trim() && styles.sendButtonDisabled]} onPress={send} disabled={!draft.trim()}>
-          <Ionicons name="send" size={17} color={COLORS.white} />
+      {recorderState.isRecording ? (
+        <View style={[styles.inputRow, { paddingBottom: 14 + insets.bottom }]}>
+          <View style={styles.recordingRow}>
+            <View style={styles.recordingDot} />
+            <Text style={styles.recordingText}>Recording… {formatDuration((recorderState.durationMillis ?? 0) / 1000)}</Text>
+          </View>
+          <Pressable style={styles.recordingCancel} onPress={cancelRecording} hitSlop={10}>
+            <Ionicons name="trash-outline" size={18} color={COLORS.slate} />
+          </Pressable>
+          <Pressable style={styles.sendButton} onPress={stopRecordingAndSend}>
+            <Ionicons name="send" size={17} color={COLORS.white} />
+          </Pressable>
+        </View>
+      ) : (
+        <View style={[styles.inputRow, { paddingBottom: 14 + insets.bottom }]}>
+          <Pressable style={styles.iconButton} onPress={pickImage} hitSlop={8}>
+            <Ionicons name="image-outline" size={22} color={COLORS.slate} />
+          </Pressable>
+          <TextInput
+            style={styles.input}
+            placeholder="Type a message"
+            placeholderTextColor="#9AA6B2"
+            value={draft}
+            onChangeText={setDraft}
+            multiline
+          />
+          {draft.trim() ? (
+            <Pressable style={styles.sendButton} onPress={send}>
+              <Ionicons name="send" size={17} color={COLORS.white} />
+            </Pressable>
+          ) : (
+            <Pressable style={styles.sendButton} onPress={startRecording}>
+              <Ionicons name="mic" size={18} color={COLORS.white} />
+            </Pressable>
+          )}
+        </View>
+      )}
+
+      <Modal visible={previewUri != null} transparent animationType="fade" onRequestClose={() => setPreviewUri(null)}>
+        <Pressable style={styles.previewBackdrop} onPress={() => setPreviewUri(null)}>
+          {previewUri && <Image source={{ uri: previewUri }} style={styles.previewImage} resizeMode="contain" />}
         </Pressable>
-      </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -252,12 +497,41 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     ...SHADOW.card,
   },
+  bubbleImageWrap: { padding: 4 },
   bubbleTheirs: { backgroundColor: COLORS.white, borderBottomLeftRadius: 4 },
   bubbleMine: { backgroundColor: COLORS.amber, borderBottomRightRadius: 4 },
   bubbleText: { color: COLORS.navy, fontSize: 15.5, lineHeight: 21 },
   bubbleTextMine: { color: COLORS.white },
   bubbleMetaRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
   bubbleTime: { color: COLORS.muted, fontSize: 10 },
+  failedText: { color: COLORS.red, fontSize: 10, fontFamily: FONT.bold, marginRight: 2 },
+  imageBubble: { width: 200, height: 200, borderRadius: 14 },
+  uploadOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 14,
+    backgroundColor: "rgba(3,27,53,0.35)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  voiceRow: { flexDirection: "row", alignItems: "center", gap: 8, width: 170, paddingVertical: 2 },
+  voicePlayBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: COLORS.amberSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  voicePlayBtnMine: { backgroundColor: "rgba(255,255,255,0.25)" },
+  voiceBarTrack: { flex: 1, height: 3, borderRadius: 2, backgroundColor: COLORS.border, overflow: "hidden" },
+  voiceBarFill: { height: 3, borderRadius: 2, backgroundColor: COLORS.amber },
+  voiceBarFillMine: { backgroundColor: COLORS.white },
+  voiceDuration: { color: COLORS.slate, fontSize: 11 },
+  voiceDurationMine: { color: "rgba(255,255,255,0.9)" },
   inputRow: {
     flexDirection: "row",
     alignItems: "flex-end",
@@ -267,6 +541,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
+  iconButton: { paddingVertical: 9, paddingHorizontal: 2 },
   input: {
     flex: 1,
     backgroundColor: COLORS.bg,
@@ -288,4 +563,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   sendButtonDisabled: { opacity: 0.5 },
+  recordingRow: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 6 },
+  recordingDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COLORS.red },
+  recordingText: { color: COLORS.navy, fontSize: 14, fontFamily: FONT.bold },
+  recordingCancel: { padding: 8 },
+  previewBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.9)", alignItems: "center", justifyContent: "center" },
+  previewImage: { width: "100%", height: "80%" },
 });

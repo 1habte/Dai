@@ -1,4 +1,4 @@
-import { apiGet, apiPatch } from "./api";
+import { apiGet, apiPatch, apiUpload } from "./api";
 
 // Mirrors apps/customer/lib/errands.ts's hand-declared enums (matching the
 // real Prisma schema rather than the drifted @runnr/types package — see
@@ -61,6 +61,9 @@ export interface ChatMessageRecord {
   id: string;
   senderRole: "customer" | "runner";
   text: string | null;
+  attachmentUrl: string | null;
+  attachmentType: "image" | "voice" | null;
+  durationMs: number | null;
   sentAt: string;
   readAt: string | null;
 }
@@ -96,6 +99,15 @@ export function verifyHandoff(id: string, stopId: string, code: string) {
 
 export function markStopComplete(id: string, stopId: string) {
   return apiPatch<ActiveErrand>(`/errands/${id}/stops/${stopId}/complete`, {});
+}
+
+// React Native's fetch reads the file straight off disk from this
+// {uri, name, type} descriptor when appended to FormData — no need to read
+// it into memory first the way a web File object would require.
+export async function uploadChatMedia(errandId: string, uri: string, name: string, mimeType: string) {
+  const form = new FormData();
+  form.append("file", { uri, name, type: mimeType } as unknown as Blob);
+  return apiUpload<{ url: string }>(`/errands/${errandId}/chat/upload`, form);
 }
 
 // Mirrors the backend's TYPE_TO_PILLAR (errands.service.ts) — only Find

@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
@@ -14,8 +14,11 @@ export interface AuthUser {
   email: string | null;
 }
 
+const CHAT_MEDIA_BUCKET = "chat-media";
+
 @Injectable()
-export class SupabaseService {
+export class SupabaseService implements OnModuleInit {
+  private readonly logger = new Logger(SupabaseService.name);
   private readonly client: SupabaseClient;
   private readonly jwks: ReturnType<typeof createRemoteJWKSet>;
   private readonly issuer: string;
@@ -52,5 +55,24 @@ export class SupabaseService {
   async deleteAuthUser(userId: string): Promise<void> {
     const { error } = await this.client.auth.admin.deleteUser(userId);
     if (error) throw error;
+  }
+
+  // Created once at boot rather than checked before every upload — the
+  // bucket only needs to exist once, and checking on every request would be
+  // a wasted round trip once it does.
+  async onModuleInit() {
+    const { data } = await this.client.storage.getBucket(CHAT_MEDIA_BUCKET);
+    if (data) return;
+    const { error } = await this.client.storage.createBucket(CHAT_MEDIA_BUCKET, { public: true });
+    if (error) this.logger.warn(`Could not create "${CHAT_MEDIA_BUCKET}" storage bucket: ${error.message}`);
+  }
+
+  /** Uploads a chat attachment and returns its public URL. */
+  async uploadChatMedia(path: string, buffer: Buffer, contentType: string): Promise<string> {
+    const { error } = await this.client.storage
+      .from(CHAT_MEDIA_BUCKET)
+      .upload(path, buffer, { contentType, upsert: false });
+    if (error) throw error;
+    return this.client.storage.from(CHAT_MEDIA_BUCKET).getPublicUrl(path).data.publicUrl;
   }
 }

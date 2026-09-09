@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from "react-native";
-import { apiDelete, apiGet, apiPatch, apiPost } from "./api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiUpload } from "./api";
 
 // Hand-declared to match the Prisma `ErrandType` enum exactly — @runnr/types'
 // version has drifted (see the ErrandStatus note below) and is missing
@@ -272,6 +272,9 @@ export interface ErrandDetail extends ErrandSummary {
     senderId: string;
     senderRole: "customer" | "runner";
     text: string | null;
+    attachmentUrl: string | null;
+    attachmentType: "image" | "voice" | null;
+    durationMs: number | null;
     sentAt: string;
     readAt: string | null;
   }[];
@@ -319,6 +322,15 @@ export async function getErrand(id: string) {
 
 export function updateErrandStatus(id: string, status: ErrandStatus) {
   return apiPatch<ErrandDetail>(`/errands/${id}/status`, { status });
+}
+
+// React Native's fetch reads the file straight off disk from this
+// {uri, name, type} descriptor when appended to FormData — no need to read
+// it into memory first the way a web File object would require.
+export async function uploadChatMedia(errandId: string, uri: string, name: string, mimeType: string) {
+  const form = new FormData();
+  form.append("file", { uri, name, type: mimeType } as unknown as Blob);
+  return apiUpload<{ url: string }>(`/errands/${errandId}/chat/upload`, form);
 }
 
 export async function cancelErrand(id: string) {

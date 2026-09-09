@@ -95,3 +95,16 @@ export async function apiDelete<T>(path: string): Promise<T> {
   });
   return handle<T>(res);
 }
+
+// No Content-Type header here on purpose — fetch/RN sets the multipart
+// boundary itself from the FormData body, and overriding it with a plain
+// "application/json" (as authHeaders() would) breaks the upload silently.
+export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+  const { Authorization } = (await authHeaders()) as Record<string, string>;
+  const res = await timedFetch(path, {
+    method: "POST",
+    headers: Authorization ? { Authorization } : {},
+    body: form,
+  });
+  return handle<T>(res);
+}

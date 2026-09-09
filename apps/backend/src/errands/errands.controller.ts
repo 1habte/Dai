@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards, UseInterceptors, UploadedFile } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
 import type { AuthUser as SupabaseUser } from "../auth/supabase.service";
 import type { ErrandStatus } from "@prisma/client";
 import { SupabaseAuthGuard } from "../auth/supabase-auth.guard";
@@ -108,6 +109,19 @@ export class ErrandsController {
     @CurrentUser() user: SupabaseUser,
   ) {
     return this.errandsService.markStopComplete(id, stopId, user.id);
+  }
+
+  // Render's free tier has limited memory, and multer's default in-memory
+  // storage has no size cap of its own — without one, a single oversized
+  // upload (voice note or otherwise) could take the whole instance down.
+  @Post(":id/chat/upload")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 15 * 1024 * 1024 } }))
+  uploadChatMedia(
+    @Param("id") id: string,
+    @CurrentUser() user: SupabaseUser,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.errandsService.uploadChatMedia(id, user.id, file);
   }
 
   @Patch(":id/stops/:stopId/verify-handoff")

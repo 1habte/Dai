@@ -3,9 +3,11 @@ import { PrismaService } from "../prisma/prisma.service";
 import { PricingService } from "../pricing/pricing.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { TrackingGateway } from "../tracking/tracking.gateway";
+import { SupabaseService } from "../auth/supabase.service";
 import type { PricingConfig } from "@prisma/client";
 import { CreateErrandDto } from "./dto/create-errand.dto";
 import type { ErrandStatus, ErrandType } from "@prisma/client";
+import { randomUUID } from "crypto";
 
 // Mirrors RunnersService's own ACTIVE_STATUSES (kept local rather than
 // exported/shared — small enough that duplicating it beats wiring up a
@@ -83,7 +85,25 @@ export class ErrandsService {
     private readonly pricingService: PricingService,
     private readonly notificationsService: NotificationsService,
     private readonly trackingGateway: TrackingGateway,
+    private readonly supabaseService: SupabaseService,
   ) {}
+
+  /** Uploads a chat image/voice attachment for a participant and returns its public URL. */
+  async uploadChatMedia(errandId: string, supabaseUserId: string, file: Express.Multer.File) {
+    const errand = await this.prisma.errand.findUnique({
+      where: { id: errandId },
+      include: { runner: true },
+    });
+    if (!errand) throw new NotFoundException("Errand not found");
+    const isCustomer = errand.customerId === supabaseUserId;
+    const isRunner = errand.runner?.userId === supabaseUserId;
+    if (!isCustomer && !isRunner) throw new ForbiddenException("You're not part of this errand");
+
+    const ext = file.originalname.split(".").pop() || "bin";
+    const path = `${errandId}/${randomUUID()}.${ext}`;
+    const url = await this.supabaseService.uploadChatMedia(path, file.buffer, file.mimetype);
+    return { url };
+  }
 
   async create(customerId: string, dto: CreateErrandDto) {
     const pricing = await this.pricingService.getConfig();
