@@ -1,14 +1,31 @@
-import { COLORS, RADIUS, SHADOW, FONT } from "../../lib/theme";
+import { COLORS, SHADOW, FONT } from "../../lib/theme";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, Easing, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SOCKET_EVENTS, type ErrandStatusUpdate } from "@runnr/types";
 import { BottomNav } from "../../components/BottomNav";
 import { HeroCarousel, type HeroSlide } from "../../components/HeroCarousel";
-import { PILLARS, type Pillar, type ErrandStatus, type ErrandSummary, listMyErrands } from "../../lib/errands";
+import {
+  PILLARS,
+  type Pillar,
+  type ErrandStatus,
+  type ErrandSummary,
+  type ErrandDetail,
+  listMyErrands,
+  getErrand,
+} from "../../lib/errands";
 import { Business, listBusinesses } from "../../lib/businesses";
 import { listAddresses } from "../../lib/addresses";
+import { getSocket } from "../../lib/socket";
+
+const VEHICLE_LABELS: Record<string, string> = {
+  motorbike: "Motorbike",
+  bicycle: "Bicycle",
+  on_foot: "On Foot",
+  car: "Car",
+};
 
 const ACTIVE_STATUSES: ErrandStatus[] = [
   "requested",
@@ -19,27 +36,6 @@ const ACTIVE_STATUSES: ErrandStatus[] = [
   "purchased",
   "en_route",
 ];
-
-const TYPE_LABELS: Record<string, string> = {
-  custom_procurement: "Find & Buy",
-  forgotten_essentials: "Forgotten Item",
-  parcel_transport: "Parcel",
-  document_service: "Print / Copy",
-  queue_holding: "Queue Holding",
-  service_dropoff: "Service Drop-off",
-  multi_stop: "Multi-Stop",
-  business_order: "Shop Order",
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  requested: "Finding an envoy…",
-  escrow_held: "Finding an envoy…",
-  runner_assigned: "Envoy assigned",
-  sourcing: "Sourcing",
-  awaiting_customer_approval: "Awaiting your approval",
-  purchased: "Purchased",
-  en_route: "On the way",
-};
 
 function useFadeIn(delay: number) {
   const value = useRef(new Animated.Value(0)).current;
@@ -60,6 +56,53 @@ function useFadeIn(delay: number) {
     ],
   };
 }
+
+// The exact "finding an envoy" treatment from the old post-request screen —
+// kept identical (same rings, same bicycle mark) since the user specifically
+// liked it, just now living on Home instead of a separate route.
+function RadarPulse() {
+  const rings = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
+
+  useEffect(() => {
+    const loops = rings.map((ring, i) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.delay(i * 550),
+          Animated.timing(ring, { toValue: 1, duration: 1650, easing: Easing.out(Easing.ease), useNativeDriver: true }),
+        ]),
+      ),
+    );
+    loops.forEach((loop) => loop.start());
+    return () => loops.forEach((loop) => loop.stop());
+  }, [rings]);
+
+  return (
+    <View style={styles.radarWrap}>
+      {rings.map((ring, i) => (
+        <Animated.View
+          key={i}
+          style={[
+            styles.radarRing,
+            {
+              opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] }),
+              transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 2.6] }) }],
+            },
+          ]}
+        />
+      ))}
+      <View style={styles.radarCircle}>
+        <Ionicons name="bicycle" size={34} color={COLORS.white} />
+      </View>
+    </View>
+  );
+}
+
+const SPARKLE_POSITIONS = [
+  { top: -6, left: -18 },
+  { top: -14, right: -10 },
+  { bottom: 2, left: -26 },
+  { bottom: -12, right: -20 },
+];
 
 const HERO_SLIDES: HeroSlide[] = [
   {
@@ -133,7 +176,8 @@ export default function HomeScreen() {
   const [query, setQuery] = useState("");
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [primaryAddress, setPrimaryAddress] = useState<string | null>(null);
-  const [activeErrand, setActiveErrand] = useState<ErrandSummary | null>(null);
+  const [activeSummary, setActiveSummary] = useState<ErrandSummary | null>(null);
+  const [activeDetail, setActiveDetail] = useState<ErrandDetail | null>(null);
 
   useEffect(() => {
     listBusinesses()
@@ -141,17 +185,55 @@ export default function HomeScreen() {
       .catch(() => setBusinesses([]));
   }, []);
 
-  // Surfaces whatever's currently in progress right on Home — a request
-  // still being matched to an envoy isn't really an "order" yet (see
-  // orders.tsx, which hides it until assigned), so this is the only place
-  // it's visible at all until then.
+  // Surfaces whatever's currently in progress right on Home, taking over the
+  // whole screen (below DELIVER TO) while it's active — a request still
+  // being matched to an envoy isn't really an "order" yet (see orders.tsx,
+  // which hides it until assigned), so this is the only place it's visible
+  // at all until then.
   useFocusEffect(
     useCallback(() => {
       listMyErrands()
-        .then((list) => setActiveErrand(list.find((e) => ACTIVE_STATUSES.includes(e.status)) ?? null))
-        .catch(() => setActiveErrand(null));
+        .then((list) => setActiveSummary(list.find((e) => ACTIVE_STATUSES.includes(e.status)) ?? null))
+        .catch(() => setActiveSummary(null));
     }, []),
   );
+
+  // Full detail (needed for the envoy's name/phone/vehicle/rating once
+  // assigned) isn't in the summary list above — fetched separately and kept
+  // live via the same poll+socket pattern the tracking screen itself uses.
+  const activeErrandId = activeSummary?.id ?? null;
+  useEffect(() => {
+    if (!activeErrandId) {
+      setActiveDetail(null);
+      return;
+    }
+    const errandId = activeErrandId;
+    let cancelled = false;
+    const socket = getSocket();
+    socket.emit("errand:join", errandId);
+
+    async function poll() {
+      try {
+        const detail = await getErrand(errandId);
+        if (!cancelled) setActiveDetail(detail);
+      } catch {
+        // Try again next tick or on the next socket push.
+      }
+    }
+    poll();
+    const timer = setInterval(poll, 4000);
+
+    function onStatus(update: ErrandStatusUpdate) {
+      if (update.errandId === errandId) poll();
+    }
+    socket.on(SOCKET_EVENTS.ERRAND_STATUS, onStatus);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      socket.off(SOCKET_EVENTS.ERRAND_STATUS, onStatus);
+    };
+  }, [activeErrandId]);
 
   // Re-fetches on every focus (not just on mount) so picking a new primary
   // address on the Saved Addresses screen shows up here the moment you come
@@ -191,94 +273,163 @@ export default function HomeScreen() {
           <Ionicons name="chevron-forward" size={16} color={COLORS.slate} />
         </Pressable>
 
-        <View style={styles.searchBar}>
-          <Ionicons name="search-outline" size={17} color={COLORS.slate} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="What do you need?"
-            placeholderTextColor="#9AA6B2"
-            value={query}
-            onChangeText={setQuery}
-            onSubmitEditing={runSearch}
-            returnKeyType="search"
-          />
-          {query.length > 0 && (
-            <Pressable onPress={() => setQuery("")} hitSlop={8}>
-              <Ionicons name="close-circle" size={17} color="#C7CDD3" />
-            </Pressable>
-          )}
-        </View>
+        {!activeSummary && (
+          <View style={styles.searchBar}>
+            <Ionicons name="search-outline" size={17} color={COLORS.slate} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="What do you need?"
+              placeholderTextColor="#9AA6B2"
+              value={query}
+              onChangeText={setQuery}
+              onSubmitEditing={runSearch}
+              returnKeyType="search"
+            />
+            {query.length > 0 && (
+              <Pressable onPress={() => setQuery("")} hitSlop={8}>
+                <Ionicons name="close-circle" size={17} color="#C7CDD3" />
+              </Pressable>
+            )}
+          </View>
+        )}
       </Animated.View>
 
-      <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {activeErrand && (
+      {activeSummary ? (
+        <ActiveErrandPanel errandId={activeSummary.id} detail={activeDetail} />
+      ) : (
+        <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           <Animated.View style={heroAnim}>
-            <Pressable
-              style={styles.activeCard}
-              onPress={() => router.push({ pathname: "/errand/[id]", params: { id: activeErrand.id } })}
-            >
-              <View style={styles.activeIconWrap}>
-                <Ionicons name="navigate" size={20} color={COLORS.white} />
-              </View>
-              <View style={styles.activeTextCol}>
-                <Text style={styles.activeTitle}>{TYPE_LABELS[activeErrand.type] ?? activeErrand.type}</Text>
-                <Text style={styles.activeSubtitle}>{STATUS_LABELS[activeErrand.status] ?? "In progress"}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={COLORS.white} />
-            </Pressable>
+            <HeroCarousel slides={HERO_SLIDES} />
           </Animated.View>
-        )}
 
-        <Animated.View style={heroAnim}>
-          <HeroCarousel slides={HERO_SLIDES} />
-        </Animated.View>
+          {businesses.length > 0 && (
+            <Animated.View style={categoriesAnim}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Shops near you</Text>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.shopRail}
+              >
+                {businesses.map((b) => (
+                  <Pressable
+                    key={b.id}
+                    style={styles.shopCard}
+                    onPress={() => router.push({ pathname: "/business/[id]", params: { id: b.id } })}
+                  >
+                    <View style={styles.shopIconWrap}>
+                      <Ionicons name="storefront-outline" size={22} color={COLORS.navy} />
+                    </View>
+                    <Text style={styles.shopName} numberOfLines={1}>
+                      {b.name}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </Animated.View>
+          )}
 
-        {businesses.length > 0 && (
           <Animated.View style={categoriesAnim}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Shops near you</Text>
+              <Text style={styles.sectionTitle}>What do you need done?</Text>
             </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.shopRail}
-            >
-              {businesses.map((b) => (
-                <Pressable
-                  key={b.id}
-                  style={styles.shopCard}
-                  onPress={() => router.push({ pathname: "/business/[id]", params: { id: b.id } })}
-                >
-                  <View style={styles.shopIconWrap}>
-                    <Ionicons name="storefront-outline" size={22} color={COLORS.navy} />
-                  </View>
-                  <Text style={styles.shopName} numberOfLines={1}>
-                    {b.name}
-                  </Text>
-                </Pressable>
+
+            <View style={styles.pillarList}>
+              {PILLARS.map((pillar) => (
+                <PillarCard
+                  key={pillar.key}
+                  pillar={pillar}
+                  onPress={() => router.push({ pathname: "/new-errand", params: { pillar: pillar.key } })}
+                />
               ))}
-            </ScrollView>
+            </View>
           </Animated.View>
-        )}
-
-        <Animated.View style={categoriesAnim}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>What do you need done?</Text>
-          </View>
-
-          <View style={styles.pillarList}>
-            {PILLARS.map((pillar) => (
-              <PillarCard
-                key={pillar.key}
-                pillar={pillar}
-                onPress={() => router.push({ pathname: "/new-errand", params: { pillar: pillar.key } })}
-              />
-            ))}
-          </View>
-        </Animated.View>
-      </ScrollView>
+        </ScrollView>
+      )}
 
       <BottomNav active="home" />
+    </View>
+  );
+}
+
+// Takes over the whole screen below DELIVER TO while a request is active —
+// FIND/DO/SEND and the hero carousel don't make sense to browse while
+// there's already something in flight, the same way Yango/Uber hide their
+// normal home screen for the duration of a ride.
+// Orders deliberately hides a request until an envoy is assigned (it isn't
+// really an "order" yet) — meaning this panel is the ONLY place a still-
+// searching request is reachable at all, so the way to cancel it has to live
+// here too, not just once an envoy is found.
+function ActiveErrandPanel({ errandId, detail }: { errandId: string; detail: ErrandDetail | null }) {
+  const runner = detail?.runner;
+
+  if (runner) {
+    return (
+      <View style={styles.activePage}>
+        <View style={styles.matchedIconWrap}>
+          {SPARKLE_POSITIONS.map((pos, i) => (
+            <Ionicons key={i} name="sparkles" size={14} color={COLORS.amber} style={[styles.sparkle, pos]} />
+          ))}
+          <View style={styles.radarCircle}>
+            <Ionicons name="checkmark" size={36} color={COLORS.white} />
+          </View>
+        </View>
+        <Text style={styles.activePageTitle}>Envoy Found!</Text>
+        <Text style={styles.activePageSubtitle}>
+          {runner.user.fullName?.split(" ")[0] ?? "Your envoy"} is on it.
+        </Text>
+
+        <View style={styles.envoyCard}>
+          <View style={styles.envoyAvatar}>
+            <Text style={styles.envoyAvatarText}>{runner.user.fullName?.[0]?.toUpperCase() ?? "R"}</Text>
+          </View>
+          <View style={styles.envoyTextCol}>
+            <Text style={styles.envoyName}>{runner.user.fullName ?? "Your envoy"}</Text>
+            <Text style={styles.envoySubtext}>
+              {VEHICLE_LABELS[runner.vehicleType] ?? runner.vehicleType} · ★ {runner.rating.toFixed(1)}
+            </Text>
+          </View>
+          <Pressable
+            style={styles.envoyChatButton}
+            onPress={() => router.push({ pathname: "/errand/[id]/chat" as never, params: { id: errandId } })}
+          >
+            <Ionicons name="chatbubble" size={16} color={COLORS.navy} />
+          </Pressable>
+          <Pressable style={styles.envoyCallButton} onPress={() => Linking.openURL(`tel:${runner.user.phone}`)}>
+            <Ionicons name="call" size={16} color={COLORS.white} />
+          </Pressable>
+        </View>
+
+        <Pressable
+          style={styles.trackButton}
+          onPress={() => router.push({ pathname: "/errand/[id]", params: { id: errandId } })}
+        >
+          <Ionicons name="location-outline" size={18} color={COLORS.white} />
+          <Text style={styles.trackButtonText}>Track Order</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.activePage}>
+      <RadarPulse />
+      <Text style={styles.activePageTitle}>Finding You an Envoy</Text>
+      <Text style={styles.activePageSubtitle}>Matching you with a nearby envoy…</Text>
+      <View style={styles.messageBox}>
+        <Ionicons name="time-outline" size={22} color={COLORS.navy} />
+        <Text style={styles.messageBoxText}>
+          This usually takes less than a minute. We'll let you know the moment someone accepts.
+        </Text>
+      </View>
+
+      <Pressable
+        style={styles.cancelLink}
+        onPress={() => router.push({ pathname: "/errand/[id]", params: { id: errandId } })}
+      >
+        <Text style={styles.cancelLinkText}>Need to cancel? View request details</Text>
+      </Pressable>
     </View>
   );
 }
@@ -321,27 +472,85 @@ const styles = StyleSheet.create({
     fontSize: 13,
     paddingVertical: 10,
   },
-  activeCard: {
+  activePage: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 },
+  radarWrap: { width: 96, height: 96, alignItems: "center", justifyContent: "center", marginBottom: 24 },
+  radarRing: { position: "absolute", width: 96, height: 96, borderRadius: 48, borderWidth: 2, borderColor: COLORS.amber },
+  radarCircle: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: COLORS.navy,
+    alignItems: "center",
+    justifyContent: "center",
+    ...SHADOW.card,
+  },
+  matchedIconWrap: { marginBottom: 24 },
+  sparkle: { position: "absolute" },
+  activePageTitle: { color: COLORS.navy, fontSize: 22, fontFamily: FONT.extrabold, marginBottom: 6, textAlign: "center" },
+  activePageSubtitle: { color: COLORS.slate, fontSize: 14.5, marginBottom: 24, textAlign: "center" },
+  messageBox: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: COLORS.navy,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 16,
-    ...SHADOW.heavy,
+    backgroundColor: COLORS.white,
+    borderRadius: 16,
+    padding: 18,
+    width: "100%",
+    ...SHADOW.card,
   },
-  activeIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: "rgba(254,86,1,0.25)",
+  messageBoxText: { flex: 1, color: COLORS.navy, fontSize: 13, lineHeight: 19 },
+  cancelLink: { marginTop: 20, padding: 8 },
+  cancelLinkText: { color: COLORS.slate, fontSize: 12.5, fontFamily: FONT.semibold, textDecorationLine: "underline" },
+  envoyCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: COLORS.white,
+    borderRadius: 18,
+    padding: 14,
+    width: "100%",
+    marginBottom: 16,
+    ...SHADOW.card,
+  },
+  envoyAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: COLORS.navy,
     alignItems: "center",
     justifyContent: "center",
   },
-  activeTextCol: { flex: 1 },
-  activeTitle: { color: COLORS.white, fontSize: 14, fontFamily: FONT.bold },
-  activeSubtitle: { color: COLORS.amber, fontSize: 12, fontFamily: FONT.semibold, marginTop: 2 },
+  envoyAvatarText: { color: COLORS.white, fontSize: 16, fontFamily: FONT.extrabold },
+  envoyTextCol: { flex: 1 },
+  envoyName: { color: COLORS.navy, fontSize: 14.5, fontFamily: FONT.bold },
+  envoySubtext: { color: COLORS.slate, fontSize: 12, marginTop: 2 },
+  envoyChatButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.bg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  envoyCallButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.green,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  trackButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: COLORS.amber,
+    borderRadius: 999,
+    paddingVertical: 16,
+    width: "100%",
+  },
+  trackButtonText: { color: COLORS.white, fontSize: 15, fontFamily: FONT.bold },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",

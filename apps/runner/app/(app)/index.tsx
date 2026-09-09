@@ -1,6 +1,6 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
+import { Animated, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Image, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Notifications from "expo-notifications";
 import { router, useFocusEffect } from "expo-router";
@@ -13,10 +13,66 @@ import {
   listAvailableErrands,
   type ActiveErrand,
   type AvailableErrand,
+  type StopType,
 } from "../../lib/errands";
 import { BottomNav } from "../../components/BottomNav";
 import { LoadingDots } from "../../components/LoadingDots";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
+
+const STOP_TYPE_LABELS: Record<StopType, string> = {
+  pickup: "Pickup",
+  dropoff: "Drop-off",
+  service_location: "Service location",
+};
+
+// A big, tappable pill instead of a native Switch — the same "slide to go
+// online" treatment Yango/Uber's driver apps use, since a driver toggling
+// this dozens of times a day deserves a more deliberate, satisfying target
+// than a small system switch buried in a card.
+function OnlineToggle({ isOnline, onToggle }: { isOnline: boolean; onToggle: (next: boolean) => void }) {
+  const [trackWidth, setTrackWidth] = useState(0);
+  const anim = useRef(new Animated.Value(isOnline ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.spring(anim, { toValue: isOnline ? 1 : 0, useNativeDriver: false, speed: 16, bounciness: 6 }).start();
+  }, [isOnline, anim]);
+
+  const THUMB_SIZE = 52;
+  const PADDING = 6;
+  const thumbTranslate = anim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [PADDING, Math.max(PADDING, trackWidth - THUMB_SIZE - PADDING)],
+  });
+  const trackColor = anim.interpolate({ inputRange: [0, 1], outputRange: ["#D8DEE6", COLORS.green] });
+
+  return (
+    <Pressable onPress={() => onToggle(!isOnline)} onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}>
+      <Animated.View style={[styles.toggleTrack, { backgroundColor: trackColor }]}>
+        <Animated.Text
+          style={[
+            styles.toggleLabel,
+            styles.toggleLabelOffline,
+            { opacity: anim.interpolate({ inputRange: [0, 0.4], outputRange: [1, 0], extrapolate: "clamp" }) },
+          ]}
+        >
+          Go Online
+        </Animated.Text>
+        <Animated.Text
+          style={[
+            styles.toggleLabel,
+            styles.toggleLabelOnline,
+            { opacity: anim.interpolate({ inputRange: [0.6, 1], outputRange: [0, 1], extrapolate: "clamp" }) },
+          ]}
+        >
+          You're Online
+        </Animated.Text>
+        <Animated.View style={[styles.toggleThumb, { transform: [{ translateX: thumbTranslate }] }]}>
+          <Ionicons name={isOnline ? "flash" : "flash-outline"} size={22} color={isOnline ? COLORS.green : COLORS.slate} />
+        </Animated.View>
+      </Animated.View>
+    </Pressable>
+  );
+}
 
 const POLL_MS = 8000;
 
@@ -158,20 +214,7 @@ export default function RunnerHomeScreen() {
       </View>
 
       <View style={styles.body}>
-        <View style={styles.statusCard}>
-          <View style={styles.statusRow}>
-            <View style={styles.statusLabelRow}>
-              <View style={[styles.statusDot, isOnline && styles.statusDotOnline]} />
-              <Text style={styles.statusLabel}>{isOnline ? "You're Online" : "You're Offline"}</Text>
-            </View>
-            <Switch
-              value={isOnline}
-              onValueChange={toggle}
-              trackColor={{ true: COLORS.amber, false: "#3A5170" }}
-              thumbColor={COLORS.white}
-            />
-          </View>
-        </View>
+        <OnlineToggle isOnline={isOnline} onToggle={toggle} />
 
         {toggleError && <Text style={styles.errorText}>{toggleError}</Text>}
 
@@ -195,17 +238,29 @@ export default function RunnerHomeScreen() {
               <Text style={styles.jobType}>{TYPE_LABELS[featured.type] ?? featured.type}</Text>
               <Text style={styles.jobFee}>{fee(featured)} ETB</Text>
             </View>
+            <View style={styles.jobCustomerRow}>
+              <Ionicons name="person-circle-outline" size={15} color={COLORS.slate} />
+              <Text style={styles.jobCustomerText}>{featured.customer.fullName ?? "Customer"}</Text>
+            </View>
+
             {featured.inputs[0] && (
               <Text style={styles.jobDescription} numberOfLines={3}>
                 {featured.inputs[0].content}
               </Text>
             )}
-            <View style={styles.jobStopRow}>
-              <Ionicons name="location-outline" size={14} color={COLORS.slate} />
-              <Text style={styles.jobStopText} numberOfLines={1}>
-                {(featured.stops.find((s) => s.type === "dropoff") ?? featured.stops[featured.stops.length - 1])
-                  ?.label ?? "Location not set"}
-              </Text>
+
+            <View style={styles.jobStopsList}>
+              {[...featured.stops]
+                .sort((a, b) => a.order - b.order)
+                .map((stop, i) => (
+                  <View key={stop.id} style={styles.jobStopRow}>
+                    <View style={[styles.jobStopDot, stop.type === "dropoff" && styles.jobStopDotDropoff]} />
+                    <Text style={styles.jobStopKind}>{STOP_TYPE_LABELS[stop.type] ?? `Stop ${i + 1}`}</Text>
+                    <Text style={styles.jobStopText} numberOfLines={1}>
+                      {stop.label ?? "Location not set"}
+                    </Text>
+                  </View>
+                ))}
             </View>
 
             {jobError && <Text style={styles.errorText}>{jobError}</Text>}
@@ -239,16 +294,26 @@ const styles = StyleSheet.create({
   eyebrow: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.bold, letterSpacing: 1 },
   title: { color: COLORS.navy, fontSize: 24, fontFamily: FONT.extrabold, marginTop: 4 },
   body: { flex: 1, paddingHorizontal: 20, gap: 16 },
-  statusCard: {
-    backgroundColor: COLORS.navy,
-    borderRadius: RADIUS.lg,
-    padding: 20,
+  toggleTrack: {
+    height: 64,
+    borderRadius: 32,
+    justifyContent: "center",
+    overflow: "hidden",
+    ...SHADOW.card,
   },
-  statusRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  statusLabelRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#5A6C82" },
-  statusDotOnline: { backgroundColor: COLORS.amber },
-  statusLabel: { color: COLORS.white, fontSize: 17, fontFamily: FONT.bold },
+  toggleLabel: { position: "absolute", fontSize: 15, fontFamily: FONT.extrabold, color: COLORS.navy },
+  toggleLabelOffline: { right: 24 },
+  toggleLabelOnline: { left: 24, color: COLORS.white },
+  toggleThumb: {
+    position: "absolute",
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: COLORS.white,
+    alignItems: "center",
+    justifyContent: "center",
+    ...SHADOW.card,
+  },
   errorText: { color: COLORS.red, fontSize: 13, textAlign: "center" },
   activeJobCard: {
     flexDirection: "row",
@@ -288,8 +353,14 @@ const styles = StyleSheet.create({
   jobCardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
   jobType: { color: COLORS.navy, fontSize: 16, fontFamily: FONT.extrabold },
   jobFee: { color: COLORS.amber, fontSize: 17, fontFamily: FONT.extrabold },
+  jobCustomerRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
+  jobCustomerText: { color: COLORS.slate, fontSize: 12.5, fontFamily: FONT.semibold },
   jobDescription: { color: COLORS.slate, fontSize: 13, lineHeight: 18, marginBottom: 10 },
-  jobStopRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 16 },
+  jobStopsList: { gap: 8, marginBottom: 16 },
+  jobStopRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  jobStopDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: COLORS.navy, flexShrink: 0 },
+  jobStopDotDropoff: { backgroundColor: COLORS.amber },
+  jobStopKind: { color: COLORS.navy, fontSize: 11.5, fontFamily: FONT.bold, width: 92, flexShrink: 0 },
   jobStopText: { flex: 1, color: COLORS.slate, fontSize: 12.5 },
   jobActionsRow: { flexDirection: "row", gap: 10 },
   rejectButton: {

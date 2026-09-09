@@ -1,5 +1,5 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Mapbox, { Camera, LineLayer, MapView, MarkerView, ShapeSource } from "@rnmapbox/maps";
@@ -67,20 +67,53 @@ export function LocationPickerMap({
     [boundsKey],
   );
 
-  // The planned route, in stop order — a straight line between each stop
-  // rather than a real routed path (no routing/directions service wired up
-  // yet), but still gives a real sense of the path instead of scattered pins.
-  const routeGeoJSON = useMemo(() => {
+  const placedKey = placed.map((s) => `${s.lat},${s.lng}`).join("|");
+
+  // Straight-line fallback, in stop order — used only while the real driving
+  // route is loading, or if the Directions API call fails outright.
+  const straightLineGeoJSON = useMemo(() => {
     if (placed.length < 2) return null;
     return {
       type: "Feature" as const,
-      geometry: {
-        type: "LineString" as const,
-        coordinates: placed.map((s) => [s.lng, s.lat]),
-      },
+      geometry: { type: "LineString" as const, coordinates: placed.map((s) => [s.lng, s.lat]) },
       properties: {},
     };
-  }, [placed.map((s) => `${s.lat},${s.lng}`).join("|")]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placedKey]);
+
+  // The actual road-following route (curves, turns — not a straight line),
+  // fetched from Mapbox's own Directions API rather than approximated —
+  // keyed only on the STOPS, not the runner's live location, so a location
+  // ping every few seconds doesn't re-fetch a route that hasn't changed.
+  const [drivingRouteGeoJSON, setDrivingRouteGeoJSON] = useState<typeof straightLineGeoJSON>(null);
+  useEffect(() => {
+    if (placed.length < 2) {
+      setDrivingRouteGeoJSON(null);
+      return;
+    }
+    let cancelled = false;
+    const coords = placed.map((s) => `${s.lng},${s.lat}`).join(";");
+    const token = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? "";
+    fetch(
+      `https://api.mapbox.com/directions/v5/mapbox/driving/${coords}?geometries=geojson&overview=full&access_token=${token}`,
+    )
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return;
+        const geometry = data?.routes?.[0]?.geometry;
+        setDrivingRouteGeoJSON(geometry ? { type: "Feature", geometry, properties: {} } : null);
+      })
+      .catch(() => {
+        if (!cancelled) setDrivingRouteGeoJSON(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placedKey]);
+
+  const routeGeoJSON = drivingRouteGeoJSON ?? straightLineGeoJSON;
+  const isRealRoute = drivingRouteGeoJSON != null;
 
   return (
     <View style={[styles.container, { height }]}>
@@ -103,21 +136,37 @@ export function LocationPickerMap({
           <Camera centerCoordinate={ADDIS_ABABA_CENTER} zoomLevel={11.5} />
         )}
 
-        {routeGeoJSON && (
-          <ShapeSource id="route" shape={routeGeoJSON}>
-            <LineLayer
-              id="route-line"
-              style={{
-                lineColor: COLORS.navy,
-                lineWidth: 3,
-                lineDasharray: [2, 1.6],
-                lineCap: "round",
-                lineJoin: "round",
-                lineOpacity: 0.6,
-              }}
-            />
-          </ShapeSource>
-        )}
+        {routeGeoJSON &&
+          (isRealRoute ? (
+            // A white casing under a solid navy line — the same
+            // halo-behind-the-route look turn-by-turn apps use to make the
+            // path pop against the basemap, drawn along the actual road
+            // geometry rather than a straight guess between stops.
+            <ShapeSource id="route" shape={routeGeoJSON}>
+              <LineLayer
+                id="route-casing"
+                style={{ lineColor: COLORS.white, lineWidth: 8, lineCap: "round", lineJoin: "round" }}
+              />
+              <LineLayer
+                id="route-line"
+                style={{ lineColor: COLORS.navy, lineWidth: 5, lineCap: "round", lineJoin: "round" }}
+              />
+            </ShapeSource>
+          ) : (
+            <ShapeSource id="route" shape={routeGeoJSON}>
+              <LineLayer
+                id="route-line"
+                style={{
+                  lineColor: COLORS.navy,
+                  lineWidth: 3,
+                  lineDasharray: [2, 1.6],
+                  lineCap: "round",
+                  lineJoin: "round",
+                  lineOpacity: 0.6,
+                }}
+              />
+            </ShapeSource>
+          ))}
 
         {placed.map((stop) => (
           <MarkerView key={stop.index} coordinate={[stop.lng, stop.lat]} anchor={{ x: 0.5, y: 0.5 }}>

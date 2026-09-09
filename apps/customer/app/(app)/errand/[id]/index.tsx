@@ -106,6 +106,12 @@ export default function ErrandTrackingScreen() {
   const [confirmOpen, setConfirmOpen] = useState<"cancel" | "reject" | null>(null);
   const [ratingDraft, setRatingDraft] = useState(0);
   const [liveRunnerLocation, setLiveRunnerLocation] = useState<{ lat: number; lng: number } | null>(null);
+  // A native Android ScrollView intercepts touches for its children based on
+  // vertical drag distance — including a second finger mid-pinch on the
+  // embedded map — which is what made the whole screen pan/zoom instead of
+  // just the map. Disabling scroll for the duration of any touch that starts
+  // on the map hands it full, uncontested gesture control.
+  const [mapInteracting, setMapInteracting] = useState(false);
   const fadeAnim = useFadeIn(80);
 
   const load = useCallback(async () => {
@@ -225,6 +231,7 @@ export default function ErrandTrackingScreen() {
         <ScrollView
           contentContainerStyle={styles.scroll}
           refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
+          scrollEnabled={!mapInteracting}
         >
         <Animated.View style={fadeAnim}>
           <View style={styles.card}>
@@ -297,7 +304,12 @@ export default function ErrandTrackingScreen() {
           </View>
 
           {!isCompleted && (
-            <View style={styles.mapCard}>
+            <View
+              style={styles.mapCard}
+              onTouchStart={() => setMapInteracting(true)}
+              onTouchEnd={() => setMapInteracting(false)}
+              onTouchCancel={() => setMapInteracting(false)}
+            >
               <LocationPickerMap
                 stops={errand.stops.map((s) => ({ lat: s.lat, lng: s.lng, kind: s.type }))}
                 runnerLocation={

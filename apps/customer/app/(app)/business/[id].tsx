@@ -74,7 +74,10 @@ export default function BusinessDetailScreen() {
         items.map(([productId, quantity]) => ({ productId, quantity })),
         dropoff,
       );
-      router.replace({ pathname: "/errand/[id]/confirmed", params: { id: errand.id } });
+      // Home itself now shows the live "finding an envoy" / envoy-found
+      // state for whatever's active — there's no separate confirmation
+      // screen to land on anymore.
+      router.replace("/");
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : "Something went wrong"));
       setPlacing(false);

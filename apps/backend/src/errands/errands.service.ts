@@ -223,7 +223,9 @@ export class ErrandsService {
   findAvailable() {
     return this.prisma.errand.findMany({
       where: { status: "requested", runnerId: null },
-      include: { inputs: true, stops: true },
+      // Only the customer's name, not their phone — a runner shouldn't be
+      // able to call/text someone before actually accepting the job.
+      include: { inputs: true, stops: true, customer: { select: { fullName: true } } },
       orderBy: { createdAt: "asc" },
     });
   }

@@ -53,6 +53,8 @@ export interface AvailableErrand {
   baseSourcingFeeEtb: string;
   distanceFeeEtb: string;
   createdAt: string;
+  // Name only — no phone before the job is actually accepted.
+  customer: { fullName: string | null };
   inputs: ErrandInput[];
   stops: ErrandStop[];
 }

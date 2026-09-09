@@ -48,7 +48,11 @@ export default function RootLayout() {
   return (
     <View style={styles.webBackdrop}>
       <View style={styles.webPhoneFrame}>
-        <StatusBar style="light" />
+        {/* Every screen here has a light background (Home/Jobs/Profile all
+            sit on COLORS.bg) — "light" (white) icon/text style made the
+            system clock, battery, and signal icons render white-on-white,
+            i.e. invisible, which read as "the status bar disappeared." */}
+        <StatusBar style="dark" />
         <SafeAreaProvider>
           <SessionProvider>
             <RootNavigator />
