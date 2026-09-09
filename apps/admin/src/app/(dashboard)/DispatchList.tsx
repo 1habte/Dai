@@ -168,6 +168,12 @@ export function DispatchList({ errands }: { errands: Errand[] }) {
                       <p className="italic text-white/40">Not yet assigned</p>
                     )}
                   </div>
+                  {errand.runner && (
+                    <div>
+                      <p className="text-xs text-white/40">Envoy phone</p>
+                      <p className="text-white/80">{errand.runner.user.phone}</p>
+                    </div>
+                  )}
                   <div>
                     <p className="text-xs text-white/40">Total (est.)</p>
                     <p className="font-semibold text-[var(--color-amber)]">{total.toLocaleString()} ETB</p>
