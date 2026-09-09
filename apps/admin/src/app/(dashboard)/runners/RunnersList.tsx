@@ -260,7 +260,7 @@ export function RunnersList({
                     ) : app.applicationStatus === "approved" ? (
                       <button
                         onClick={() => setConfirming({ id: app.id, action: "reject" })}
-                        className="cursor-pointer rounded-lg border border-white/15 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:border-[var(--color-danger)]/40 hover:bg-[var(--color-danger)]/10 hover:text-[var(--color-danger)]"
+                        className="cursor-pointer rounded-lg bg-[var(--color-danger)] px-3 py-1.5 text-sm font-semibold text-white shadow-sm shadow-[var(--color-danger)]/30 transition-opacity hover:opacity-90"
                       >
                         Revoke
                       </button>
