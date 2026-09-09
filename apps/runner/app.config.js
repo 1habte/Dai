@@ -1,6 +1,6 @@
 module.exports = {
   expo: {
-    name: "RUNNR Runner",
+    name: "RUNNR Pro",
     slug: "runnr-runner",
     version: "1.0.0",
     scheme: "runnrrunner",

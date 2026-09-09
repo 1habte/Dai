@@ -14,7 +14,7 @@ export default function WelcomeScreen() {
     <View style={styles.container}>
       <View style={styles.content}>
         <Image source={require("../assets/runnr_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
-        <Text style={styles.wordmark}>RUNNR Runner</Text>
+        <Text style={styles.wordmark}>RUNNR Pro</Text>
         <Text style={styles.tagline}>Deliver errands around Addis Ababa and get paid for it.</Text>
 
         <View style={styles.featureBar}>
