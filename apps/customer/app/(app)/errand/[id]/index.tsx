@@ -301,7 +301,7 @@ export default function ErrandTrackingScreen() {
                     ? { lat: errand.runner.currentLat, lng: errand.runner.currentLng }
                     : null)
                 }
-                height={200}
+                height={260}
               />
               {(liveRunnerLocation || errand.runner?.currentLat != null) && (
                 <View style={styles.mapCaptionRow}>
@@ -573,11 +573,13 @@ const styles = StyleSheet.create({
     ...SHADOW.card,
   },
   mapCard: {
-    borderRadius: RADIUS.lg,
+    // Full-bleed to the screen edges — a map reads as more useful wider,
+    // and rounded corners against the screen edge would just leave an
+    // odd-looking notch at each side.
+    marginHorizontal: -20,
     overflow: "hidden",
     marginBottom: 14,
     backgroundColor: COLORS.white,
-    ...SHADOW.card,
   },
   mapCaptionRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, padding: 10 },
   mapCaption: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.semibold, textAlign: "center" },

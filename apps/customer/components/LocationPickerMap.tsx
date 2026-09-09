@@ -1,7 +1,8 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
+import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import Mapbox, { Camera, MapView, MarkerView } from "@rnmapbox/maps";
+import Mapbox, { Camera, LineLayer, MapView, MarkerView, ShapeSource } from "@rnmapbox/maps";
 import type { StopKind } from "../lib/errands";
 
 // Used whenever no stop has coordinates yet — keeps the map from opening on
@@ -35,6 +36,52 @@ export function LocationPickerMap({
 
   const boundsPoints = runnerLocation ? [...placed, { lat: runnerLocation.lat, lng: runnerLocation.lng }] : placed;
 
+  // Every value fed to the Camera below is a fresh object/array on every
+  // render (this component re-renders often — a live runner-location update
+  // arrives every few seconds) — without memoizing on the actual numbers,
+  // Mapbox treated each render as a fresh "fly to" command and kept
+  // re-snapping the view, fighting any pinch-zoom or pan the user was mid
+  // gesture on. Same root cause as LocationSearchModal's camera flicker.
+  const boundsKey = boundsPoints.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join("|");
+  const cameraBounds = useMemo(() => {
+    if (boundsPoints.length < 2) return null;
+    return {
+      ne: [Math.max(...boundsPoints.map((s) => s.lng)), Math.max(...boundsPoints.map((s) => s.lat))] as [
+        number,
+        number,
+      ],
+      sw: [Math.min(...boundsPoints.map((s) => s.lng)), Math.min(...boundsPoints.map((s) => s.lat))] as [
+        number,
+        number,
+      ],
+      paddingLeft: 50,
+      paddingRight: 50,
+      paddingTop: 50,
+      paddingBottom: 50,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boundsKey]);
+  const singleCenter = useMemo<[number, number] | null>(
+    () => (boundsPoints.length === 1 ? [boundsPoints[0].lng, boundsPoints[0].lat] : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [boundsKey],
+  );
+
+  // The planned route, in stop order — a straight line between each stop
+  // rather than a real routed path (no routing/directions service wired up
+  // yet), but still gives a real sense of the path instead of scattered pins.
+  const routeGeoJSON = useMemo(() => {
+    if (placed.length < 2) return null;
+    return {
+      type: "Feature" as const,
+      geometry: {
+        type: "LineString" as const,
+        coordinates: placed.map((s) => [s.lng, s.lat]),
+      },
+      properties: {},
+    };
+  }, [placed.map((s) => `${s.lat},${s.lng}`).join("|")]);
+
   return (
     <View style={[styles.container, { height }]}>
       <MapView
@@ -44,23 +91,32 @@ export function LocationPickerMap({
         compassEnabled={false}
         attributionEnabled={false}
         logoEnabled={false}
+        zoomEnabled
+        scrollEnabled
+        pitchEnabled={false}
       >
-        {boundsPoints.length >= 2 ? (
-          <Camera
-            bounds={{
-              ne: [Math.max(...boundsPoints.map((s) => s.lng)), Math.max(...boundsPoints.map((s) => s.lat))],
-              sw: [Math.min(...boundsPoints.map((s) => s.lng)), Math.min(...boundsPoints.map((s) => s.lat))],
-              paddingLeft: 50,
-              paddingRight: 50,
-              paddingTop: 50,
-              paddingBottom: 50,
-            }}
-            animationDuration={500}
-          />
-        ) : boundsPoints.length === 1 ? (
-          <Camera centerCoordinate={[boundsPoints[0].lng, boundsPoints[0].lat]} zoomLevel={14} animationDuration={500} />
+        {cameraBounds ? (
+          <Camera bounds={cameraBounds} animationDuration={500} />
+        ) : singleCenter ? (
+          <Camera centerCoordinate={singleCenter} zoomLevel={14} animationDuration={500} />
         ) : (
           <Camera centerCoordinate={ADDIS_ABABA_CENTER} zoomLevel={11.5} />
+        )}
+
+        {routeGeoJSON && (
+          <ShapeSource id="route" shape={routeGeoJSON}>
+            <LineLayer
+              id="route-line"
+              style={{
+                lineColor: COLORS.navy,
+                lineWidth: 3,
+                lineDasharray: [2, 1.6],
+                lineCap: "round",
+                lineJoin: "round",
+                lineOpacity: 0.6,
+              }}
+            />
+          </ShapeSource>
         )}
 
         {placed.map((stop) => (
@@ -84,7 +140,7 @@ export function LocationPickerMap({
 }
 
 const styles = StyleSheet.create({
-  container: { borderRadius: 16, overflow: "hidden" },
+  container: { overflow: "hidden" },
   map: { flex: 1 },
   pin: {
     width: 28,
