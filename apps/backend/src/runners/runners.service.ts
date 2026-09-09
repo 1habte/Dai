@@ -30,6 +30,13 @@ export class RunnersService {
     return this.prisma.runnerProfile.findUnique({ where: { userId } });
   }
 
+  // Distinct from apply() — an already-approved runner changing their
+  // vehicle shouldn't get bounced back to "pending" review, which apply()'s
+  // upsert always does.
+  updateVehicleType(userId: string, vehicleType: VehicleType) {
+    return this.prisma.runnerProfile.update({ where: { userId }, data: { vehicleType } });
+  }
+
   listApplications(status?: RunnerApplicationStatus) {
     return this.prisma.runnerProfile.findMany({
       where: status ? { applicationStatus: status } : undefined,

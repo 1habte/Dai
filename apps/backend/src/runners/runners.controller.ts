@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import type { AuthUser as SupabaseUser } from "../auth/supabase.service";
-import type { RunnerApplicationStatus } from "@prisma/client";
+import type { RunnerApplicationStatus, VehicleType } from "@prisma/client";
 import { SupabaseAuthGuard } from "../auth/supabase-auth.guard";
 import { RolesGuard } from "../auth/roles.guard";
 import { Roles } from "../auth/roles.decorator";
@@ -21,6 +21,11 @@ export class RunnersController {
   @Get("me")
   me(@CurrentUser() user: SupabaseUser) {
     return this.runnersService.findMine(user.id);
+  }
+
+  @Patch("me/vehicle")
+  updateVehicle(@CurrentUser() user: SupabaseUser, @Body("vehicleType") vehicleType: VehicleType) {
+    return this.runnersService.updateVehicleType(user.id, vehicleType);
   }
 
   @UseGuards(RolesGuard)

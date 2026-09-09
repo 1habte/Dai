@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { PrismaService } from "../prisma/prisma.service";
 import { PricingService } from "../pricing/pricing.service";
 import { NotificationsService } from "../notifications/notifications.service";
+import { TrackingGateway } from "../tracking/tracking.gateway";
 import type { PricingConfig } from "@prisma/client";
 import { CreateErrandDto } from "./dto/create-errand.dto";
 import type { ErrandStatus, ErrandType } from "@prisma/client";
@@ -81,6 +82,7 @@ export class ErrandsService {
     private readonly prisma: PrismaService,
     private readonly pricingService: PricingService,
     private readonly notificationsService: NotificationsService,
+    private readonly trackingGateway: TrackingGateway,
   ) {}
 
   async create(customerId: string, dto: CreateErrandDto) {
@@ -242,7 +244,7 @@ export class ErrandsService {
       },
       include: DETAIL_INCLUDE,
     });
-    this.notifyStatus(updated.customerId, "runner_assigned");
+    this.notifyStatus(updated.id, updated.customerId, "runner_assigned");
     return updated;
   }
 
@@ -252,12 +254,20 @@ export class ErrandsService {
       data: { status, statusEvents: { create: { status } } },
       include: DETAIL_INCLUDE,
     });
-    this.notifyStatus(updated.customerId, status);
+    this.notifyStatus(updated.id, updated.customerId, status);
     return updated;
   }
 
-  /** Fire-and-forget — see NotificationsService.sendToUser. */
-  private notifyStatus(customerId: string, status: ErrandStatus) {
+  /**
+   * Fire-and-forget on both counts — a push notification (see
+   * NotificationsService.sendToUser) and a live socket event to whoever's
+   * already joined this errand's room (the customer's tracking screen,
+   * joined the moment it opens) so status changes — an envoy accepting in
+   * particular — show up immediately instead of only on the next manual
+   * refresh.
+   */
+  private notifyStatus(errandId: string, customerId: string, status: ErrandStatus) {
+    this.trackingGateway.broadcastStatus({ errandId, status, timestamp: new Date().toISOString() });
     const body = STATUS_NOTIFICATION_TEXT[status];
     if (!body) return;
     void this.notificationsService.sendToUser(customerId, { title: "RUNNR", body });
