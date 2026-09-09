@@ -21,6 +21,14 @@ const PRESETS: { key: RangeKey; label: string }[] = [
 // Midnight local time, not "24 hours ago" — so "Today" actually means
 // today's calendar date rather than a rolling window that excludes an
 // errand placed first thing this morning.
+// YYYY-MM-DD in local time (not toISOString, which shifts to UTC and can
+// land on the wrong day) — used as the date <input>'s max, since this
+// dashboard only ever looks at what already happened, never the future.
+function todayStr(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 function rangeStart(key: RangeKey): Date | null {
   const now = new Date();
   if (key === "today") return new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -193,6 +201,7 @@ export function DispatchDashboardClient({
                       <input
                         type="date"
                         value={draftFrom}
+                        max={draftTo || todayStr()}
                         onChange={(e) => setDraftFrom(e.target.value)}
                         className="mt-1 w-full rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-sm text-white [color-scheme:dark]"
                       />
@@ -202,6 +211,8 @@ export function DispatchDashboardClient({
                       <input
                         type="date"
                         value={draftTo}
+                        min={draftFrom || undefined}
+                        max={todayStr()}
                         onChange={(e) => setDraftTo(e.target.value)}
                         className="mt-1 w-full rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-sm text-white [color-scheme:dark]"
                       />
