@@ -2,7 +2,7 @@ import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { useCallback, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import {
   SavedAddress,
   createAddress,
@@ -126,6 +126,7 @@ export default function AddressBookScreen() {
     try {
       await setPrimaryAddress(address.id);
       setAddresses((prev) => prev.map((a) => ({ ...a, isPrimary: a.id === address.id })));
+      router.replace("/");
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not update your primary address"));
     } finally {

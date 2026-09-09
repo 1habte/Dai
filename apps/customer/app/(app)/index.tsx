@@ -32,15 +32,11 @@ function useFadeIn(delay: number) {
 
 const HERO_SLIDES: HeroSlide[] = [
   {
-    icon: "flash-outline",
     headline: "We find it.\nWe buy it.\nWe deliver it.",
-    ctaLabel: "Order Now",
     onPress: () => router.push({ pathname: "/new-errand", params: { pillar: "find" } }),
   },
   {
-    icon: "sparkles-outline",
     headline: "Shoes need polishing?\nWe'll handle it.",
-    ctaLabel: "Get Started",
     onPress: () =>
       router.push({
         pathname: "/new-errand",
@@ -48,9 +44,7 @@ const HERO_SLIDES: HeroSlide[] = [
       }),
   },
   {
-    icon: "basket-outline",
     headline: "Need groceries or\nmedicine fast?",
-    ctaLabel: "Order Now",
     onPress: () => router.push({ pathname: "/new-errand", params: { pillar: "find" } }),
   },
 ];

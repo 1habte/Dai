@@ -10,14 +10,10 @@ import {
   Text,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-
 const AUTO_ADVANCE_MS = 4500;
 
 export interface HeroSlide {
-  icon: keyof typeof Ionicons.glyphMap;
   headline: string;
-  ctaLabel: string;
   onPress: () => void;
 }
 
@@ -56,25 +52,19 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
           scrollEventThrottle={16}
         >
           {slides.map((slide, i) => (
-            <ImageBackground
-              key={i}
-              source={require("../assets/runner_holding_a_box.jpg")}
-              style={[styles.slide, { width: cardWidth }]}
-              imageStyle={styles.slideImage}
-              resizeMode="cover"
-            >
-              <View style={styles.overlay} />
-              <View style={styles.content}>
-                <View style={styles.iconBadge}>
-                  <Ionicons name={slide.icon} size={20} color={COLORS.amber} />
+            <Pressable key={i} onPress={slide.onPress}>
+              <ImageBackground
+                source={require("../assets/runner_holding_a_box.jpg")}
+                style={[styles.slide, { width: cardWidth }]}
+                imageStyle={styles.slideImage}
+                resizeMode="cover"
+              >
+                <View style={styles.overlay} />
+                <View style={styles.content}>
+                  <Text style={styles.headline}>{slide.headline}</Text>
                 </View>
-                <Text style={styles.headline}>{slide.headline}</Text>
-                <Pressable style={styles.button} onPress={slide.onPress}>
-                  <Text style={styles.buttonText}>{slide.ctaLabel}</Text>
-                  <Ionicons name="arrow-forward" size={14} color={COLORS.navy} />
-                </Pressable>
-              </View>
-            </ImageBackground>
+              </ImageBackground>
+            </Pressable>
           ))}
         </ScrollView>
       )}
@@ -112,27 +102,7 @@ const styles = StyleSheet.create({
     padding: 22,
     maxWidth: "62%",
   },
-  iconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-  headline: { color: COLORS.white, fontSize: 18, fontFamily: FONT.bold, lineHeight: 25, marginBottom: 16 },
-  button: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: COLORS.amber,
-    borderRadius: 999,
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-  },
-  buttonText: { color: COLORS.navy, fontSize: 12, fontFamily: FONT.bold },
+  headline: { color: COLORS.white, fontSize: 18, fontFamily: FONT.bold, lineHeight: 25 },
   dots: { flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 10, marginBottom: 12 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#D8DCE1" },
   dotActive: { backgroundColor: COLORS.amber, width: 16 },

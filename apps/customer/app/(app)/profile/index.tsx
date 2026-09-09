@@ -1,13 +1,12 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { useState } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Linking } from "react-native";
 import { BottomNav } from "../../../components/BottomNav";
 import { TabHeader } from "../../../components/TabHeader";
 import { ConfirmModal } from "../../../components/ConfirmModal";
-import { useFadeIn } from "../../../hooks/useFadeIn";
 import { useSession } from "../../../context/session";
 
 const BUSINESS_APP_URL = process.env.EXPO_PUBLIC_BUSINESS_APP_URL ?? "http://localhost:3002";
@@ -37,13 +36,12 @@ function MenuItem({
 export default function ProfileScreen() {
   const { profile, signOut } = useSession();
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
-  const bodyAnim = useFadeIn(80);
 
   return (
     <View style={styles.container}>
       <TabHeader title="Profile" />
 
-      <Animated.View style={[styles.body, bodyAnim]}>
+      <View style={styles.body}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{profile?.fullName?.[0]?.toUpperCase() ?? "?"}</Text>
         </View>
@@ -83,7 +81,7 @@ export default function ProfileScreen() {
           <Ionicons name="log-out-outline" size={18} color={COLORS.red} />
           <Text style={styles.signOutText}>Sign Out</Text>
         </Pressable>
-      </Animated.View>
+      </View>
 
       <BottomNav active="profile" />
 
