@@ -139,7 +139,11 @@ export function Sidebar({ phone, fullName }: { phone: string; fullName: string }
           <Image src="/dai_mark_red.png" alt="Dai" width={140} height={53} className="relative z-10" />
         </Link>
 
-        <nav className="flex flex-1 flex-col gap-3 px-3 py-4">
+        {/* min-h-0 is load-bearing here — without it a flex child won't
+            shrink below its content's natural height, so overflow-y-auto
+            would never actually kick in and the Sign Out button below could
+            get pushed off-screen with no way to reach it. */}
+        <nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-4">
           {NAV_ITEMS.map((item) => {
             const active = pathname === item.href;
             return (
