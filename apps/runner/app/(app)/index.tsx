@@ -1,5 +1,5 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
-import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import * as Notifications from "expo-notifications";
@@ -27,92 +27,21 @@ const STOP_TYPE_LABELS: Record<StopType, string> = {
   service_location: "Service location",
 };
 
-// A big, tappable pill instead of a native Switch — the same "slide to go
-// online" treatment Yango/Uber's driver apps use, since a driver toggling
-// this dozens of times a day deserves a more deliberate, satisfying target
-// than a small system switch buried in a card.
-const THUMB_SIZE = 52;
-const TOGGLE_PADDING = 6;
-const TAP_THRESHOLD = 6;
-
-// A real drag, not just a tap-triggered animation — swipe the thumb across
-// like answering a call, and it tracks your finger the whole way instead of
-// only reacting once you lift it. Release past the midpoint (or a plain tap,
-// which counts as toggling from wherever it already is) commits the new
-// state; anything else springs back to where it started.
+// A short, tap-only pill that sits beside the "Hi, X" header title — a
+// separate full-width drag pill read as a whole extra chunk of UI on a
+// screen that's already a full-bleed map; this is meant to be glanced at
+// and flicked, not deliberately swiped.
 function OnlineToggle({ isOnline, onToggle }: { isOnline: boolean; onToggle: (next: boolean) => void }) {
-  const [trackWidth, setTrackWidth] = useState(0);
-  const anim = useRef(new Animated.Value(isOnline ? 1 : 0)).current;
-  const dragProgress = useRef(isOnline ? 1 : 0);
-  const dragging = useRef(false);
-  const maxTravel = Math.max(1, trackWidth - THUMB_SIZE - TOGGLE_PADDING * 2);
-
-  useEffect(() => {
-    if (dragging.current) return;
-    dragProgress.current = isOnline ? 1 : 0;
-    Animated.spring(anim, { toValue: isOnline ? 1 : 0, useNativeDriver: false, speed: 16, bounciness: 6 }).start();
-  }, [isOnline, anim]);
-
-  // Deliberately NOT memoized in a ref — PanResponder.create is cheap, and a
-  // ref's initial value is only ever evaluated once, which would freeze
-  // these handlers' closures on the very first isOnline/maxTravel instead of
-  // tracking whichever render most recently ran.
-  const panResponder = PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponder: () => true,
-    onPanResponderGrant: () => {
-      dragging.current = true;
-    },
-    onPanResponderMove: (_evt, gesture) => {
-      const start = isOnline ? 1 : 0;
-      const next = Math.max(0, Math.min(1, start + gesture.dx / maxTravel));
-      dragProgress.current = next;
-      anim.setValue(next);
-    },
-    onPanResponderRelease: (_evt, gesture) => {
-      dragging.current = false;
-      const shouldBeOnline = Math.abs(gesture.dx) < TAP_THRESHOLD ? !isOnline : dragProgress.current > 0.5;
-      Animated.spring(anim, { toValue: shouldBeOnline ? 1 : 0, useNativeDriver: false, speed: 16, bounciness: 6 }).start();
-      if (shouldBeOnline !== isOnline) onToggle(shouldBeOnline);
-    },
-    onPanResponderTerminate: () => {
-      dragging.current = false;
-      Animated.spring(anim, { toValue: isOnline ? 1 : 0, useNativeDriver: false, speed: 16, bounciness: 6 }).start();
-    },
-  });
-
-  const thumbTranslate = anim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [TOGGLE_PADDING, Math.max(TOGGLE_PADDING, trackWidth - THUMB_SIZE - TOGGLE_PADDING)],
-  });
-  const trackColor = anim.interpolate({ inputRange: [0, 1], outputRange: ["#D8DEE6", COLORS.green] });
-
   return (
-    <View onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}>
-      <Animated.View style={[styles.toggleTrack, { backgroundColor: trackColor }]} {...panResponder.panHandlers}>
-        <Animated.Text
-          style={[
-            styles.toggleLabel,
-            styles.toggleLabelOffline,
-            { opacity: anim.interpolate({ inputRange: [0, 0.4], outputRange: [1, 0], extrapolate: "clamp" }) },
-          ]}
-        >
-          Go Online
-        </Animated.Text>
-        <Animated.Text
-          style={[
-            styles.toggleLabel,
-            styles.toggleLabelOnline,
-            { opacity: anim.interpolate({ inputRange: [0.6, 1], outputRange: [0, 1], extrapolate: "clamp" }) },
-          ]}
-        >
-          You're Online
-        </Animated.Text>
-        <Animated.View style={[styles.toggleThumb, { transform: [{ translateX: thumbTranslate }] }]}>
-          <Ionicons name={isOnline ? "flash" : "flash-outline"} size={22} color={isOnline ? COLORS.green : COLORS.slate} />
-        </Animated.View>
-      </Animated.View>
-    </View>
+    <Pressable
+      onPress={() => onToggle(!isOnline)}
+      style={[styles.toggleCompact, isOnline ? styles.toggleCompactOn : styles.toggleCompactOff]}
+    >
+      <View style={[styles.toggleDot, { backgroundColor: isOnline ? COLORS.white : COLORS.slate }]} />
+      <Text style={[styles.toggleCompactText, isOnline && styles.toggleCompactTextOn]}>
+        {isOnline ? "Online" : "Offline"}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -252,13 +181,14 @@ export default function RunnerHomeScreen() {
         <RunnerMap myLocation={myLocation} />
 
         <View style={[styles.headerOverlay, { top: 16 + insets.top }]}>
-          <Image source={require("../../assets/dai_cap_red.png")} style={styles.brandMark} resizeMode="contain" />
-          <Text style={styles.title}>{profile?.fullName ? `Hi, ${profile.fullName.split(" ")[0]}` : "Home"}</Text>
+          <View style={styles.headerLeft}>
+            <Image source={require("../../assets/dai_cap_red.png")} style={styles.brandMark} resizeMode="contain" />
+            <Text style={styles.title}>{profile?.fullName ? `Hi, ${profile.fullName.split(" ")[0]}` : "Home"}</Text>
+          </View>
+          <OnlineToggle isOnline={isOnline} onToggle={toggle} />
         </View>
 
         <View style={styles.bottomOverlay}>
-          <OnlineToggle isOnline={isOnline} onToggle={toggle} />
-
           {toggleError && <Text style={styles.errorText}>{toggleError}</Text>}
           {locationPermissionDenied && (
             <Text style={styles.errorText}>
@@ -350,12 +280,16 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 20,
     right: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     backgroundColor: COLORS.white,
     borderRadius: RADIUS.lg,
     paddingVertical: 12,
     paddingHorizontal: 16,
     ...SHADOW.heavy,
   },
+  headerLeft: { flexShrink: 1 },
   brandMark: { width: 34, height: 22, marginBottom: 4 },
   eyebrow: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.bold, letterSpacing: 1 },
   title: { color: COLORS.navy, fontSize: 20, fontFamily: FONT.extrabold },
@@ -366,26 +300,20 @@ const styles = StyleSheet.create({
     bottom: 20,
     gap: 16,
   },
-  toggleTrack: {
-    height: 64,
-    borderRadius: 32,
-    justifyContent: "center",
-    overflow: "hidden",
-    ...SHADOW.card,
-  },
-  toggleLabel: { position: "absolute", fontSize: 15, fontFamily: FONT.extrabold, color: COLORS.navy },
-  toggleLabelOffline: { right: 24 },
-  toggleLabelOnline: { left: 24, color: COLORS.white },
-  toggleThumb: {
-    position: "absolute",
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: COLORS.white,
+  toggleCompact: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    ...SHADOW.card,
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.pill,
+    flexShrink: 0,
   },
+  toggleCompactOn: { backgroundColor: COLORS.green },
+  toggleCompactOff: { backgroundColor: "#E7EAEE" },
+  toggleDot: { width: 8, height: 8, borderRadius: 4 },
+  toggleCompactText: { fontSize: 13, fontFamily: FONT.bold, color: COLORS.slate },
+  toggleCompactTextOn: { color: COLORS.white },
   errorText: { color: COLORS.red, fontSize: 13, textAlign: "center" },
   activeJobCard: {
     flexDirection: "row",

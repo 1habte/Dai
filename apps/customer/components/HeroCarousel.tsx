@@ -54,7 +54,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
           {slides.map((slide, i) => (
             <Pressable key={i} onPress={slide.onPress}>
               <ImageBackground
-                source={require("../assets/runner_holding_a_box.jpg")}
+                source={require("../assets/runner_holding_a_box.png")}
                 style={[styles.slide, { width: cardWidth }]}
                 imageStyle={styles.slideImage}
                 resizeMode="cover"
