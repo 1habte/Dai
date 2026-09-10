@@ -40,7 +40,9 @@ if (Platform.OS === "android") {
   });
 }
 
-const MIN_BOOT_MS = 2000;
+// Cut from 2s to 900ms per explicit direction to feel faster — still enough
+// for the brand mark to register as a beat, not just a flash.
+const MIN_BOOT_MS = 900;
 
 export default function RootLayout() {
   useEffect(() => {

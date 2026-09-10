@@ -53,9 +53,10 @@ if (Platform.OS === "android") {
 // the splash up until whichever finishes last: if the backend responds fast,
 // this timer is what's actually being waited on (mark alone, wordmark +
 // tagline write in, brief hold); if the backend is slow, this floor is a
-// no-op and BootSplash just stays up until the real fetch resolves. Set to a
-// full 2s per explicit direction — the previous 1s read as too abrupt.
-const MIN_BOOT_MS = 2000;
+// no-op and BootSplash just stays up until the real fetch resolves. Cut from
+// 2s to 900ms per explicit direction to feel faster — still enough for the
+// brand mark to register as a beat, not just a flash.
+const MIN_BOOT_MS = 900;
 const RESET_TO_HOME_AFTER_MS = 5 * 60 * 1000;
 
 export default function RootLayout() {
