@@ -19,7 +19,6 @@ import { DataLoadingScreen } from "../components/DataLoadingScreen";
 import { ConnectionErrorScreen } from "../components/ConnectionErrorScreen";
 
 SplashScreen.preventAutoHideAsync();
-Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? "");
 
 // Unlike the customer app, a runner is expected to have this app open and
 // waiting — a new job alert needs its sound even in the foreground, not
@@ -40,13 +39,19 @@ if (Platform.OS === "android") {
   });
 }
 
-// Cut from 2s to 900ms per explicit direction to feel faster — still enough
-// for the brand mark to register as a beat, not just a flash.
-const MIN_BOOT_MS = 900;
+// Kept at a full 2s per explicit direction — "faster" meant cold-start
+// latency before anything paints, not how long the splash itself stays up
+// once it does.
+const MIN_BOOT_MS = 2000;
 
 export default function RootLayout() {
   useEffect(() => {
     SplashScreen.hideAsync();
+    // Moved out of module scope — a synchronous native bridge call there ran
+    // before the first render, blocking BootSplash from painting that beat
+    // sooner. Nothing needs the Mapbox token set before the map screens
+    // that actually use it mount.
+    Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? "");
   }, []);
 
   return (

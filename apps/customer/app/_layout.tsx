@@ -20,8 +20,6 @@ import { BootSplash } from "../components/BootSplash";
 import { HomeSkeleton } from "../components/HomeSkeleton";
 import { ConnectionErrorScreen } from "../components/ConnectionErrorScreen";
 
-Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? "");
-
 // The native splash can only safely show the mark (see splash.png / app.json)
 // — Android's splash rendering silently crops anything wider, regardless of
 // resizeMode. Hide it as soon as JS mounts and hand off to <BootSplash>,
@@ -53,15 +51,21 @@ if (Platform.OS === "android") {
 // the splash up until whichever finishes last: if the backend responds fast,
 // this timer is what's actually being waited on (mark alone, wordmark +
 // tagline write in, brief hold); if the backend is slow, this floor is a
-// no-op and BootSplash just stays up until the real fetch resolves. Cut from
-// 2s to 900ms per explicit direction to feel faster — still enough for the
-// brand mark to register as a beat, not just a flash.
-const MIN_BOOT_MS = 900;
+// no-op and BootSplash just stays up until the real fetch resolves. Kept at
+// a full 2s per explicit direction — "faster" meant cold-start latency
+// before anything paints, not how long the splash itself stays up once it
+// does.
+const MIN_BOOT_MS = 2000;
 const RESET_TO_HOME_AFTER_MS = 5 * 60 * 1000;
 
 export default function RootLayout() {
   useEffect(() => {
     SplashScreen.hideAsync();
+    // Moved out of module scope — a synchronous native bridge call there ran
+    // before the first render, blocking BootSplash from painting that beat
+    // sooner. Nothing needs the Mapbox token set before the map screens
+    // that actually use it mount.
+    Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? "");
   }, []);
 
   return (
