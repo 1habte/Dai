@@ -58,11 +58,16 @@ module.exports = {
           // envelope and crops whatever doesn't fit, regardless of
           // resizeMode — this wide "Dai Pro" lockup comes out visibly cut
           // off there. iOS has no such constraint and renders it correctly,
-          // so only Android drops the image here; it shows background
-          // color for the instant before JS mounts and BootSplash paints
-          // the real lockup uncropped.
+          // so only Android gets the square app icon instead here;
+          // BootSplash still shows the full lockup the instant JS mounts.
+          // (Omitting the image outright isn't an option either — the
+          // plugin's Android styles generator unconditionally references
+          // the generated drawable, so a missing one fails the release
+          // build at processReleaseResources with "resource drawable/
+          // splashscreen_logo not found".)
           android: {
-            image: null,
+            image: "./assets/icon.png",
+            imageWidth: 160,
           },
         },
       ],
