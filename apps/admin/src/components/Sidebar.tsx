@@ -133,7 +133,10 @@ export function Sidebar({ phone, fullName }: { phone: string; fullName: string }
           onClick={() => setOpen(false)}
           className="relative flex items-center gap-3 border-b border-white/5 px-6 py-6 transition-opacity hover:opacity-80"
         >
-          <Image src="/dai_mark_red.png" alt="Dai" width={48} height={48} className="relative z-10" />
+          {/* The mark's native aspect ratio is ~2.6:1 (a cap + speed lines,
+              wider than tall) — forcing it into a square box squashed it
+              into an illegibly thin sliver. */}
+          <Image src="/dai_mark_red.png" alt="Dai" width={140} height={53} className="relative z-10" />
         </Link>
 
         <nav className="flex flex-1 flex-col gap-3 px-3 py-4">
