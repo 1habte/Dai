@@ -80,6 +80,12 @@ export function LocationSearchModal({
   const zoomRef = useRef(16);
   const [resolving, setResolving] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Panning quickly fires onMapSettled several times before the earlier
+  // geocode calls resolve — without tracking which is newest, a slow
+  // response for an earlier pin position could land after a faster one for
+  // the current position and overwrite it, showing an address for
+  // somewhere the pin isn't on anymore.
+  const geocodeRequestRef = useRef(0);
 
   // A plain `[cameraCenter.lng, cameraCenter.lat]` literal is a brand-new
   // array on every render — Mapbox's Camera doesn't do a value-equality
@@ -151,13 +157,15 @@ export function LocationSearchModal({
   // source of the map re-settling/flickering, on top of the Camera-array
   // issue fixed above.
   const onMapSettled = useCallback(async (lat: number, lng: number) => {
+    const requestId = ++geocodeRequestRef.current;
     setCenter((prev) => (prev ? { ...prev, lat, lng } : { lat, lng, label: "" }));
     setResolving(true);
     try {
       const loc = await reverseGeocode(lat, lng);
+      if (geocodeRequestRef.current !== requestId) return;
       setCenter({ lat, lng, label: loc.label });
     } finally {
-      setResolving(false);
+      if (geocodeRequestRef.current === requestId) setResolving(false);
     }
   }, []);
 

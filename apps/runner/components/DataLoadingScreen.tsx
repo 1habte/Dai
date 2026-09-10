@@ -1,13 +1,15 @@
 import { COLORS } from "../lib/theme";
-import { StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import { LoadingDots } from "./LoadingDots";
 
-// Shown after the brand splash finishes but the session/profile fetch is
-// still in flight (a cold backend instance can take up to ~50s) — a plain
-// centered loader instead of piling a second loading state onto the splash.
+// The one loading screen shown for every gap after the boot splash — session
+// bootstrap, profile fetch, runner-profile fetch — so there's a single
+// consistent "the app is starting up" moment instead of a plain generic
+// loader flashing in before this one takes over.
 export function DataLoadingScreen() {
   return (
     <View style={styles.container}>
+      <Image source={require("../assets/dai_mark_red.png")} style={styles.mark} resizeMode="contain" />
       <LoadingDots />
     </View>
   );
@@ -16,10 +18,10 @@ export function DataLoadingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    // Was the customer app's cream — a leftover from copying that
-    // component over, not this app's own background.
     backgroundColor: COLORS.bg,
     alignItems: "center",
     justifyContent: "center",
+    gap: 20,
   },
+  mark: { width: 74, height: 32 },
 });

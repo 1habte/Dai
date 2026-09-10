@@ -37,7 +37,7 @@ function OnlineToggle({ isOnline, onToggle }: { isOnline: boolean; onToggle: (ne
       onPress={() => onToggle(!isOnline)}
       style={[styles.toggleCompact, isOnline ? styles.toggleCompactOn : styles.toggleCompactOff]}
     >
-      <View style={[styles.toggleDot, { backgroundColor: isOnline ? COLORS.white : COLORS.slate }]} />
+      <Ionicons name={isOnline ? "flash" : "flash-outline"} size={18} color={isOnline ? COLORS.white : COLORS.slate} />
       <Text style={[styles.toggleCompactText, isOnline && styles.toggleCompactTextOn]}>
         {isOnline ? "Online" : "Offline"}
       </Text>
@@ -301,18 +301,17 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   toggleCompact: {
-    flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    justifyContent: "center",
+    gap: 2,
     paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: RADIUS.pill,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.md,
     flexShrink: 0,
   },
   toggleCompactOn: { backgroundColor: COLORS.green },
   toggleCompactOff: { backgroundColor: "#E7EAEE" },
-  toggleDot: { width: 8, height: 8, borderRadius: 4 },
-  toggleCompactText: { fontSize: 13, fontFamily: FONT.bold, color: COLORS.slate },
+  toggleCompactText: { fontSize: 11, fontFamily: FONT.bold, color: COLORS.slate },
   toggleCompactTextOn: { color: COLORS.white },
   errorText: { color: COLORS.red, fontSize: 13, textAlign: "center" },
   activeJobCard: {
