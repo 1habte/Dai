@@ -17,7 +17,7 @@ import {
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionProvider, useSession } from "../context/session";
 import { BootSplash } from "../components/BootSplash";
-import { DataLoadingScreen } from "../components/DataLoadingScreen";
+import { HomeSkeleton } from "../components/HomeSkeleton";
 import { ConnectionErrorScreen } from "../components/ConnectionErrorScreen";
 
 Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? "");
@@ -152,18 +152,20 @@ function RootNavigator() {
 
   // The brand splash plays for a fixed, unchanging duration (minBootPassed +
   // fonts) regardless of how the data fetch is going; once that's done, a
-  // still-loading data fetch gets its own plain centered loader instead of
-  // stacking a second loading indicator onto the splash itself.
+  // still-loading data fetch goes straight into Home's own shimmering
+  // skeleton instead of a separate plain spinner screen first — that used to
+  // read as three stacked loading stages (splash, spinner, skeleton) for
+  // what's really one continuous wait.
   const brandRevealDone = minBootPassed && fontsLoaded;
 
   if (!brandRevealDone) return <BootSplash />;
-  if (isLoading) return <DataLoadingScreen />;
+  if (isLoading) return <HomeSkeleton />;
 
   // A returning user (one who already has a name saved) signing in fresh —
   // `profile` is still null for the brief moment between the session
   // appearing and the profile actually loading. Without this, that gap read
   // as "no profile yet," briefly flashing complete-profile before Home.
-  if (session && !profile && isFetchingProfile) return <DataLoadingScreen />;
+  if (session && !profile && isFetchingProfile) return <HomeSkeleton />;
 
   // A real, signed-in session whose profile we couldn't confirm after
   // retrying — never guess this means "no name saved yet" (that used to

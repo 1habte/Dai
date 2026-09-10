@@ -3,10 +3,10 @@ import { useState } from "react";
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import { useSession } from "../../context/session";
 import { useRunnerProfile } from "../../context/runnerProfile";
-import { BottomNav } from "../../components/BottomNav";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { LoadingDots } from "../../components/LoadingDots";
 import { updateVehicleType, type VehicleType } from "../../lib/runners";
@@ -30,6 +30,7 @@ const VEHICLE_ICONS: Record<VehicleType, keyof typeof Ionicons.glyphMap> = {
 const VEHICLES: VehicleType[] = ["motorbike", "bicycle", "on_foot", "car"];
 
 export default function RunnerProfileScreen() {
+  const insets = useSafeAreaInsets();
   const { profile, refreshProfile, signOut } = useSession();
   const { runner, refresh } = useRunnerProfile();
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
@@ -85,7 +86,10 @@ export default function RunnerProfileScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.banner}>
+      <View style={[styles.banner, { paddingTop: 16 + insets.top }]}>
+        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.backButton}>
+          <Ionicons name="chevron-back" size={22} color={COLORS.white} />
+        </Pressable>
         <Text style={styles.title}>Profile</Text>
       </View>
 
@@ -128,6 +132,14 @@ export default function RunnerProfileScreen() {
         </View>
 
         <View style={styles.menu}>
+          <Pressable style={styles.menuItem} onPress={() => router.push("/jobs")}>
+            <View style={styles.menuIconWrap}>
+              <Ionicons name="briefcase-outline" size={18} color={COLORS.navy} />
+            </View>
+            <Text style={styles.menuLabel}>Jobs</Text>
+            <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
+          </Pressable>
+
           <Pressable style={styles.menuItem} onPress={() => router.push("/earnings" as never)}>
             <View style={styles.menuIconWrap}>
               <Ionicons name="cash-outline" size={18} color={COLORS.navy} />
@@ -166,8 +178,6 @@ export default function RunnerProfileScreen() {
           <Text style={styles.signOutText}>Sign Out</Text>
         </Pressable>
       </ScrollView>
-
-      <BottomNav active="profile" />
 
       <ConfirmModal
         visible={confirmingSignOut}
@@ -233,6 +243,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
   },
+  backButton: { marginBottom: 12 },
   title: { color: COLORS.white, fontSize: 22, fontFamily: FONT.extrabold },
   scrollArea: { flex: 1 },
   body: { paddingHorizontal: 20, alignItems: "center", paddingBottom: 32 },

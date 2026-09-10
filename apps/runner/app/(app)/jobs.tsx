@@ -27,12 +27,12 @@ import {
   type AvailableErrand,
   type ErrandStatus,
 } from "../../lib/errands";
-import { BottomNav } from "../../components/BottomNav";
 import { LoadingDots } from "../../components/LoadingDots";
 import { EmptyState } from "../../components/EmptyState";
 import { RunnerMap } from "../../components/RunnerMap";
 import { useRunnerProfile } from "../../context/runnerProfile";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const ACTIVE_MAP_HEIGHT = 280;
 
@@ -100,6 +100,7 @@ function navigateTo(lat: number, lng: number) {
 }
 
 export default function JobsScreen() {
+  const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<ActiveErrand | null>(null);
@@ -139,13 +140,13 @@ export default function JobsScreen() {
 
   return (
     <View style={styles.container}>
-      {/* BottomNav is deliberately OUTSIDE this — wrapping it too made
-          Android's keyboard-avoidance shrink the tab bar's position along
-          with the content, pushing it up to sit awkwardly just above the
-          keyboard instead of staying put while the keyboard covers it. */}
       <KeyboardAvoidingView style={styles.flexOne} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: 16 + insets.top }]}>
+        <Pressable onPress={() => router.back()} hitSlop={10}>
+          <Ionicons name="chevron-back" size={22} color={COLORS.navy} />
+        </Pressable>
         <Text style={styles.title}>{active ? "Active Job" : "Available Jobs"}</Text>
+        <View style={{ width: 22 }} />
       </View>
 
       {loading ? (
@@ -207,8 +208,6 @@ export default function JobsScreen() {
         />
       )}
       </KeyboardAvoidingView>
-
-      <BottomNav active="jobs" />
     </View>
   );
 }
@@ -437,8 +436,17 @@ function StopCard({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   flexOne: { flex: 1 },
-  header: { paddingTop: 60, paddingHorizontal: 20, paddingBottom: 16 },
-  title: { color: COLORS.navy, fontSize: 24, fontFamily: FONT.extrabold },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    backgroundColor: COLORS.white,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  title: { color: COLORS.navy, fontSize: 17, fontFamily: FONT.bold },
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   errorText: { color: COLORS.red, fontSize: 13, textAlign: "center", padding: 20 },
   list: { padding: 20, paddingTop: 0, gap: 12, flexGrow: 1 },

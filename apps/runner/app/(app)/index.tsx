@@ -3,7 +3,6 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-nat
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import * as Notifications from "expo-notifications";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useFocusEffect } from "expo-router";
 import { useSession } from "../../context/session";
 import { useRunnerProfile } from "../../context/runnerProfile";
@@ -17,7 +16,6 @@ import {
   type StopType,
 } from "../../lib/errands";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BottomNav } from "../../components/BottomNav";
 import { LoadingDots } from "../../components/LoadingDots";
 import { RunnerMap } from "../../components/RunnerMap";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
@@ -34,7 +32,6 @@ const STOP_TYPE_ICONS: Record<StopType, keyof typeof Ionicons.glyphMap> = {
   service_location: "briefcase-outline",
 };
 
-const AUTO_ACCEPT_STORAGE_KEY = "dai:runner:auto-accept";
 const POLL_MS = 8000;
 
 const TYPE_LABELS: Record<string, string> = {
@@ -81,26 +78,10 @@ export default function RunnerHomeScreen() {
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
   const [acting, setActing] = useState<"accept" | "reject" | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
-  // Persisted locally — skips the manual Accept tap entirely and takes the
-  // next offer the instant it appears. Purely a client-side convenience
-  // (see accept-on-arrival effect below); there's nothing to sync with the
-  // backend since it never changes what "available" means for anyone else.
-  const [autoAccept, setAutoAccept] = useState(false);
   // Tracks what's already been seen so a fresh poll only alerts on genuinely
   // NEW jobs, not the same ones still sitting there — null until the first
   // poll resolves, so that first read never itself counts as "new".
   const knownJobIds = useRef<Set<string> | null>(null);
-
-  useEffect(() => {
-    AsyncStorage.getItem(AUTO_ACCEPT_STORAGE_KEY).then((v) => {
-      if (v != null) setAutoAccept(v === "1");
-    });
-  }, []);
-
-  function toggleAutoAccept(next: boolean) {
-    setAutoAccept(next);
-    AsyncStorage.setItem(AUTO_ACCEPT_STORAGE_KEY, next ? "1" : "0");
-  }
 
   useEffect(() => {
     if (runner) setIsOnline(runner.isOnline);
@@ -194,34 +175,27 @@ export default function RunnerHomeScreen() {
     setDismissedIds((prev) => new Set(prev).add(featured.id));
   }
 
-  // Fires the instant a fresh offer lands while auto-accept is on — no
-  // offer screen shown at all, matching how a manual tap would behave, just
-  // without the tap.
-  useEffect(() => {
-    if (autoAccept && featured && acting === null) {
-      accept();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoAccept, featured?.id]);
-
   if (!runner) return null;
 
   const sortedStops = featured ? [...featured.stops].sort((a, b) => a.order - b.order) : [];
 
   return (
     <View style={styles.container}>
-      <View style={styles.mapArea}>
-        <RunnerMap myLocation={myLocation} statusLabel={isOnline ? "You're Active" : undefined} />
+      <View style={[styles.header, { paddingTop: 12 + insets.top }]}>
+        <Pressable onPress={() => router.push("/profile")} hitSlop={10}>
+          <Ionicons name="menu" size={24} color={COLORS.navy} />
+        </Pressable>
+        <Text style={styles.title}>{profile?.fullName ? `Hi, ${profile.fullName.split(" ")[0]}` : "Home"}</Text>
+        <Switch
+          value={isOnline}
+          onValueChange={toggle}
+          trackColor={{ false: "#D8DCE1", true: COLORS.green }}
+          thumbColor={COLORS.white}
+        />
+      </View>
 
-        <View style={[styles.topRow, { top: 16 + insets.top }]}>
-          <Text style={styles.title}>{profile?.fullName ? `Hi, ${profile.fullName.split(" ")[0]}` : "Home"}</Text>
-          <Switch
-            value={isOnline}
-            onValueChange={toggle}
-            trackColor={{ false: "#D8DCE1", true: COLORS.green }}
-            thumbColor={COLORS.white}
-          />
-        </View>
+      <View style={styles.mapArea}>
+        <RunnerMap myLocation={myLocation} />
 
         <View style={styles.bottomOverlay}>
           {toggleError && <Text style={styles.errorText}>{toggleError}</Text>}
@@ -246,29 +220,7 @@ export default function RunnerHomeScreen() {
         </View>
       </View>
 
-      {isOnline && !activeErrand && (
-        <View style={[styles.dockedPanel, { paddingBottom: 12 + insets.bottom }]}>
-          <View style={styles.dockedRow}>
-            <View style={styles.dockedIconWrap}>
-              <Ionicons name="flash" size={16} color={COLORS.amber} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.dockedLabel}>Auto-accept jobs</Text>
-              <Text style={styles.dockedSub}>New offers are accepted for you automatically</Text>
-            </View>
-            <Switch
-              value={autoAccept}
-              onValueChange={toggleAutoAccept}
-              trackColor={{ false: "#D8DCE1", true: COLORS.green }}
-              thumbColor={COLORS.white}
-            />
-          </View>
-        </View>
-      )}
-
-      <BottomNav active="home" />
-
-      {featured && !autoAccept && (
+      {featured && (
         <View style={styles.incomingScreen}>
           <View style={[styles.incomingHeader, { paddingTop: 14 + insets.top }]}>
             <Text style={styles.incomingTitle}>New Order</Text>
@@ -337,24 +289,20 @@ export default function RunnerHomeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  mapArea: { flex: 1 },
-  topRow: {
-    position: "absolute",
-    left: 20,
-    right: 20,
+  header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingBottom: 14,
+    backgroundColor: COLORS.white,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
-  title: {
-    color: COLORS.navy,
-    fontSize: 17,
-    fontFamily: FONT.extrabold,
-    textShadowColor: "rgba(255,255,255,0.9)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
-  },
+  title: { flex: 1, color: COLORS.navy, fontSize: 17, fontFamily: FONT.extrabold },
   errorText: { color: COLORS.red, fontSize: 13, textAlign: "center" },
+  mapArea: { flex: 1 },
   bottomOverlay: {
     position: "absolute",
     left: 20,
@@ -382,24 +330,6 @@ const styles = StyleSheet.create({
   activeJobTextCol: { flex: 1 },
   activeJobTitle: { color: COLORS.white, fontSize: 14, fontFamily: FONT.bold },
   activeJobSubtitle: { color: "rgba(255,255,255,0.85)", fontSize: 11.5, marginTop: 2 },
-  dockedPanel: {
-    backgroundColor: COLORS.cream,
-    paddingTop: 12,
-    paddingHorizontal: 20,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-  },
-  dockedRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  dockedIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.amberSoft,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dockedLabel: { color: COLORS.navy, fontSize: 13.5, fontFamily: FONT.bold },
-  dockedSub: { color: COLORS.slate, fontSize: 11, marginTop: 1 },
   buttonDisabled: { opacity: 0.5 },
   incomingScreen: {
     position: "absolute",

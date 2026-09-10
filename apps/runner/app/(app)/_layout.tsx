@@ -22,13 +22,13 @@ function Gate() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={approved}>
-        {/* The bottom nav's three tabs are stack screens, not a real tab
-            navigator — the default push/pop slide read as a jarring page
-            transition for what's meant to feel like flat tab-switching.
-            Pushed detail screens (chat, settings) keep the normal slide. */}
+        {/* Home is the only root screen now — Jobs and Profile are reached
+            via the hamburger menu / menu items as real pushed screens (each
+            with its own back button), so they keep the normal push/pop
+            slide instead of the old flat tab-switching treatment. */}
         <Stack.Screen name="index" options={{ animation: "none" }} />
-        <Stack.Screen name="jobs" options={{ animation: "none" }} />
-        <Stack.Screen name="profile" options={{ animation: "none" }} />
+        <Stack.Screen name="jobs" />
+        <Stack.Screen name="profile" />
         <Stack.Screen name="chat" />
         <Stack.Screen name="account-settings" />
         <Stack.Screen name="change-name" />

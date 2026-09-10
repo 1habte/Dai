@@ -63,16 +63,16 @@ module.exports = {
           // resizeMode — fine for a square mark, not for a wide wordmark
           // like this one, which comes out visibly cut off. iOS has no such
           // constraint and renders the wordmark correctly, so only Android
-          // gets the square app icon instead here; BootSplash still shows
-          // the full wordmark the instant JS mounts. (Omitting the image
-          // outright isn't an option either — the plugin's Android styles
-          // generator unconditionally references the generated drawable,
-          // so a missing one fails the release build at
-          // processReleaseResources with "resource drawable/
-          // splashscreen_logo not found".)
+          // gets a fully transparent placeholder image instead — just the
+          // background color shows — and BootSplash paints the full
+          // wordmark the instant JS mounts. Omitting the image outright
+          // isn't an option: the plugin's Android styles generator
+          // unconditionally references the generated drawable, so a
+          // missing one fails the release build at processReleaseResources
+          // with "resource drawable/splashscreen_logo not found".
           android: {
-            image: "./assets/icon.png",
-            imageWidth: 160,
+            image: "./assets/splash-blank.png",
+            imageWidth: 1,
           },
         },
       ],
