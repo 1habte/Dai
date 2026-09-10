@@ -133,8 +133,7 @@ export function Sidebar({ phone, fullName }: { phone: string; fullName: string }
           onClick={() => setOpen(false)}
           className="relative flex items-center gap-3 border-b border-white/5 px-6 py-6 transition-opacity hover:opacity-80"
         >
-          <Image src="/dai_mark_on_dark.png" alt="Dai" width={32} height={32} className="relative z-10" />
-          <span className="font-bold text-white">Admin Portal</span>
+          <Image src="/dai_mark_red.png" alt="Dai" width={48} height={48} className="relative z-10" />
         </Link>
 
         <nav className="flex flex-1 flex-col gap-3 px-3 py-4">
