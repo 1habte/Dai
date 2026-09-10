@@ -8,19 +8,17 @@ import { Animated, Image, StyleSheet, View, useWindowDimensions } from "react-na
 const ORIGINAL_WIDTH = 950;
 const ORIGINAL_HEIGHT = 620;
 
-const REVEAL_DURATION_MS = 380;
-
 export function BootSplash() {
   const { width: screenWidth } = useWindowDimensions();
-  const opacity = useRef(new Animated.Value(0)).current;
-  const scale = useRef(new Animated.Value(0.94)).current;
+  // Opacity starts at 1, not 0 — this used to fade in over ~380ms, which on
+  // top of the native splash already showing read as the logo taking a
+  // beat to actually appear. It should be there the instant this mounts.
+  const opacity = useRef(new Animated.Value(1)).current;
+  const scale = useRef(new Animated.Value(0.97)).current;
 
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(opacity, { toValue: 1, duration: REVEAL_DURATION_MS, useNativeDriver: true }),
-      Animated.spring(scale, { toValue: 1, friction: 7, tension: 60, useNativeDriver: true }),
-    ]).start();
-  }, [opacity, scale]);
+    Animated.spring(scale, { toValue: 1, friction: 8, tension: 90, useNativeDriver: true }).start();
+  }, [scale]);
 
   const lockupWidth = screenWidth * 0.72;
   const lockupHeight = (lockupWidth / ORIGINAL_WIDTH) * ORIGINAL_HEIGHT;

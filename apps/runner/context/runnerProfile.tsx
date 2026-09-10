@@ -1,4 +1,5 @@
 import { createContext, use, useCallback, useEffect, useRef, useState, type PropsWithChildren } from "react";
+import { AppState, type AppStateStatus } from "react-native";
 import * as Notifications from "expo-notifications";
 import * as Location from "expo-location";
 import { router } from "expo-router";
@@ -27,6 +28,7 @@ export function useRunnerProfile() {
 }
 
 const ACTIVE_ERRAND_POLL_MS = 15000;
+const RESUME_AS_FRESH_AFTER_MS = 5 * 60 * 1000;
 
 // Fetched once here (rather than separately by Home/Jobs/Profile) so every
 // screen agrees on application status without re-implementing the same
@@ -50,6 +52,25 @@ export function RunnerProfileProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     refresh();
+  }, [refresh]);
+
+  // A quick app-switch (checking a text, glancing at another app) shouldn't
+  // force a re-fetch — the profile/job polls already keep things fresh
+  // within a few seconds. Coming back after a real gap away is treated like
+  // a fresh boot instead of waiting for the next poll tick.
+  const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+  const backgroundedAtRef = useRef<number | null>(null);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (appStateRef.current === "active" && nextState.match(/inactive|background/)) {
+        backgroundedAtRef.current = Date.now();
+      } else if (appStateRef.current.match(/inactive|background/) && nextState === "active") {
+        const awayMs = backgroundedAtRef.current ? Date.now() - backgroundedAtRef.current : Infinity;
+        if (awayMs >= RESUME_AS_FRESH_AFTER_MS) refresh();
+      }
+      appStateRef.current = nextState;
+    });
+    return () => sub.remove();
   }, [refresh]);
 
   // A message notification used to only ever reach the runner while the

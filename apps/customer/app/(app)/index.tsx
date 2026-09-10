@@ -283,6 +283,7 @@ export default function HomeScreen() {
     return (
       <View style={styles.container}>
         <View style={styles.centered}>
+          <Image source={require("../../assets/dai_mark_red.png")} style={styles.loadingMark} resizeMode="contain" />
           <LoadingDots />
         </View>
         <BottomNav active="home" />
@@ -509,7 +510,8 @@ function ActiveErrandPanel({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  centered: { flex: 1, alignItems: "center", justifyContent: "center" },
+  centered: { flex: 1, alignItems: "center", justifyContent: "center", gap: 20 },
+  loadingMark: { width: 74, height: 32 },
   fixedHeader: { paddingHorizontal: 20, backgroundColor: COLORS.bg },
   scrollArea: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingBottom: 12 },

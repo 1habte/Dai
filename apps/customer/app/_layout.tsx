@@ -56,6 +56,7 @@ if (Platform.OS === "android") {
 // no-op and BootSplash just stays up until the real fetch resolves. Set to a
 // full 2s per explicit direction — the previous 1s read as too abrupt.
 const MIN_BOOT_MS = 2000;
+const RESET_TO_HOME_AFTER_MS = 5 * 60 * 1000;
 
 export default function RootLayout() {
   useEffect(() => {
@@ -124,19 +125,25 @@ function RootNavigator() {
     return () => sub.remove();
   }, []);
 
-  // Reopening from the background always lands back on Home, regardless of
-  // which screen was left on top — a deliberate product choice, not the
-  // usual "resume exactly where you left off" mobile default.
+  // Reopening from the background lands back on Home — but only if it's
+  // been away long enough to count as a fresh session. A quick app-switch
+  // (checking a text, glancing at another app) should resume exactly where
+  // it was; only a real gap away resets to Home, same idea as the OS's own
+  // "resume vs. relaunch" distinction.
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+  const backgroundedAtRef = useRef<number | null>(null);
   useEffect(() => {
     if (!session || !profile?.fullName) return;
     const sub = AppState.addEventListener("change", (nextState) => {
-      if (
+      if (appStateRef.current === "active" && nextState.match(/inactive|background/)) {
+        backgroundedAtRef.current = Date.now();
+      } else if (
         appStateRef.current.match(/inactive|background/) &&
         nextState === "active" &&
         !resumeGuard.suppressed
       ) {
-        router.replace("/");
+        const awayMs = backgroundedAtRef.current ? Date.now() - backgroundedAtRef.current : Infinity;
+        if (awayMs >= RESET_TO_HOME_AFTER_MS) router.replace("/");
       }
       appStateRef.current = nextState;
     });
