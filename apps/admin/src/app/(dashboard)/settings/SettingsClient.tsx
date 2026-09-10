@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 import { Dots } from "@/components/Dots";
+import { SignOutButton } from "@/components/SignOutButton";
 
 const COUNTRY_CODE = "+251";
 const LOCAL_NUMBER_LENGTH = 9;
@@ -11,19 +13,54 @@ const LOCAL_NUMBER_LENGTH = 9;
 export function SettingsClient({
   initialFullName,
   initialPhone,
+  initialPhotoUrl,
   apiUrl,
 }: {
   initialFullName: string;
   initialPhone: string;
+  initialPhotoUrl: string | null;
   apiUrl: string;
 }) {
   const router = useRouter();
   const supabase = createClient();
 
+  const [photoUrl, setPhotoUrl] = useState(initialPhotoUrl);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const [fullName, setFullName] = useState(initialFullName);
   const [savingName, setSavingName] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
   const [nameSaved, setNameSaved] = useState(false);
+
+  async function uploadPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // lets picking the exact same file again re-fire onChange
+    if (!file) return;
+    setPhotoError(null);
+    setUploadingPhoto(true);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch(`${apiUrl}/auth/me/photo`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${session?.access_token}` },
+        body: form,
+      });
+      if (!res.ok) throw new Error("Could not upload your photo.");
+      const updated: { photoUrl: string } = await res.json();
+      setPhotoUrl(updated.photoUrl);
+      router.refresh();
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
 
   const [changingPhone, setChangingPhone] = useState(false);
   const [phoneStep, setPhoneStep] = useState<"phone" | "code">("phone");
@@ -121,6 +158,43 @@ export function SettingsClient({
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border border-white/10 bg-white/5 p-6">
+        <h2 className="mb-3 font-semibold text-white">Profile picture</h2>
+
+        <div className="flex items-center gap-4">
+          {photoUrl ? (
+            <Image
+              src={photoUrl}
+              alt={fullName}
+              width={72}
+              height={72}
+              className="h-[72px] w-[72px] flex-shrink-0 rounded-full object-cover"
+            />
+          ) : (
+            <div className="flex h-[72px] w-[72px] flex-shrink-0 items-center justify-center rounded-full bg-[var(--color-amber)] text-2xl font-bold text-[var(--color-navy)]">
+              {fullName[0]?.toUpperCase() ?? "?"}
+            </div>
+          )}
+          <div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={uploadPhoto}
+            />
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploadingPhoto}
+              className="flex cursor-pointer items-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-white/80 transition-colors hover:border-[var(--color-amber)]/40 hover:bg-white/5 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {uploadingPhoto ? <Dots variant="onAmber" /> : "Change photo"}
+            </button>
+          </div>
+        </div>
+        {photoError && <p className="mt-3 text-sm text-[var(--color-danger)]">{photoError}</p>}
+      </section>
+
+      <section className="rounded-2xl border border-white/10 bg-white/5 p-6">
         <h2 className="mb-1 font-semibold text-white">Name</h2>
 
         <form onSubmit={saveName} className="flex flex-col gap-3 sm:flex-row">
@@ -216,6 +290,11 @@ export function SettingsClient({
             </button>
           </div>
         )}
+      </section>
+
+      <section className="rounded-2xl border border-white/10 bg-white/5 p-6">
+        <h2 className="mb-3 font-semibold text-white">Account</h2>
+        <SignOutButton />
       </section>
     </div>
   );

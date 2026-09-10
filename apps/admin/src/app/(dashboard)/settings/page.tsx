@@ -3,7 +3,7 @@ import { SettingsClient } from "./SettingsClient";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
-async function getProfile(): Promise<{ fullName: string; phone: string } | null> {
+async function getProfile(): Promise<{ fullName: string; phone: string; photoUrl: string | null } | null> {
   try {
     const supabase = await createClient();
     const {
@@ -31,7 +31,12 @@ export default async function SettingsPage() {
       </header>
 
       {profile ? (
-        <SettingsClient initialFullName={profile.fullName} initialPhone={profile.phone} apiUrl={API_URL} />
+        <SettingsClient
+          initialFullName={profile.fullName}
+          initialPhone={profile.phone}
+          initialPhotoUrl={profile.photoUrl}
+          apiUrl={API_URL}
+        />
       ) : (
         <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 text-amber-200 px-4 py-3 text-sm">
           Could not reach backend at {API_URL}. Start it with <code>npm run dev:backend</code>.

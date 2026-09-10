@@ -85,6 +85,7 @@ model User {
   phone            String    @unique
   email            String?
   address          String?
+  photoUrl         String?
   role             Role
   walletBalanceEtb Decimal   @default(0)
   createdAt        DateTime  @default(now())

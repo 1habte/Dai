@@ -4,7 +4,6 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { SignOutButton } from "./SignOutButton";
 
 const NAV_ITEMS = [
   {
@@ -92,7 +91,15 @@ const NAV_ITEMS = [
   },
 ];
 
-export function Sidebar({ phone, fullName }: { phone: string; fullName: string }) {
+export function Sidebar({
+  phone,
+  fullName,
+  photoUrl,
+}: {
+  phone: string;
+  fullName: string;
+  photoUrl: string | null;
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -171,17 +178,26 @@ export function Sidebar({ phone, fullName }: { phone: string; fullName: string }
           <Link
             href="/settings"
             onClick={() => setOpen(false)}
-            className="group mb-3 flex items-center gap-3 rounded-lg px-1 py-1.5 transition-colors hover:bg-white/5"
+            className="group flex items-center gap-3 rounded-lg px-1 py-1.5 transition-colors hover:bg-white/5"
           >
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[var(--color-amber)] font-bold text-[var(--color-navy)]">
-              {fullName[0]?.toUpperCase() ?? "?"}
-            </div>
+            {photoUrl ? (
+              <Image
+                src={photoUrl}
+                alt={fullName}
+                width={40}
+                height={40}
+                className="h-10 w-10 flex-shrink-0 rounded-full object-cover"
+              />
+            ) : (
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-[var(--color-amber)] font-bold text-[var(--color-navy)]">
+                {fullName[0]?.toUpperCase() ?? "?"}
+              </div>
+            )}
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-white">{fullName}</p>
               <p className="truncate text-xs text-white/50">{phone}</p>
             </div>
           </Link>
-          <SignOutButton />
         </div>
       </aside>
     </>

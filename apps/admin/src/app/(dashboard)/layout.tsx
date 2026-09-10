@@ -24,7 +24,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     redirect("/login");
   }
 
-  const profile: { role: string; fullName: string | null; phone: string } = await meRes.json();
+  const profile: { role: string; fullName: string | null; phone: string; photoUrl: string | null } =
+    await meRes.json();
 
   // Deliberately generic — this account is real and authenticated, it just
   // isn't an admin, and a rejection page that says so confirms both of
@@ -40,7 +41,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className="flex h-screen overflow-hidden bg-[var(--color-navy)]">
-      <Sidebar phone={profile.phone} fullName={profile.fullName} />
+      <Sidebar phone={profile.phone} fullName={profile.fullName} photoUrl={profile.photoUrl} />
       <div className="flex-1 overflow-y-auto bg-[var(--color-navy-light)] pt-16 md:pt-0">{children}</div>
     </div>
   );

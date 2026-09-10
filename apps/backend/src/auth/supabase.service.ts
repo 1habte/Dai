@@ -15,6 +15,7 @@ export interface AuthUser {
 }
 
 const CHAT_MEDIA_BUCKET = "chat-media";
+const AVATARS_BUCKET = "avatars";
 
 @Injectable()
 export class SupabaseService implements OnModuleInit {
@@ -57,22 +58,37 @@ export class SupabaseService implements OnModuleInit {
     if (error) throw error;
   }
 
-  // Created once at boot rather than checked before every upload — the
-  // bucket only needs to exist once, and checking on every request would be
-  // a wasted round trip once it does.
+  // Created once at boot rather than checked before every upload — a bucket
+  // only needs to exist once, and checking on every request would be a
+  // wasted round trip once it does.
   async onModuleInit() {
-    const { data } = await this.client.storage.getBucket(CHAT_MEDIA_BUCKET);
-    if (data) return;
-    const { error } = await this.client.storage.createBucket(CHAT_MEDIA_BUCKET, { public: true });
-    if (error) this.logger.warn(`Could not create "${CHAT_MEDIA_BUCKET}" storage bucket: ${error.message}`);
+    for (const bucket of [CHAT_MEDIA_BUCKET, AVATARS_BUCKET]) {
+      const { data } = await this.client.storage.getBucket(bucket);
+      if (data) continue;
+      const { error } = await this.client.storage.createBucket(bucket, { public: true });
+      if (error) this.logger.warn(`Could not create "${bucket}" storage bucket: ${error.message}`);
+    }
+  }
+
+  private async uploadToBucket(
+    bucket: string,
+    path: string,
+    buffer: Buffer,
+    contentType: string,
+    upsert: boolean,
+  ): Promise<string> {
+    const { error } = await this.client.storage.from(bucket).upload(path, buffer, { contentType, upsert });
+    if (error) throw error;
+    return this.client.storage.from(bucket).getPublicUrl(path).data.publicUrl;
   }
 
   /** Uploads a chat attachment and returns its public URL. */
-  async uploadChatMedia(path: string, buffer: Buffer, contentType: string): Promise<string> {
-    const { error } = await this.client.storage
-      .from(CHAT_MEDIA_BUCKET)
-      .upload(path, buffer, { contentType, upsert: false });
-    if (error) throw error;
-    return this.client.storage.from(CHAT_MEDIA_BUCKET).getPublicUrl(path).data.publicUrl;
+  uploadChatMedia(path: string, buffer: Buffer, contentType: string): Promise<string> {
+    return this.uploadToBucket(CHAT_MEDIA_BUCKET, path, buffer, contentType, false);
+  }
+
+  /** Uploads a user's avatar (overwriting any previous one at the same path) and returns its public URL. */
+  uploadAvatar(path: string, buffer: Buffer, contentType: string): Promise<string> {
+    return this.uploadToBucket(AVATARS_BUCKET, path, buffer, contentType, true);
   }
 }

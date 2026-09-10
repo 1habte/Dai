@@ -57,6 +57,13 @@ export class UsersService {
     });
   }
 
+  updatePhoto(userId: string, photoUrl: string) {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { photoUrl },
+    });
+  }
+
   async deleteAccount(userId: string) {
     // Soft-delete: clear PII and mark deletedAt, rather than a hard delete —
     // the user may still be referenced by past Errands/RunnerProfile rows.

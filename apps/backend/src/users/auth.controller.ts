@@ -1,4 +1,6 @@
-import { Body, Controller, Delete, Get, Patch, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Patch, Post, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { randomUUID } from "crypto";
 import { SupabaseAuthGuard } from "../auth/supabase-auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { SupabaseService } from "../auth/supabase.service";
@@ -22,6 +24,18 @@ export class AuthController {
   @Patch("me")
   updateMe(@CurrentUser() user: SupabaseUser, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateProfile(user.id, dto);
+  }
+
+  // A fresh path per upload (rather than a fixed "<userId>.jpg") means an
+  // old photo's public URL is never silently overwritten in place — CDNs/
+  // clients that cached the previous URL just keep serving the old image
+  // instead of only sometimes racing a stale cache against the new one.
+  @Post("me/photo")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 5 * 1024 * 1024 } }))
+  async updatePhoto(@CurrentUser() user: SupabaseUser, @UploadedFile() file: Express.Multer.File) {
+    const ext = file.originalname.split(".").pop() || "jpg";
+    const url = await this.supabaseService.uploadAvatar(`${user.id}/${randomUUID()}.${ext}`, file.buffer, file.mimetype);
+    return this.usersService.updatePhoto(user.id, url);
   }
 
   @Delete("me")
