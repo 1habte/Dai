@@ -7,7 +7,28 @@ export interface LocationResult {
   label: string;
 }
 
-async function reverseGeocodeLabel(lat: number, lng: number): Promise<string | null> {
+// Mapbox's geocoder (the same one autocompleteAddress already uses for
+// forward search) actually has real coverage in Addis Ababa — the device's
+// own on-device geocoder below routinely comes back empty here, which is
+// what was showing up as the bare "Selected location" fallback on every
+// dragged pin instead of a real address.
+async function mapboxReverseGeocode(lat: number, lng: number): Promise<string | null> {
+  try {
+    const token = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? "";
+    const params = [`access_token=${encodeURIComponent(token)}`, "country=et", "limit=1"].join("&");
+    const res = await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?${params}`);
+    if (!res.ok) return null;
+    const data: { features?: { place_name: string }[] } = await res.json();
+    return data.features?.[0]?.place_name ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// The device's own on-device geocoder — kept as a fallback in case Mapbox's
+// request fails outright (no network to Mapbox specifically, rate limit,
+// etc.), not as the primary source.
+async function onDeviceReverseGeocode(lat: number, lng: number): Promise<string | null> {
   try {
     const [place] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
     if (!place) return null;
@@ -18,6 +39,10 @@ async function reverseGeocodeLabel(lat: number, lng: number): Promise<string | n
   } catch {
     return null;
   }
+}
+
+async function reverseGeocodeLabel(lat: number, lng: number): Promise<string | null> {
+  return (await mapboxReverseGeocode(lat, lng)) ?? (await onDeviceReverseGeocode(lat, lng));
 }
 
 // Real device GPS + on-device reverse geocoding (works without any Mapbox/

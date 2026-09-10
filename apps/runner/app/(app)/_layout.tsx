@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 import { RunnerProfileProvider, useRunnerProfile } from "../../context/runnerProfile";
-import { DataLoadingScreen } from "../../components/DataLoadingScreen";
+import { HomeLoadingScreen } from "../../components/HomeLoadingScreen";
 import { ConnectionErrorScreen } from "../../components/ConnectionErrorScreen";
 
 export default function AppLayout() {
@@ -14,7 +14,7 @@ export default function AppLayout() {
 function Gate() {
   const { runner, isLoading, error, refresh } = useRunnerProfile();
 
-  if (isLoading) return <DataLoadingScreen />;
+  if (isLoading) return <HomeLoadingScreen />;
   if (error) return <ConnectionErrorScreen onRetry={refresh} />;
 
   const approved = runner?.applicationStatus === "approved";

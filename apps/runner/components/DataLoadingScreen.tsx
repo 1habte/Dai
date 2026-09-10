@@ -1,3 +1,4 @@
+import { COLORS } from "../lib/theme";
 import { StyleSheet, View } from "react-native";
 import { LoadingDots } from "./LoadingDots";
 
@@ -15,7 +16,9 @@ export function DataLoadingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FDF8F0",
+    // Was the customer app's cream — a leftover from copying that
+    // component over, not this app's own background.
+    backgroundColor: COLORS.bg,
     alignItems: "center",
     justifyContent: "center",
   },
