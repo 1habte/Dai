@@ -1,6 +1,6 @@
 import { COLORS } from "../lib/theme";
 import { useEffect, useRef } from "react";
-import { Animated, Easing, StyleSheet, View } from "react-native";
+import { Animated, Easing, ScrollView, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "./BottomNav";
@@ -45,10 +45,13 @@ function Bone({ width, height, radius = 10, shimmer, style }: {
   );
 }
 
-// Mirrors Home's real layout (location bar, search bar, hero carousel, shop
-// rail, pillar list) with shimmering placeholders in the same proportions —
-// shown the instant Home mounts instead of a blank screen with a spinner, so
-// there's something recognizable on screen right away.
+// Mirrors Home's real layout (location bar, search bar, hero carousel,
+// pillar list) with shimmering placeholders in the same proportions — shown
+// the instant Home mounts instead of a blank screen with a spinner, so
+// there's something recognizable on screen right away. Deliberately leaves
+// out a "shops near you" placeholder: that section only renders on the real
+// page when there actually are nearby businesses, so guessing it here would
+// often show a shape the real page never does.
 export function HomeSkeleton() {
   const insets = useSafeAreaInsets();
   const shimmer = useShimmer();
@@ -66,18 +69,8 @@ export function HomeSkeleton() {
         <Bone width="100%" height={44} radius={999} shimmer={shimmer} style={styles.searchBarBone} />
       </View>
 
-      <View style={styles.scroll}>
+      <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Bone width="100%" height={170} radius={20} shimmer={shimmer} style={styles.heroBone} />
-
-        <Bone width={130} height={14} shimmer={shimmer} style={styles.sectionTitleBone} />
-        <View style={styles.shopRail}>
-          {[0, 1, 2, 3, 4].map((i) => (
-            <View key={i} style={styles.shopCard}>
-              <Bone width={56} height={56} radius={16} shimmer={shimmer} />
-              <Bone width={44} height={8} shimmer={shimmer} />
-            </View>
-          ))}
-        </View>
 
         <Bone width={190} height={14} shimmer={shimmer} style={styles.sectionTitleBone} />
         <View style={styles.pillarList}>
@@ -85,7 +78,7 @@ export function HomeSkeleton() {
             <Bone key={i} width="100%" height={136} radius={22} shimmer={shimmer} />
           ))}
         </View>
-      </View>
+      </ScrollView>
 
       <BottomNav active="home" />
     </View>
@@ -111,10 +104,9 @@ const styles = StyleSheet.create({
   locationTextCol: { flex: 1, gap: 6 },
   locationLabelBone: { marginBottom: 2 },
   searchBarBone: { marginBottom: 20 },
-  scroll: { flex: 1, paddingHorizontal: 20 },
+  scrollArea: { flex: 1 },
+  scroll: { paddingHorizontal: 20, paddingBottom: 12 },
   heroBone: { marginBottom: 24 },
   sectionTitleBone: { marginBottom: 12 },
-  shopRail: { flexDirection: "row", gap: 14, marginBottom: 16 },
-  shopCard: { width: 56, alignItems: "center", gap: 6 },
   pillarList: { gap: 14 },
 });

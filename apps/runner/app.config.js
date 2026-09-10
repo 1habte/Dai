@@ -43,16 +43,16 @@ module.exports = {
       [
         "expo-splash-screen",
         {
-          // The actual wordmark, not a blank placeholder — this native
-          // splash is what the OS paints the instant the app launches,
-          // before the JS bundle even starts loading, so it needs the real
-          // logo on it to look instant. It used to be blank here, relying
-          // on the in-app BootSplash component to paint the wordmark once
-          // JS was ready — which is the exact gap that read as "the logo
-          // takes a moment to show up." imageWidth 220 matches BootSplash's
-          // own mark size so there's no visible resize once JS takes over.
-          image: "./assets/dai_wordmark_white.png",
-          imageWidth: 220,
+          // The full "Dai Pro" lockup as one flattened image, not just the
+          // wordmark — this native splash is what the OS paints the
+          // instant the app launches, before the JS bundle even starts
+          // loading. It used to be a blank placeholder (BootSplash painted
+          // everything once JS was ready), then just the wordmark with
+          // "Pro" animating in separately in JS — both of which read as a
+          // two-stage splash. This is pixel-equivalent to what BootSplash
+          // now renders statically, so the handoff is invisible.
+          image: "./assets/dai_wordmark_pro_white.png",
+          imageWidth: 298,
           backgroundColor: "#F22B1D",
         },
       ],

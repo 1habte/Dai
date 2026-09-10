@@ -85,7 +85,7 @@ export default function RunnerProfileScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={styles.banner}>
         <Text style={styles.title}>Profile</Text>
       </View>
 
@@ -112,10 +112,16 @@ export default function RunnerProfileScreen() {
 
         <View style={styles.statRow}>
           <View style={styles.statCard}>
+            <View style={styles.statIconWrap}>
+              <Ionicons name="star" size={15} color={COLORS.amber} />
+            </View>
             <Text style={styles.statValue}>{runner?.rating.toFixed(1) ?? "—"}</Text>
             <Text style={styles.statLabel}>Rating</Text>
           </View>
           <View style={styles.statCard}>
+            <View style={styles.statIconWrap}>
+              <Ionicons name="wallet" size={15} color={COLORS.amber} />
+            </View>
             <Text style={styles.statValue}>{runner ? Number(runner.floatBalanceEtb).toLocaleString() : "—"} ETB</Text>
             <Text style={styles.statLabel}>Float Balance</Text>
           </View>
@@ -211,29 +217,38 @@ export default function RunnerProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  header: { paddingTop: 60, paddingHorizontal: 20, paddingBottom: 20 },
-  title: { color: COLORS.navy, fontSize: 24, fontFamily: FONT.extrabold },
+  banner: {
+    backgroundColor: COLORS.amber,
+    paddingTop: 60,
+    paddingHorizontal: 20,
+    paddingBottom: 56,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+  },
+  title: { color: COLORS.white, fontSize: 22, fontFamily: FONT.extrabold },
   scrollArea: { flex: 1 },
   body: { paddingHorizontal: 20, alignItems: "center", paddingBottom: 32 },
-  avatarWrap: { marginBottom: 12 },
+  avatarWrap: { marginTop: -48, marginBottom: 12 },
   avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 88,
+    height: 88,
+    borderRadius: 44,
     backgroundColor: COLORS.navy,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 4,
+    borderColor: COLORS.bg,
   },
-  avatarImage: { width: 72, height: 72, borderRadius: 36 },
-  avatarText: { color: COLORS.white, fontSize: 28, fontFamily: FONT.extrabold },
+  avatarImage: { width: 88, height: 88, borderRadius: 44, borderWidth: 4, borderColor: COLORS.bg },
+  avatarText: { color: COLORS.white, fontSize: 32, fontFamily: FONT.extrabold },
   avatarEditBadge: {
     position: "absolute",
     right: -2,
     bottom: -2,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: COLORS.amber,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: COLORS.navy,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
@@ -245,20 +260,29 @@ const styles = StyleSheet.create({
   statRow: { flexDirection: "row", gap: 12, width: "100%", marginBottom: 20 },
   statCard: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.cream,
     borderRadius: RADIUS.lg,
     padding: 16,
     alignItems: "center",
-    ...SHADOW.card,
+    ...SHADOW.heavy,
+  },
+  statIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: COLORS.amberSoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
   },
   statValue: { color: COLORS.navy, fontSize: 18, fontFamily: FONT.extrabold },
   statLabel: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.semibold, marginTop: 4 },
   menu: {
     width: "100%",
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.cream,
     borderRadius: RADIUS.lg,
     marginBottom: 24,
-    ...SHADOW.card,
+    ...SHADOW.heavy,
   },
   menuItem: {
     flexDirection: "row",
@@ -283,9 +307,13 @@ const styles = StyleSheet.create({
   signOutButton: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
+    width: "100%",
+    borderWidth: 1.5,
+    borderColor: "#F3D3D3",
+    borderRadius: RADIUS.pill,
+    paddingVertical: 14,
   },
   signOutText: { color: COLORS.red, fontSize: 14, fontFamily: FONT.bold },
   modalBackdrop: {
@@ -298,7 +326,7 @@ const styles = StyleSheet.create({
   modalCard: {
     width: "100%",
     maxWidth: 360,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.cream,
     borderRadius: 22,
     padding: 22,
   },
