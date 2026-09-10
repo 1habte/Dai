@@ -1,8 +1,9 @@
 import { createContext, use, useCallback, useEffect, useRef, useState, type PropsWithChildren } from "react";
 import * as Notifications from "expo-notifications";
+import * as Location from "expo-location";
 import { router } from "expo-router";
 import { SOCKET_EVENTS, type ChatMessage } from "@runnr/types";
-import { getMyRunnerProfile, type RunnerProfile } from "../lib/runners";
+import { getMyRunnerProfile, updateMyLocation, type RunnerProfile } from "../lib/runners";
 import { getMyActiveErrand } from "../lib/errands";
 import { getSocket } from "../lib/socket";
 
@@ -12,6 +13,11 @@ const RunnerProfileContext = createContext<{
   isLoading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
+  // The runner's own live GPS position — kept here (not per-screen) so
+  // Home's always-on map and Jobs' active-job map read the same fix
+  // instead of each running their own watcher.
+  myLocation: { lat: number; lng: number } | null;
+  locationPermissionDenied: boolean;
 } | null>(null);
 
 export function useRunnerProfile() {
@@ -54,6 +60,52 @@ export function RunnerProfileProvider({ children }: PropsWithChildren) {
   const approved = runner?.applicationStatus === "approved";
   const joinedErrandId = useRef<string | null>(null);
   const activeCustomerName = useRef<string | null>(null);
+
+  // The map is always showing a pin for the runner's own position (Home)
+  // regardless of online status — the GPS watch runs whenever the app is
+  // usable at all, independent of whether we're also pushing it to the
+  // backend for customers to see.
+  const [myLocation, setMyLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [locationPermissionDenied, setLocationPermissionDenied] = useState(false);
+
+  useEffect(() => {
+    if (!approved) return;
+    let cancelled = false;
+    let subscription: Location.LocationSubscription | null = null;
+
+    (async () => {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (cancelled) return;
+      if (status !== "granted") {
+        setLocationPermissionDenied(true);
+        return;
+      }
+      setLocationPermissionDenied(false);
+      subscription = await Location.watchPositionAsync(
+        { accuracy: Location.Accuracy.Balanced, timeInterval: 8000, distanceInterval: 20 },
+        (position) => {
+          if (cancelled) return;
+          setMyLocation({ lat: position.coords.latitude, lng: position.coords.longitude });
+        },
+      );
+    })();
+
+    return () => {
+      cancelled = true;
+      subscription?.remove();
+    };
+  }, [approved]);
+
+  // Only actually reported to the backend (for customers/dispatch to see)
+  // while online — the local fix above still drives Home's own map either
+  // way, but there's no reason to publish a job-seeking-nobody runner's
+  // position anywhere else.
+  useEffect(() => {
+    if (!myLocation || !runner?.isOnline) return;
+    updateMyLocation(myLocation.lat, myLocation.lng).catch(() => {
+      // A missed tick just gets picked up by the next position update.
+    });
+  }, [myLocation, runner?.isOnline]);
 
   useEffect(() => {
     if (!approved) return;
@@ -115,5 +167,9 @@ export function RunnerProfileProvider({ children }: PropsWithChildren) {
     return () => sub.remove();
   }, []);
 
-  return <RunnerProfileContext value={{ runner, isLoading, error, refresh }}>{children}</RunnerProfileContext>;
+  return (
+    <RunnerProfileContext value={{ runner, isLoading, error, refresh, myLocation, locationPermissionDenied }}>
+      {children}
+    </RunnerProfileContext>
+  );
 }

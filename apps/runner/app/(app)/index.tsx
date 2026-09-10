@@ -15,8 +15,10 @@ import {
   type AvailableErrand,
   type StopType,
 } from "../../lib/errands";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomNav } from "../../components/BottomNav";
 import { LoadingDots } from "../../components/LoadingDots";
+import { RunnerMap } from "../../components/RunnerMap";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 
 const STOP_TYPE_LABELS: Record<StopType, string> = {
@@ -132,8 +134,9 @@ function fee(e: AvailableErrand) {
 }
 
 export default function RunnerHomeScreen() {
+  const insets = useSafeAreaInsets();
   const { profile } = useSession();
-  const { runner, refresh } = useRunnerProfile();
+  const { runner, refresh, myLocation, locationPermissionDenied } = useRunnerProfile();
   // Mirrors runner.isOnline but flips the instant the switch is tapped,
   // instead of waiting on the round-trip — that round-trip lag is what
   // read as "the toggle is slow." Reverted only if the request fails.
@@ -245,77 +248,94 @@ export default function RunnerHomeScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Image source={require("../../assets/dai_cap_red.png")} style={styles.brandMark} resizeMode="contain" />
-        <Text style={styles.title}>{profile?.fullName ? `Hi, ${profile.fullName.split(" ")[0]}` : "Home"}</Text>
-      </View>
+      <View style={styles.mapArea}>
+        <RunnerMap myLocation={myLocation} />
 
-      <View style={styles.body}>
-        <OnlineToggle isOnline={isOnline} onToggle={toggle} />
+        <View style={[styles.headerOverlay, { top: 16 + insets.top }]}>
+          <Image source={require("../../assets/dai_cap_red.png")} style={styles.brandMark} resizeMode="contain" />
+          <Text style={styles.title}>{profile?.fullName ? `Hi, ${profile.fullName.split(" ")[0]}` : "Home"}</Text>
+        </View>
 
-        {toggleError && <Text style={styles.errorText}>{toggleError}</Text>}
+        <View style={styles.bottomOverlay}>
+          <OnlineToggle isOnline={isOnline} onToggle={toggle} />
 
-        {activeErrand && (
-          <Pressable style={styles.activeJobCard} onPress={() => router.push("/jobs")}>
-            <View style={styles.activeJobIconWrap}>
-              <Ionicons name="navigate" size={20} color={COLORS.white} />
+          {toggleError && <Text style={styles.errorText}>{toggleError}</Text>}
+          {locationPermissionDenied && (
+            <Text style={styles.errorText}>
+              Location access is off — enable it in Settings so customers can see you on the map.
+            </Text>
+          )}
+
+          {activeErrand && (
+            <Pressable style={styles.activeJobCard} onPress={() => router.push("/jobs")}>
+              <View style={styles.activeJobIconWrap}>
+                <Ionicons name="navigate" size={20} color={COLORS.white} />
+              </View>
+              <View style={styles.activeJobTextCol}>
+                <Text style={styles.activeJobTitle}>You have an active job</Text>
+                <Text style={styles.activeJobSubtitle}>Tap to view stops and update status</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={COLORS.white} />
+            </Pressable>
+          )}
+
+          {featured && (
+            <View style={styles.jobCard}>
+              <Text style={styles.jobCardEyebrow}>New Errand Nearby</Text>
+              <View style={styles.jobCardHeader}>
+                <Text style={styles.jobType}>{TYPE_LABELS[featured.type] ?? featured.type}</Text>
+                <Text style={styles.jobFee}>{fee(featured)} ETB</Text>
+              </View>
+              <View style={styles.jobCustomerRow}>
+                <Ionicons name="person-circle-outline" size={15} color={COLORS.slate} />
+                <Text style={styles.jobCustomerText}>{featured.customer.fullName ?? "Customer"}</Text>
+              </View>
+
+              {featured.inputs[0] && (
+                <Text style={styles.jobDescription} numberOfLines={3}>
+                  {featured.inputs[0].content}
+                </Text>
+              )}
+
+              <View style={styles.jobStopsList}>
+                {[...featured.stops]
+                  .sort((a, b) => a.order - b.order)
+                  .map((stop, i) => (
+                    <View key={stop.id} style={styles.jobStopRow}>
+                      <View style={[styles.jobStopDot, stop.type === "dropoff" && styles.jobStopDotDropoff]} />
+                      <Text style={styles.jobStopKind}>{STOP_TYPE_LABELS[stop.type] ?? `Stop ${i + 1}`}</Text>
+                      <Text style={styles.jobStopText} numberOfLines={1}>
+                        {stop.label ?? "Location not set"}
+                      </Text>
+                    </View>
+                  ))}
+              </View>
+
+              {jobError && <Text style={styles.errorText}>{jobError}</Text>}
+
+              <View style={styles.jobActionsRow}>
+                <Pressable
+                  style={[styles.rejectButton, acting !== null && styles.buttonDisabled]}
+                  onPress={reject}
+                  disabled={acting !== null}
+                >
+                  <Text style={styles.rejectButtonText}>Reject</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.acceptButton, acting !== null && styles.buttonDisabled]}
+                  onPress={accept}
+                  disabled={acting !== null}
+                >
+                  {acting === "accept" ? (
+                    <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+                  ) : (
+                    <Text style={styles.acceptButtonText}>Accept</Text>
+                  )}
+                </Pressable>
+              </View>
             </View>
-            <View style={styles.activeJobTextCol}>
-              <Text style={styles.activeJobTitle}>You have an active job</Text>
-              <Text style={styles.activeJobSubtitle}>Tap to view stops and update status</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={COLORS.white} />
-          </Pressable>
-        )}
-
-        {featured && (
-          <View style={styles.jobCard}>
-            <Text style={styles.jobCardEyebrow}>New Errand Nearby</Text>
-            <View style={styles.jobCardHeader}>
-              <Text style={styles.jobType}>{TYPE_LABELS[featured.type] ?? featured.type}</Text>
-              <Text style={styles.jobFee}>{fee(featured)} ETB</Text>
-            </View>
-            <View style={styles.jobCustomerRow}>
-              <Ionicons name="person-circle-outline" size={15} color={COLORS.slate} />
-              <Text style={styles.jobCustomerText}>{featured.customer.fullName ?? "Customer"}</Text>
-            </View>
-
-            {featured.inputs[0] && (
-              <Text style={styles.jobDescription} numberOfLines={3}>
-                {featured.inputs[0].content}
-              </Text>
-            )}
-
-            <View style={styles.jobStopsList}>
-              {[...featured.stops]
-                .sort((a, b) => a.order - b.order)
-                .map((stop, i) => (
-                  <View key={stop.id} style={styles.jobStopRow}>
-                    <View style={[styles.jobStopDot, stop.type === "dropoff" && styles.jobStopDotDropoff]} />
-                    <Text style={styles.jobStopKind}>{STOP_TYPE_LABELS[stop.type] ?? `Stop ${i + 1}`}</Text>
-                    <Text style={styles.jobStopText} numberOfLines={1}>
-                      {stop.label ?? "Location not set"}
-                    </Text>
-                  </View>
-                ))}
-            </View>
-
-            {jobError && <Text style={styles.errorText}>{jobError}</Text>}
-
-            <View style={styles.jobActionsRow}>
-              <Pressable style={[styles.rejectButton, acting !== null && styles.buttonDisabled]} onPress={reject} disabled={acting !== null}>
-                <Text style={styles.rejectButtonText}>Reject</Text>
-              </Pressable>
-              <Pressable style={[styles.acceptButton, acting !== null && styles.buttonDisabled]} onPress={accept} disabled={acting !== null}>
-                {acting === "accept" ? (
-                  <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
-                ) : (
-                  <Text style={styles.acceptButtonText}>Accept</Text>
-                )}
-              </Pressable>
-            </View>
-          </View>
-        )}
+          )}
+        </View>
       </View>
 
       <BottomNav active="home" />
@@ -325,11 +345,27 @@ export default function RunnerHomeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  header: { paddingTop: 60, paddingHorizontal: 20, paddingBottom: 20 },
-  brandMark: { width: 34, height: 22, marginBottom: 6 },
+  mapArea: { flex: 1 },
+  headerOverlay: {
+    position: "absolute",
+    left: 20,
+    right: 20,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    ...SHADOW.heavy,
+  },
+  brandMark: { width: 34, height: 22, marginBottom: 4 },
   eyebrow: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.bold, letterSpacing: 1 },
-  title: { color: COLORS.navy, fontSize: 24, fontFamily: FONT.extrabold, marginTop: 4 },
-  body: { flex: 1, paddingHorizontal: 20, gap: 16 },
+  title: { color: COLORS.navy, fontSize: 20, fontFamily: FONT.extrabold },
+  bottomOverlay: {
+    position: "absolute",
+    left: 20,
+    right: 20,
+    bottom: 20,
+    gap: 16,
+  },
   toggleTrack: {
     height: 64,
     borderRadius: 32,

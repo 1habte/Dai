@@ -4,6 +4,7 @@ import { Stack, router, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import * as Notifications from "expo-notifications";
+import Mapbox from "@rnmapbox/maps";
 import {
   useFonts,
   PlusJakartaSans_500Medium,
@@ -18,6 +19,7 @@ import { DataLoadingScreen } from "../components/DataLoadingScreen";
 import { ConnectionErrorScreen } from "../components/ConnectionErrorScreen";
 
 SplashScreen.preventAutoHideAsync();
+Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? "");
 
 // Unlike the customer app, a runner is expected to have this app open and
 // waiting — a new job alert needs its sound even in the foreground, not

@@ -49,6 +49,24 @@ module.exports = {
           backgroundColor: "#F22B1D",
         },
       ],
-    ],
+      [
+        "expo-location",
+        {
+          locationWhenInUsePermission:
+            "Dai Pro uses your location to show you on the map and share your position with customers on active jobs.",
+        },
+      ],
+      // Omitted entirely (rather than included with an undefined token)
+      // until RNMAPBOX_MAPS_DOWNLOAD_TOKEN is actually set — with the
+      // plugin present but no token, Gradle can't resolve the native
+      // Mapbox dependency and the whole Android build fails, not just
+      // map features. See apps/customer/app.config.js for the same pattern.
+      process.env.RNMAPBOX_MAPS_DOWNLOAD_TOKEN && [
+        "@rnmapbox/maps",
+        {
+          RNMapboxMapsDownloadToken: process.env.RNMAPBOX_MAPS_DOWNLOAD_TOKEN,
+        },
+      ],
+    ].filter(Boolean),
   },
 };

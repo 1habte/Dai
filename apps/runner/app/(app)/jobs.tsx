@@ -30,7 +30,11 @@ import {
 import { BottomNav } from "../../components/BottomNav";
 import { LoadingDots } from "../../components/LoadingDots";
 import { EmptyState } from "../../components/EmptyState";
+import { RunnerMap } from "../../components/RunnerMap";
+import { useRunnerProfile } from "../../context/runnerProfile";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
+
+const ACTIVE_MAP_HEIGHT = 280;
 
 const TYPE_LABELS: Record<string, string> = {
   custom_procurement: "Find & Buy",
@@ -220,6 +224,7 @@ function ActiveJobView({
   onError: (msg: string | null) => void;
   error: string | null;
 }) {
+  const { myLocation } = useRunnerProfile();
   // The specific status being applied, not just a boolean — with two
   // buttons possibly on screen at once, a shared boolean made BOTH show a
   // spinner the instant either was tapped.
@@ -227,6 +232,13 @@ function ActiveJobView({
   const nextOptions = nextOptionsFor(errand);
   const sortedStops = errand.stops.slice().sort((a, b) => a.order - b.order);
   const nextStop = sortedStops.find((s) => !s.completedAt);
+  const mapStops = sortedStops.map((s) => ({
+    id: s.id,
+    lat: s.lat,
+    lng: s.lng,
+    type: s.type,
+    completedAt: s.completedAt,
+  }));
 
   async function advance(status: ErrandStatus) {
     setAdvancingStatus(status);
@@ -241,7 +253,9 @@ function ActiveJobView({
   }
 
   return (
-    <ScrollView style={styles.activeContainer} contentContainerStyle={styles.activeContent} keyboardShouldPersistTaps="handled">
+    <View style={styles.activeContainer}>
+      <RunnerMap myLocation={myLocation} stops={mapStops} height={ACTIVE_MAP_HEIGHT} />
+      <ScrollView style={styles.flexOne} contentContainerStyle={styles.activeContent} keyboardShouldPersistTaps="handled">
       <View style={styles.activeCard}>
         <View style={styles.activeCardTop}>
           <Text style={styles.jobType}>{TYPE_LABELS[errand.type] ?? errand.type}</Text>
@@ -306,7 +320,8 @@ function ActiveJobView({
           ))}
         </View>
       )}
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
