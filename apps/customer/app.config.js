@@ -48,15 +48,15 @@ module.exports = {
       [
         "expo-splash-screen",
         {
-          // Fully transparent, not omitted — the plugin's Android resource
-          // generation still emits XML referencing a "splashscreen_logo"
-          // drawable even with no image configured, but never creates the
-          // actual file, which fails resource linking at build time
-          // ("resource drawable/splashscreen_logo ... not found"). A real
-          // (invisible) image keeps that generation valid while still
-          // rendering as a blank screen in BootSplash's own background
-          // color, so the big mark appears with no visible logo before it.
-          image: "./assets/splash_blank.png",
+          // The actual wordmark, not a blank placeholder — this native
+          // splash is what the OS paints the instant the app launches,
+          // before the JS bundle even starts loading, so it needs the real
+          // logo to look instant rather than waiting for BootSplash (a JS
+          // component) to mount before any branding shows up. imageWidth
+          // 280 matches BootSplash's own sizing (screenWidth * 0.72 on a
+          // ~390dp-wide phone) so there's no visible resize on handoff.
+          image: "./assets/dai_boot_wordmark.png",
+          imageWidth: 280,
           backgroundColor: "#FDF8F0",
         },
       ],

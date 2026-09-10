@@ -1,33 +1,24 @@
-import { useEffect, useRef } from "react";
-import { Animated, Image, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Image, StyleSheet, View, useWindowDimensions } from "react-native";
 
-// The Dai wordmark + tagline lockup, shown right after the native (icon-only)
-// splash hides — one asset, one reveal, unlike the old two-crop RUNNR lockup
-// (that one had a separate icon mark stacked above its wordmark; this one
-// doesn't, so there's no natural second stage to stagger in).
+// The Dai wordmark + tagline lockup, shown right after the native splash
+// hides. The native splash (app.config.js's expo-splash-screen plugin) now
+// paints this exact same wordmark at effectively the same size, so this is
+// a static continuation, not a reveal — no fade/scale animation, since any
+// motion here would show up as a visible "pop" the instant JS takes over
+// from the native splash instead of a seamless handoff.
 const ORIGINAL_WIDTH = 950;
 const ORIGINAL_HEIGHT = 620;
 
 export function BootSplash() {
   const { width: screenWidth } = useWindowDimensions();
-  // Opacity starts at 1, not 0 — this used to fade in over ~380ms, which on
-  // top of the native splash already showing read as the logo taking a
-  // beat to actually appear. It should be there the instant this mounts.
-  const opacity = useRef(new Animated.Value(1)).current;
-  const scale = useRef(new Animated.Value(0.97)).current;
-
-  useEffect(() => {
-    Animated.spring(scale, { toValue: 1, friction: 8, tension: 90, useNativeDriver: true }).start();
-  }, [scale]);
-
   const lockupWidth = screenWidth * 0.72;
   const lockupHeight = (lockupWidth / ORIGINAL_WIDTH) * ORIGINAL_HEIGHT;
 
   return (
     <View style={styles.container}>
-      <Animated.Image
+      <Image
         source={require("../assets/dai_boot_wordmark.png")}
-        style={{ width: lockupWidth, height: lockupHeight, opacity, transform: [{ scale }] }}
+        style={{ width: lockupWidth, height: lockupHeight }}
         resizeMode="contain"
       />
     </View>

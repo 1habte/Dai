@@ -43,9 +43,16 @@ module.exports = {
       [
         "expo-splash-screen",
         {
-          // See apps/customer/app.config.js for why this is a real
-          // (invisible) image rather than omitted entirely.
-          image: "./assets/splash_blank.png",
+          // The actual wordmark, not a blank placeholder — this native
+          // splash is what the OS paints the instant the app launches,
+          // before the JS bundle even starts loading, so it needs the real
+          // logo on it to look instant. It used to be blank here, relying
+          // on the in-app BootSplash component to paint the wordmark once
+          // JS was ready — which is the exact gap that read as "the logo
+          // takes a moment to show up." imageWidth 220 matches BootSplash's
+          // own mark size so there's no visible resize once JS takes over.
+          image: "./assets/dai_wordmark_white.png",
+          imageWidth: 220,
           backgroundColor: "#F22B1D",
         },
       ],
