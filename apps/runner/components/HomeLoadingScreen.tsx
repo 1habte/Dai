@@ -9,7 +9,7 @@ import { LoadingDots } from "./LoadingDots";
 export function HomeLoadingScreen() {
   return (
     <View style={styles.container}>
-      <Image source={require("../assets/dai_cap_red.png")} style={styles.mark} resizeMode="contain" />
+      <Image source={require("../assets/dai_mark_red.png")} style={styles.mark} resizeMode="contain" />
       <LoadingDots />
     </View>
   );
@@ -23,5 +23,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 20,
   },
-  mark: { width: 64, height: 48 },
+  mark: { width: 74, height: 32 },
 });

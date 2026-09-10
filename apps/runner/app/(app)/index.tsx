@@ -182,7 +182,7 @@ export default function RunnerHomeScreen() {
 
         <View style={[styles.headerOverlay, { top: 16 + insets.top }]}>
           <View style={styles.headerLeft}>
-            <Image source={require("../../assets/dai_cap_red.png")} style={styles.brandMark} resizeMode="contain" />
+            <Image source={require("../../assets/dai_mark_red.png")} style={styles.brandMark} resizeMode="contain" />
             <Text style={styles.title}>{profile?.fullName ? `Hi, ${profile.fullName.split(" ")[0]}` : "Home"}</Text>
           </View>
           <OnlineToggle isOnline={isOnline} onToggle={toggle} />
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
     ...SHADOW.heavy,
   },
   headerLeft: { flexShrink: 1 },
-  brandMark: { width: 34, height: 22, marginBottom: 4 },
+  brandMark: { width: 42, height: 18, marginBottom: 4 },
   eyebrow: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.bold, letterSpacing: 1 },
   title: { color: COLORS.navy, fontSize: 20, fontFamily: FONT.extrabold },
   bottomOverlay: {
