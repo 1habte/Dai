@@ -27,7 +27,6 @@ export default async function RunnersPage() {
     <main className="p-8 max-w-4xl mx-auto w-full">
       <header className="mb-8">
         <h1 className="text-2xl font-bold text-white">Runners</h1>
-        <p className="text-white/60">Every runner who has ever applied</p>
       </header>
 
       {error && (

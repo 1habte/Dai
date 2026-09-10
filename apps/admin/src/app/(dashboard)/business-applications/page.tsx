@@ -27,7 +27,6 @@ export default async function BusinessApplicationsPage() {
     <main className="p-8 max-w-4xl mx-auto w-full">
       <header className="mb-8">
         <h1 className="text-2xl font-bold text-white">Businesses</h1>
-        <p className="text-white/60">Every business that has ever applied</p>
       </header>
 
       {error && (
