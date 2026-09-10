@@ -10,6 +10,12 @@ export default function AccountSettingsScreen() {
       <ScreenHeader title="Account Settings" />
 
       <View style={styles.body}>
+        <Pressable style={styles.row} onPress={() => router.push("/profile/change-name" as never)}>
+          <Ionicons name="person-outline" size={18} color={COLORS.navy} />
+          <Text style={styles.rowLabel}>Change name</Text>
+          <Ionicons name="chevron-forward" size={18} color="#C7CDD3" />
+        </Pressable>
+
         <Pressable style={styles.row} onPress={() => router.push("/profile/change-phone")}>
           <Ionicons name="call-outline" size={18} color={COLORS.navy} />
           <Text style={styles.rowLabel}>Change phone number</Text>

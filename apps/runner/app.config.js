@@ -46,7 +46,7 @@ module.exports = {
           // See apps/customer/app.config.js for why this is a real
           // (invisible) image rather than omitted entirely.
           image: "./assets/splash_blank.png",
-          backgroundColor: "#181818",
+          backgroundColor: "#F22B1D",
         },
       ],
     ],

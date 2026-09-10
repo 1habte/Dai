@@ -11,6 +11,7 @@ export interface Profile {
   address: string | null;
   role: string;
   walletBalanceEtb: number;
+  photoUrl: string | null;
 }
 
 const SessionContext = createContext<{

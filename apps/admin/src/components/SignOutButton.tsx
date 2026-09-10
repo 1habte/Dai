@@ -22,7 +22,7 @@ export function SignOutButton() {
     <>
       <button
         onClick={() => setConfirming(true)}
-        className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-medium text-white/70 transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
+        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--color-danger)] py-3 font-semibold text-white shadow-sm shadow-[var(--color-danger)]/30 transition-opacity hover:opacity-90"
       >
         <svg
           viewBox="0 0 24 24"

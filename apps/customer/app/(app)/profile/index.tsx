@@ -1,13 +1,17 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Linking } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import { BottomNav } from "../../../components/BottomNav";
 import { TabHeader } from "../../../components/TabHeader";
 import { ConfirmModal } from "../../../components/ConfirmModal";
+import { LoadingDots } from "../../../components/LoadingDots";
 import { useSession } from "../../../context/session";
+import { uploadProfilePhoto } from "../../../lib/profile";
+import { friendlyErrorMessage } from "../../../lib/errorMessage";
 
 const BUSINESS_APP_URL = process.env.EXPO_PUBLIC_BUSINESS_APP_URL ?? "http://localhost:3002";
 
@@ -34,17 +38,59 @@ function MenuItem({
 }
 
 export default function ProfileScreen() {
-  const { profile, signOut } = useSession();
+  const { profile, refreshProfile, signOut } = useSession();
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  async function changePhoto() {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setPhotoError("Allow photo access in Settings to change your picture.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      quality: 0.7,
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
+    if (result.canceled || !result.assets[0]) return;
+    const asset = result.assets[0];
+    setPhotoError(null);
+    setUploadingPhoto(true);
+    try {
+      await uploadProfilePhoto(asset.uri, asset.fileName ?? `photo-${Date.now()}.jpg`, asset.mimeType ?? "image/jpeg");
+      await refreshProfile();
+    } catch (err) {
+      setPhotoError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not upload your photo"));
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
 
   return (
     <View style={styles.container}>
       <TabHeader title="Profile" />
 
-      <View style={styles.body}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{profile?.fullName?.[0]?.toUpperCase() ?? "?"}</Text>
-        </View>
+      <ScrollView style={styles.scrollArea} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <Pressable style={styles.avatarWrap} onPress={changePhoto} disabled={uploadingPhoto}>
+          {profile?.photoUrl ? (
+            <Image source={{ uri: profile.photoUrl }} style={styles.avatarImage} />
+          ) : (
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{profile?.fullName?.[0]?.toUpperCase() ?? "?"}</Text>
+            </View>
+          )}
+          <View style={styles.avatarEditBadge}>
+            {uploadingPhoto ? (
+              <LoadingDots size={4} colors={[COLORS.white, COLORS.white, COLORS.white]} />
+            ) : (
+              <Ionicons name="camera" size={13} color={COLORS.white} />
+            )}
+          </View>
+        </Pressable>
+        {photoError && <Text style={styles.photoErrorText}>{photoError}</Text>}
         <Text style={styles.name}>{profile?.fullName ?? "—"}</Text>
         <Text style={styles.phone}>{profile?.phone}</Text>
 
@@ -82,7 +128,7 @@ export default function ProfileScreen() {
           <Ionicons name="log-out-outline" size={18} color={COLORS.red} />
           <Text style={styles.signOutText}>Sign Out</Text>
         </Pressable>
-      </View>
+      </ScrollView>
 
       <BottomNav active="profile" />
 
@@ -105,7 +151,9 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  body: { flex: 1, alignItems: "center", paddingTop: 32, paddingHorizontal: 20 },
+  scrollArea: { flex: 1 },
+  body: { alignItems: "center", paddingTop: 32, paddingHorizontal: 20, paddingBottom: 32 },
+  avatarWrap: { marginBottom: 14 },
   avatar: {
     width: 72,
     height: 72,
@@ -113,9 +161,23 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.navy,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 14,
   },
+  avatarImage: { width: 72, height: 72, borderRadius: 36 },
   avatarText: { color: COLORS.amber, fontSize: 28, fontFamily: FONT.extrabold },
+  avatarEditBadge: {
+    position: "absolute",
+    right: -2,
+    bottom: -2,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: COLORS.amber,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: COLORS.bg,
+  },
+  photoErrorText: { color: COLORS.red, fontSize: 12, textAlign: "center", marginBottom: 10 },
   name: { color: COLORS.navy, fontSize: 17, fontFamily: FONT.bold },
   phone: { color: COLORS.slate, fontSize: 13, marginTop: 2, marginBottom: 24, fontFamily: FONT.regular },
   menu: {

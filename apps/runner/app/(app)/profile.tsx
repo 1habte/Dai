@@ -1,13 +1,16 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
 import { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
 import { useSession } from "../../context/session";
 import { useRunnerProfile } from "../../context/runnerProfile";
 import { BottomNav } from "../../components/BottomNav";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { LoadingDots } from "../../components/LoadingDots";
 import { updateVehicleType, type VehicleType } from "../../lib/runners";
+import { uploadProfilePhoto } from "../../lib/profile";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 
 const VEHICLE_LABELS: Record<VehicleType, string> = {
@@ -27,12 +30,40 @@ const VEHICLE_ICONS: Record<VehicleType, keyof typeof Ionicons.glyphMap> = {
 const VEHICLES: VehicleType[] = ["motorbike", "bicycle", "on_foot", "car"];
 
 export default function RunnerProfileScreen() {
-  const { profile, signOut } = useSession();
+  const { profile, refreshProfile, signOut } = useSession();
   const { runner, refresh } = useRunnerProfile();
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState(false);
   const [savingVehicle, setSavingVehicle] = useState<VehicleType | null>(null);
   const [vehicleError, setVehicleError] = useState<string | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  async function changePhoto() {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setPhotoError("Allow photo access in Settings to change your picture.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      quality: 0.7,
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
+    if (result.canceled || !result.assets[0]) return;
+    const asset = result.assets[0];
+    setPhotoError(null);
+    setUploadingPhoto(true);
+    try {
+      await uploadProfilePhoto(asset.uri, asset.fileName ?? `photo-${Date.now()}.jpg`, asset.mimeType ?? "image/jpeg");
+      await refreshProfile();
+    } catch (err) {
+      setPhotoError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not upload your photo"));
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
 
   async function chooseVehicle(vehicleType: VehicleType) {
     if (runner?.vehicleType === vehicleType) {
@@ -58,10 +89,24 @@ export default function RunnerProfileScreen() {
         <Text style={styles.title}>Profile</Text>
       </View>
 
-      <View style={styles.body}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{profile?.fullName?.[0]?.toUpperCase() ?? "?"}</Text>
-        </View>
+      <ScrollView style={styles.scrollArea} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <Pressable style={styles.avatarWrap} onPress={changePhoto} disabled={uploadingPhoto}>
+          {profile?.photoUrl ? (
+            <Image source={{ uri: profile.photoUrl }} style={styles.avatarImage} />
+          ) : (
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{profile?.fullName?.[0]?.toUpperCase() ?? "?"}</Text>
+            </View>
+          )}
+          <View style={styles.avatarEditBadge}>
+            {uploadingPhoto ? (
+              <LoadingDots size={4} colors={[COLORS.white, COLORS.white, COLORS.white]} />
+            ) : (
+              <Ionicons name="camera" size={13} color={COLORS.white} />
+            )}
+          </View>
+        </Pressable>
+        {photoError && <Text style={styles.photoErrorText}>{photoError}</Text>}
         <Text style={styles.name}>{profile?.fullName ?? "—"}</Text>
         <Text style={styles.phone}>{profile?.phone}</Text>
 
@@ -89,13 +134,24 @@ export default function RunnerProfileScreen() {
             <Text style={styles.menuValue}>{runner ? VEHICLE_LABELS[runner.vehicleType] : "—"}</Text>
             <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
           </Pressable>
+
+          <Pressable
+            style={[styles.menuItem, styles.menuItemLast]}
+            onPress={() => router.push("/account-settings" as never)}
+          >
+            <View style={styles.menuIconWrap}>
+              <Ionicons name="settings-outline" size={18} color={COLORS.navy} />
+            </View>
+            <Text style={styles.menuLabel}>Account Settings</Text>
+            <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
+          </Pressable>
         </View>
 
         <Pressable style={styles.signOutButton} onPress={() => setConfirmingSignOut(true)}>
           <Ionicons name="log-out-outline" size={18} color={COLORS.red} />
           <Text style={styles.signOutText}>Sign Out</Text>
         </Pressable>
-      </View>
+      </ScrollView>
 
       <BottomNav active="profile" />
 
@@ -157,7 +213,9 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   header: { paddingTop: 60, paddingHorizontal: 20, paddingBottom: 20 },
   title: { color: COLORS.navy, fontSize: 24, fontFamily: FONT.extrabold },
-  body: { flex: 1, paddingHorizontal: 20, alignItems: "center" },
+  scrollArea: { flex: 1 },
+  body: { paddingHorizontal: 20, alignItems: "center", paddingBottom: 32 },
+  avatarWrap: { marginBottom: 12 },
   avatar: {
     width: 72,
     height: 72,
@@ -165,9 +223,23 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.navy,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 12,
   },
+  avatarImage: { width: 72, height: 72, borderRadius: 36 },
   avatarText: { color: COLORS.white, fontSize: 28, fontFamily: FONT.extrabold },
+  avatarEditBadge: {
+    position: "absolute",
+    right: -2,
+    bottom: -2,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: COLORS.amber,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: COLORS.bg,
+  },
+  photoErrorText: { color: COLORS.red, fontSize: 12, textAlign: "center", marginBottom: 10 },
   name: { color: COLORS.navy, fontSize: 18, fontFamily: FONT.bold },
   phone: { color: COLORS.slate, fontSize: 13, marginTop: 2, marginBottom: 20 },
   statRow: { flexDirection: "row", gap: 12, width: "100%", marginBottom: 20 },
@@ -194,7 +266,10 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 14,
     paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
+  menuItemLast: { borderBottomWidth: 0 },
   menuIconWrap: {
     width: 34,
     height: 34,

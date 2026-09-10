@@ -1,5 +1,5 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import * as Notifications from "expo-notifications";
@@ -246,10 +246,7 @@ export default function RunnerHomeScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        {/* Text-only — the new Dai mark is a wordmark, not a compact glyph,
-            so it doesn't hold up shrunk to eyebrow-icon size the way the old
-            icon-only "R" mark did. */}
-        <Text style={styles.eyebrow}>DAI PRO</Text>
+        <Image source={require("../../assets/dai_cap_red.png")} style={styles.brandMark} resizeMode="contain" />
         <Text style={styles.title}>{profile?.fullName ? `Hi, ${profile.fullName.split(" ")[0]}` : "Home"}</Text>
       </View>
 
@@ -329,6 +326,7 @@ export default function RunnerHomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   header: { paddingTop: 60, paddingHorizontal: 20, paddingBottom: 20 },
+  brandMark: { width: 34, height: 22, marginBottom: 6 },
   eyebrow: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.bold, letterSpacing: 1 },
   title: { color: COLORS.navy, fontSize: 24, fontFamily: FONT.extrabold, marginTop: 4 },
   body: { flex: 1, paddingHorizontal: 20, gap: 16 },
