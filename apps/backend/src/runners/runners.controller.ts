@@ -23,6 +23,11 @@ export class RunnersController {
     return this.runnersService.findMine(user.id);
   }
 
+  @Get("me/stats/today")
+  todayStats(@CurrentUser() user: SupabaseUser) {
+    return this.runnersService.getTodayStats(user.id);
+  }
+
   @Patch("me/vehicle")
   updateVehicle(@CurrentUser() user: SupabaseUser, @Body("vehicleType") vehicleType: VehicleType) {
     return this.runnersService.updateVehicleType(user.id, vehicleType);

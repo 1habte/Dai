@@ -1,12 +1,20 @@
-import { COLORS } from "../lib/theme";
+import { COLORS, SHADOW } from "../lib/theme";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import Mapbox, { Camera, LineLayer, MapView, MarkerView, ShapeSource } from "@rnmapbox/maps";
+import { Camera, LineLayer, MapView, MarkerView, ShapeSource } from "@rnmapbox/maps";
+import mutedStyle from "../assets/map-style-muted.json";
 
 // Used only until the runner's own GPS fix arrives — keeps the map from
 // opening on (0, 0) in the ocean.
 const ADDIS_ABABA_CENTER: [number, number] = [38.7635, 9.005];
+
+// A warm-neutral edit of Mapbox's own light-v11 style (same sources/sprite/
+// glyphs, only fill/line/label colors touched) — the stock Light style's
+// cool blue-grey competed with the brand's red accent instead of receding
+// behind it. Stringified once at module scope since MapView's `styleJSON`
+// prop wants a string, not the parsed style object.
+const MUTED_STYLE_JSON = JSON.stringify(mutedStyle);
 
 export interface RunnerMapStop {
   id: string;
@@ -108,7 +116,7 @@ export function RunnerMap({
     <View style={[styles.container, height ? { height } : styles.flexFill]}>
       <MapView
         style={styles.map}
-        styleURL={Mapbox.StyleURL.Light}
+        styleJSON={MUTED_STYLE_JSON}
         scaleBarEnabled={false}
         compassEnabled={false}
         attributionEnabled={false}
@@ -180,11 +188,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 2,
     borderColor: COLORS.white,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3,
-    elevation: 3,
+    ...SHADOW.heavy,
   },
   stopPinDone: { opacity: 0.5 },
   stopPinText: { color: COLORS.white, fontSize: 12, fontWeight: "800" },

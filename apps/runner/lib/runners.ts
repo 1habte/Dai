@@ -37,3 +37,13 @@ export function setOnlineStatus(isOnline: boolean) {
 export function updateMyLocation(lat: number, lng: number) {
   return apiPatch<RunnerProfile>("/runners/location", { lat, lng });
 }
+
+export interface RunnerTodayStats {
+  earningsEtb: number;
+  deliveries: number;
+  onlineHours: number;
+}
+
+export function getMyTodayStats() {
+  return apiGet<RunnerTodayStats>("/runners/me/stats/today");
+}

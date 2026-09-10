@@ -6,7 +6,7 @@ import * as Notifications from "expo-notifications";
 import { router, useFocusEffect } from "expo-router";
 import { useSession } from "../../context/session";
 import { useRunnerProfile } from "../../context/runnerProfile";
-import { setOnlineStatus } from "../../lib/runners";
+import { setOnlineStatus, getMyTodayStats, type RunnerTodayStats } from "../../lib/runners";
 import {
   acceptErrand,
   getMyActiveErrand,
@@ -76,6 +76,7 @@ export default function RunnerHomeScreen() {
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
   const [acting, setActing] = useState<"accept" | "reject" | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
+  const [stats, setStats] = useState<RunnerTodayStats | null>(null);
   // Tracks what's already been seen so a fresh poll only alerts on genuinely
   // NEW jobs, not the same ones still sitting there — null until the first
   // poll resolves, so that first read never itself counts as "new".
@@ -85,12 +86,21 @@ export default function RunnerHomeScreen() {
     if (runner) setIsOnline(runner.isOnline);
   }, [runner?.isOnline]);
 
+  const refreshStats = useCallback(() => {
+    getMyTodayStats()
+      .then(setStats)
+      .catch(() => {
+        // Home just falls back to its zero-state dashes — not worth its own error banner.
+      });
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       getMyActiveErrand()
         .then(setActiveErrand)
         .catch(() => setActiveErrand(null));
-    }, []),
+      refreshStats();
+    }, [refreshStats]),
   );
 
   // The incoming-job card itself, showing up right on Home with full
@@ -144,6 +154,7 @@ export default function RunnerHomeScreen() {
     try {
       await setOnlineStatus(next);
       await refresh();
+      refreshStats();
     } catch (err) {
       setIsOnline(!next);
       setToggleError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not update your status"));
@@ -181,11 +192,30 @@ export default function RunnerHomeScreen() {
         <RunnerMap myLocation={myLocation} />
 
         <View style={[styles.headerOverlay, { top: 16 + insets.top }]}>
-          <View style={styles.headerLeft}>
-            <Image source={require("../../assets/dai_mark_red.png")} style={styles.brandMark} resizeMode="contain" />
-            <Text style={styles.title}>{profile?.fullName ? `Hi, ${profile.fullName.split(" ")[0]}` : "Home"}</Text>
+          <View style={styles.headerTopRow}>
+            <View style={styles.headerLeft}>
+              <Image source={require("../../assets/dai_mark_red.png")} style={styles.brandMark} resizeMode="contain" />
+              <Text style={styles.title}>{profile?.fullName ? `Hi, ${profile.fullName.split(" ")[0]}` : "Home"}</Text>
+            </View>
+            <OnlineToggle isOnline={isOnline} onToggle={toggle} />
           </View>
-          <OnlineToggle isOnline={isOnline} onToggle={toggle} />
+
+          <View style={styles.statsRow}>
+            <View style={styles.statCell}>
+              <Text style={styles.statValue}>{stats ? stats.deliveries : "—"}</Text>
+              <Text style={styles.statLabel}>Deliveries</Text>
+            </View>
+            <View style={styles.statDivider} />
+            <View style={styles.statCell}>
+              <Text style={styles.statValue}>{stats ? stats.onlineHours.toFixed(1) : "—"}</Text>
+              <Text style={styles.statLabel}>Hrs online</Text>
+            </View>
+            <View style={styles.statDivider} />
+            <View style={styles.statCell}>
+              <Text style={styles.statValue}>{stats ? Math.round(stats.earningsEtb).toLocaleString() : "—"}</Text>
+              <Text style={styles.statLabel}>ETB today</Text>
+            </View>
+          </View>
         </View>
 
         <View style={styles.bottomOverlay}>
@@ -280,19 +310,33 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 20,
     right: 20,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.cream,
     borderRadius: RADIUS.lg,
     paddingVertical: 12,
     paddingHorizontal: 16,
     ...SHADOW.heavy,
   },
+  headerTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   headerLeft: { flexShrink: 1 },
   brandMark: { width: 42, height: 18, marginBottom: 4 },
   eyebrow: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.bold, letterSpacing: 1 },
   title: { color: COLORS.navy, fontSize: 20, fontFamily: FONT.extrabold },
+  statsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  statCell: { flex: 1, alignItems: "center" },
+  statDivider: { width: 1, height: 28, backgroundColor: COLORS.border },
+  statValue: { color: COLORS.navy, fontSize: 16, fontFamily: FONT.extrabold },
+  statLabel: { color: COLORS.slate, fontSize: 10.5, fontFamily: FONT.semibold, marginTop: 2 },
   bottomOverlay: {
     position: "absolute",
     left: 20,
@@ -334,7 +378,7 @@ const styles = StyleSheet.create({
   activeJobTitle: { color: COLORS.white, fontSize: 14, fontFamily: FONT.bold },
   activeJobSubtitle: { color: "rgba(255,255,255,0.85)", fontSize: 11.5, marginTop: 2 },
   jobCard: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.cream,
     borderRadius: RADIUS.lg,
     padding: 18,
     borderWidth: 1.5,

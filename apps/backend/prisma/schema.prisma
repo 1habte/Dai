@@ -190,6 +190,18 @@ model RunnerProfile {
 
   errands Errand[]       @relation("RunnerErrands")
   payouts RunnerPayout[]
+  onlineSessions RunnerOnlineSession[]
+}
+
+// One row per online→offline stretch, opened/closed by RunnersService's
+// setOnlineStatus — isOnline alone is a bare flag with no history, so
+// "hours online today" has nothing else to reconstruct from.
+model RunnerOnlineSession {
+  id        String        @id @default(uuid())
+  runnerId  String
+  runner    RunnerProfile @relation(fields: [runnerId], references: [id])
+  startedAt DateTime      @default(now())
+  endedAt   DateTime?
 }
 
 model Errand {
@@ -289,6 +301,7 @@ model RunnerPayout {
   errandId   String        @unique
   errand     Errand        @relation(fields: [errandId], references: [id])
   amountEtb  Decimal
+  createdAt  DateTime      @default(now())
   settledAt  DateTime?
 }
 

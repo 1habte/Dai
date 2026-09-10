@@ -102,6 +102,64 @@ export class RunnersService {
     if (isOnline && profile.applicationStatus !== "approved") {
       throw new ForbiddenException("Your runner application hasn't been approved yet");
     }
+
+    // Only act on an actual flip — a redundant setOnlineStatus(true) while
+    // already online (or vice versa) shouldn't open a second session or
+    // close one that's already shut.
+    if (isOnline && !profile.isOnline) {
+      await this.prisma.runnerOnlineSession.create({ data: { runnerId: profile.id } });
+    } else if (!isOnline && profile.isOnline) {
+      const open = await this.prisma.runnerOnlineSession.findFirst({
+        where: { runnerId: profile.id, endedAt: null },
+        orderBy: { startedAt: "desc" },
+      });
+      if (open) {
+        await this.prisma.runnerOnlineSession.update({ where: { id: open.id }, data: { endedAt: new Date() } });
+      }
+    }
+
     return this.prisma.runnerProfile.update({ where: { userId }, data: { isOnline } });
+  }
+
+  /** "Today" = Addis Ababa's local day — a fixed UTC+3 offset, no DST. */
+  private startOfTodayAddis(): Date {
+    const ADDIS_OFFSET_MS = 3 * 60 * 60 * 1000;
+    const shifted = new Date(Date.now() + ADDIS_OFFSET_MS);
+    shifted.setUTCHours(0, 0, 0, 0);
+    return new Date(shifted.getTime() - ADDIS_OFFSET_MS);
+  }
+
+  async getTodayStats(userId: string) {
+    const profile = await this.prisma.runnerProfile.findUnique({ where: { userId } });
+    if (!profile) throw new NotFoundException("No runner profile — apply first");
+
+    const startOfToday = this.startOfTodayAddis();
+    const now = new Date();
+
+    const [payouts, sessions] = await Promise.all([
+      this.prisma.runnerPayout.findMany({
+        where: { runnerId: profile.id, createdAt: { gte: startOfToday } },
+        select: { amountEtb: true },
+      }),
+      this.prisma.runnerOnlineSession.findMany({
+        where: {
+          runnerId: profile.id,
+          startedAt: { lt: now },
+          OR: [{ endedAt: null }, { endedAt: { gt: startOfToday } }],
+        },
+        select: { startedAt: true, endedAt: true },
+      }),
+    ]);
+
+    const earningsEtb = payouts.reduce((sum, p) => sum + Number(p.amountEtb), 0);
+    const deliveries = payouts.length;
+
+    const onlineMs = sessions.reduce((sum, s) => {
+      const start = Math.max(s.startedAt.getTime(), startOfToday.getTime());
+      const end = Math.min((s.endedAt ?? now).getTime(), now.getTime());
+      return sum + Math.max(0, end - start);
+    }, 0);
+
+    return { earningsEtb, deliveries, onlineHours: onlineMs / (60 * 60 * 1000) };
   }
 }

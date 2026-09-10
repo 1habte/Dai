@@ -4,7 +4,7 @@ import { PricingService } from "../pricing/pricing.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { TrackingGateway } from "../tracking/tracking.gateway";
 import { SupabaseService } from "../auth/supabase.service";
-import type { PricingConfig } from "@prisma/client";
+import { Prisma, type PricingConfig } from "@prisma/client";
 import { CreateErrandDto } from "./dto/create-errand.dto";
 import type { ErrandStatus, ErrandType } from "@prisma/client";
 import { randomUUID } from "crypto";
@@ -276,8 +276,40 @@ export class ErrandsService {
       data: { status, statusEvents: { create: { status } } },
       include: DETAIL_INCLUDE,
     });
+    if (status === "delivered" && updated.runnerId) {
+      await this.payOutRunner(updated.runnerId, updated.id, updated.baseSourcingFeeEtb, updated.distanceFeeEtb, updated.waitTimeFeeEtb);
+    }
     this.notifyStatus(updated.id, updated.customerId, status);
     return updated;
+  }
+
+  /**
+   * Credits the runner for a delivered errand — a RunnerPayout record plus
+   * the matching bump to their running floatBalanceEtb (already shown on
+   * the runner app's Profile screen, but nothing wrote to it before this).
+   * Guarded by RunnerPayout's unique errandId: if updateStatus somehow runs
+   * twice for the same errand, the second attempt hits that constraint and
+   * is swallowed rather than double-paying the runner.
+   */
+  private async payOutRunner(
+    runnerId: string,
+    errandId: string,
+    baseSourcingFeeEtb: Prisma.Decimal,
+    distanceFeeEtb: Prisma.Decimal,
+    waitTimeFeeEtb: Prisma.Decimal | null,
+  ) {
+    const amountEtb = baseSourcingFeeEtb.plus(distanceFeeEtb).plus(waitTimeFeeEtb ?? 0);
+    try {
+      await this.prisma.$transaction([
+        this.prisma.runnerPayout.create({ data: { runnerId, errandId, amountEtb } }),
+        this.prisma.runnerProfile.update({
+          where: { id: runnerId },
+          data: { floatBalanceEtb: { increment: amountEtb } },
+        }),
+      ]);
+    } catch (err) {
+      if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002")) throw err;
+    }
   }
 
   /**
