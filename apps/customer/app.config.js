@@ -58,6 +58,17 @@ module.exports = {
           image: "./assets/dai_boot_wordmark.png",
           imageWidth: 280,
           backgroundColor: "#FDF8F0",
+          // Android's SplashScreen API fits the icon into its own square
+          // envelope and crops whatever doesn't fit, regardless of
+          // resizeMode — fine for a square mark, not for a wide wordmark
+          // like this one, which comes out visibly cut off. iOS has no such
+          // constraint and renders the wordmark correctly, so only Android
+          // drops the image here; it shows background color for the
+          // instant before JS mounts and BootSplash paints the real
+          // wordmark uncropped.
+          android: {
+            image: null,
+          },
         },
       ],
       [

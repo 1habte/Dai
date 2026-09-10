@@ -27,6 +27,7 @@ const RUNNER_ACTIVE_STATUSES: ErrandStatus[] = [
 // not the UI label.
 const STATUS_NOTIFICATION_TEXT: Partial<Record<ErrandStatus, string>> = {
   runner_assigned: "An envoy has been assigned to your errand!",
+  sourcing: "Your envoy has arrived and is finding your item.",
   awaiting_customer_approval: "Please review your receipt.",
   en_route: "Your envoy is on the way!",
   delivered: "Your errand has been delivered.",
@@ -279,7 +280,7 @@ export class ErrandsService {
     if (status === "delivered" && updated.runnerId) {
       await this.payOutRunner(updated.runnerId, updated.id, updated.baseSourcingFeeEtb, updated.distanceFeeEtb, updated.waitTimeFeeEtb);
     }
-    this.notifyStatus(updated.id, updated.customerId, status);
+    this.notifyStatus(updated.id, updated.customerId, status, updated.createdAt);
     return updated;
   }
 
@@ -320,9 +321,15 @@ export class ErrandsService {
    * particular — show up immediately instead of only on the next manual
    * refresh.
    */
-  private notifyStatus(errandId: string, customerId: string, status: ErrandStatus) {
+  private notifyStatus(errandId: string, customerId: string, status: ErrandStatus, requestedAt?: Date) {
     this.trackingGateway.broadcastStatus({ errandId, status, timestamp: new Date().toISOString() });
-    const body = STATUS_NOTIFICATION_TEXT[status];
+    // "Delivered" gets a dynamic body with the actual elapsed time instead of
+    // the static copy every other status uses — the number is the whole
+    // point of this particular notification.
+    const body =
+      status === "delivered" && requestedAt
+        ? `Done! Your order arrived in ${Math.max(1, Math.round((Date.now() - requestedAt.getTime()) / 60000))} minutes. Enjoy!`
+        : STATUS_NOTIFICATION_TEXT[status];
     if (!body) return;
     void this.notificationsService.sendToUser(customerId, { title: "Dai", body });
   }

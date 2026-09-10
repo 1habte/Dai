@@ -54,6 +54,16 @@ module.exports = {
           image: "./assets/dai_wordmark_pro_white.png",
           imageWidth: 298,
           backgroundColor: "#F22B1D",
+          // Android's SplashScreen API fits the icon into its own square
+          // envelope and crops whatever doesn't fit, regardless of
+          // resizeMode — this wide "Dai Pro" lockup comes out visibly cut
+          // off there. iOS has no such constraint and renders it correctly,
+          // so only Android drops the image here; it shows background
+          // color for the instant before JS mounts and BootSplash paints
+          // the real lockup uncropped.
+          android: {
+            image: null,
+          },
         },
       ],
       [

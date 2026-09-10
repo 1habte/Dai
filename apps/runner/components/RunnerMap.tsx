@@ -31,10 +31,12 @@ export function RunnerMap({
   myLocation,
   stops = [],
   height,
+  statusLabel,
 }: {
   myLocation: { lat: number; lng: number } | null;
   stops?: RunnerMapStop[];
   height?: number;
+  statusLabel?: string;
 }) {
   const nextStop = stops.find((s) => !s.completedAt) ?? null;
 
@@ -166,8 +168,15 @@ export function RunnerMap({
 
         {myLocation && (
           <MarkerView coordinate={[myLocation.lng, myLocation.lat]} anchor={{ x: 0.5, y: 0.5 }}>
-            <View style={styles.selfPinRing}>
-              <View style={styles.selfPin} />
+            <View style={styles.selfMarkerWrap}>
+              <View style={styles.selfPinRing}>
+                <View style={styles.selfPin} />
+              </View>
+              {statusLabel && (
+                <View style={styles.selfLabelPill}>
+                  <Text style={styles.selfLabelText}>{statusLabel}</Text>
+                </View>
+              )}
             </View>
           </MarkerView>
         )}
@@ -192,6 +201,16 @@ const styles = StyleSheet.create({
   },
   stopPinDone: { opacity: 0.5 },
   stopPinText: { color: COLORS.white, fontSize: 12, fontWeight: "800" },
+  selfMarkerWrap: { alignItems: "center" },
+  selfLabelPill: {
+    marginTop: 6,
+    backgroundColor: COLORS.navy,
+    borderRadius: 10,
+    paddingVertical: 4,
+    paddingHorizontal: 9,
+    ...SHADOW.heavy,
+  },
+  selfLabelText: { color: COLORS.white, fontSize: 10.5, fontWeight: "800" },
   selfPinRing: {
     width: 34,
     height: 34,

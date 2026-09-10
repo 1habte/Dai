@@ -128,6 +128,14 @@ export default function RunnerProfileScreen() {
         </View>
 
         <View style={styles.menu}>
+          <Pressable style={styles.menuItem} onPress={() => router.push("/earnings" as never)}>
+            <View style={styles.menuIconWrap}>
+              <Ionicons name="cash-outline" size={18} color={COLORS.navy} />
+            </View>
+            <Text style={styles.menuLabel}>Earnings</Text>
+            <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
+          </Pressable>
+
           <Pressable style={styles.menuItem} onPress={() => setEditingVehicle(true)}>
             <View style={styles.menuIconWrap}>
               <Ionicons
@@ -228,7 +236,7 @@ const styles = StyleSheet.create({
   title: { color: COLORS.white, fontSize: 22, fontFamily: FONT.extrabold },
   scrollArea: { flex: 1 },
   body: { paddingHorizontal: 20, alignItems: "center", paddingBottom: 32 },
-  avatarWrap: { marginTop: -48, marginBottom: 12 },
+  avatarWrap: { marginTop: 20, marginBottom: 12 },
   avatar: {
     width: 88,
     height: 88,

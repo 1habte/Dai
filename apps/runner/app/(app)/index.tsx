@@ -1,12 +1,13 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import * as Notifications from "expo-notifications";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useFocusEffect } from "expo-router";
 import { useSession } from "../../context/session";
 import { useRunnerProfile } from "../../context/runnerProfile";
-import { setOnlineStatus, getMyTodayStats, type RunnerTodayStats } from "../../lib/runners";
+import { setOnlineStatus } from "../../lib/runners";
 import {
   acceptErrand,
   getMyActiveErrand,
@@ -27,24 +28,13 @@ const STOP_TYPE_LABELS: Record<StopType, string> = {
   service_location: "Service location",
 };
 
-// A short, tap-only pill that sits beside the "Hi, X" header title — a
-// separate full-width drag pill read as a whole extra chunk of UI on a
-// screen that's already a full-bleed map; this is meant to be glanced at
-// and flicked, not deliberately swiped.
-function OnlineToggle({ isOnline, onToggle }: { isOnline: boolean; onToggle: (next: boolean) => void }) {
-  return (
-    <Pressable
-      onPress={() => onToggle(!isOnline)}
-      style={[styles.toggleCompact, isOnline ? styles.toggleCompactOn : styles.toggleCompactOff]}
-    >
-      <Ionicons name={isOnline ? "flash" : "flash-outline"} size={18} color={isOnline ? COLORS.white : COLORS.slate} />
-      <Text style={[styles.toggleCompactText, isOnline && styles.toggleCompactTextOn]}>
-        {isOnline ? "Online" : "Offline"}
-      </Text>
-    </Pressable>
-  );
-}
+const STOP_TYPE_ICONS: Record<StopType, keyof typeof Ionicons.glyphMap> = {
+  pickup: "storefront-outline",
+  dropoff: "location-outline",
+  service_location: "briefcase-outline",
+};
 
+const AUTO_ACCEPT_STORAGE_KEY = "dai:runner:auto-accept";
 const POLL_MS = 8000;
 
 const TYPE_LABELS: Record<string, string> = {
@@ -62,6 +52,21 @@ function fee(e: AvailableErrand) {
   return (Number(e.baseSourcingFeeEtb) + Number(e.distanceFeeEtb)).toLocaleString();
 }
 
+// Straight-line distance from the runner's current fix to a stop — not the
+// driving distance RunnerMap's route line follows, but good enough for "is
+// this nearby" at a glance on the offer screen, and cheap enough to compute
+// for every stop on every render without hitting the Directions API for a
+// job that might get rejected a second later.
+function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const R = 6371;
+  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+  const s =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+}
+
 export default function RunnerHomeScreen() {
   const insets = useSafeAreaInsets();
   const { profile } = useSession();
@@ -76,34 +81,40 @@ export default function RunnerHomeScreen() {
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
   const [acting, setActing] = useState<"accept" | "reject" | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
-  const [stats, setStats] = useState<RunnerTodayStats | null>(null);
+  // Persisted locally — skips the manual Accept tap entirely and takes the
+  // next offer the instant it appears. Purely a client-side convenience
+  // (see accept-on-arrival effect below); there's nothing to sync with the
+  // backend since it never changes what "available" means for anyone else.
+  const [autoAccept, setAutoAccept] = useState(false);
   // Tracks what's already been seen so a fresh poll only alerts on genuinely
   // NEW jobs, not the same ones still sitting there — null until the first
   // poll resolves, so that first read never itself counts as "new".
   const knownJobIds = useRef<Set<string> | null>(null);
 
   useEffect(() => {
+    AsyncStorage.getItem(AUTO_ACCEPT_STORAGE_KEY).then((v) => {
+      if (v != null) setAutoAccept(v === "1");
+    });
+  }, []);
+
+  function toggleAutoAccept(next: boolean) {
+    setAutoAccept(next);
+    AsyncStorage.setItem(AUTO_ACCEPT_STORAGE_KEY, next ? "1" : "0");
+  }
+
+  useEffect(() => {
     if (runner) setIsOnline(runner.isOnline);
   }, [runner?.isOnline]);
-
-  const refreshStats = useCallback(() => {
-    getMyTodayStats()
-      .then(setStats)
-      .catch(() => {
-        // Home just falls back to its zero-state dashes — not worth its own error banner.
-      });
-  }, []);
 
   useFocusEffect(
     useCallback(() => {
       getMyActiveErrand()
         .then(setActiveErrand)
         .catch(() => setActiveErrand(null));
-      refreshStats();
-    }, [refreshStats]),
+    }, []),
   );
 
-  // The incoming-job card itself, showing up right on Home with full
+  // The incoming-job screen itself, showing up right on Home with full
   // details and Accept/Reject, IS the alert — a sound plays alongside it,
   // but there's no separate push notification you'd have to go dig up.
   useEffect(() => {
@@ -154,7 +165,6 @@ export default function RunnerHomeScreen() {
     try {
       await setOnlineStatus(next);
       await refresh();
-      refreshStats();
     } catch (err) {
       setIsOnline(!next);
       setToggleError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not update your status"));
@@ -184,38 +194,33 @@ export default function RunnerHomeScreen() {
     setDismissedIds((prev) => new Set(prev).add(featured.id));
   }
 
+  // Fires the instant a fresh offer lands while auto-accept is on — no
+  // offer screen shown at all, matching how a manual tap would behave, just
+  // without the tap.
+  useEffect(() => {
+    if (autoAccept && featured && acting === null) {
+      accept();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoAccept, featured?.id]);
+
   if (!runner) return null;
+
+  const sortedStops = featured ? [...featured.stops].sort((a, b) => a.order - b.order) : [];
 
   return (
     <View style={styles.container}>
       <View style={styles.mapArea}>
-        <RunnerMap myLocation={myLocation} />
+        <RunnerMap myLocation={myLocation} statusLabel={isOnline ? "You're Active" : undefined} />
 
-        <View style={[styles.headerOverlay, { top: 16 + insets.top }]}>
-          <View style={styles.headerTopRow}>
-            <View style={styles.headerLeft}>
-              <Image source={require("../../assets/dai_mark_red.png")} style={styles.brandMark} resizeMode="contain" />
-              <Text style={styles.title}>{profile?.fullName ? `Hi, ${profile.fullName.split(" ")[0]}` : "Home"}</Text>
-            </View>
-            <OnlineToggle isOnline={isOnline} onToggle={toggle} />
-          </View>
-
-          <View style={styles.statsRow}>
-            <View style={styles.statCell}>
-              <Text style={styles.statValue}>{stats ? stats.deliveries : "—"}</Text>
-              <Text style={styles.statLabel}>Deliveries</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statCell}>
-              <Text style={styles.statValue}>{stats ? stats.onlineHours.toFixed(1) : "—"}</Text>
-              <Text style={styles.statLabel}>Hrs online</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statCell}>
-              <Text style={styles.statValue}>{stats ? Math.round(stats.earningsEtb).toLocaleString() : "—"}</Text>
-              <Text style={styles.statLabel}>ETB today</Text>
-            </View>
-          </View>
+        <View style={[styles.topRow, { top: 16 + insets.top }]}>
+          <Text style={styles.title}>{profile?.fullName ? `Hi, ${profile.fullName.split(" ")[0]}` : "Home"}</Text>
+          <Switch
+            value={isOnline}
+            onValueChange={toggle}
+            trackColor={{ false: "#D8DCE1", true: COLORS.green }}
+            thumbColor={COLORS.white}
+          />
         </View>
 
         <View style={styles.bottomOverlay}>
@@ -238,67 +243,94 @@ export default function RunnerHomeScreen() {
               <Ionicons name="chevron-forward" size={18} color={COLORS.white} />
             </Pressable>
           )}
-
-          {featured && (
-            <View style={styles.jobCard}>
-              <Text style={styles.jobCardEyebrow}>New Errand Nearby</Text>
-              <View style={styles.jobCardHeader}>
-                <Text style={styles.jobType}>{TYPE_LABELS[featured.type] ?? featured.type}</Text>
-                <Text style={styles.jobFee}>{fee(featured)} ETB</Text>
-              </View>
-              <View style={styles.jobCustomerRow}>
-                <Ionicons name="person-circle-outline" size={15} color={COLORS.slate} />
-                <Text style={styles.jobCustomerText}>{featured.customer.fullName ?? "Customer"}</Text>
-              </View>
-
-              {featured.inputs[0] && (
-                <Text style={styles.jobDescription} numberOfLines={3}>
-                  {featured.inputs[0].content}
-                </Text>
-              )}
-
-              <View style={styles.jobStopsList}>
-                {[...featured.stops]
-                  .sort((a, b) => a.order - b.order)
-                  .map((stop, i) => (
-                    <View key={stop.id} style={styles.jobStopRow}>
-                      <View style={[styles.jobStopDot, stop.type === "dropoff" && styles.jobStopDotDropoff]} />
-                      <Text style={styles.jobStopKind}>{STOP_TYPE_LABELS[stop.type] ?? `Stop ${i + 1}`}</Text>
-                      <Text style={styles.jobStopText} numberOfLines={1}>
-                        {stop.label ?? "Location not set"}
-                      </Text>
-                    </View>
-                  ))}
-              </View>
-
-              {jobError && <Text style={styles.errorText}>{jobError}</Text>}
-
-              <View style={styles.jobActionsRow}>
-                <Pressable
-                  style={[styles.rejectButton, acting !== null && styles.buttonDisabled]}
-                  onPress={reject}
-                  disabled={acting !== null}
-                >
-                  <Text style={styles.rejectButtonText}>Reject</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.acceptButton, acting !== null && styles.buttonDisabled]}
-                  onPress={accept}
-                  disabled={acting !== null}
-                >
-                  {acting === "accept" ? (
-                    <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
-                  ) : (
-                    <Text style={styles.acceptButtonText}>Accept</Text>
-                  )}
-                </Pressable>
-              </View>
-            </View>
-          )}
         </View>
       </View>
 
+      {isOnline && !activeErrand && (
+        <View style={[styles.dockedPanel, { paddingBottom: 12 + insets.bottom }]}>
+          <View style={styles.dockedRow}>
+            <View style={styles.dockedIconWrap}>
+              <Ionicons name="flash" size={16} color={COLORS.amber} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.dockedLabel}>Auto-accept jobs</Text>
+              <Text style={styles.dockedSub}>New offers are accepted for you automatically</Text>
+            </View>
+            <Switch
+              value={autoAccept}
+              onValueChange={toggleAutoAccept}
+              trackColor={{ false: "#D8DCE1", true: COLORS.green }}
+              thumbColor={COLORS.white}
+            />
+          </View>
+        </View>
+      )}
+
       <BottomNav active="home" />
+
+      {featured && !autoAccept && (
+        <View style={styles.incomingScreen}>
+          <View style={[styles.incomingHeader, { paddingTop: 14 + insets.top }]}>
+            <Text style={styles.incomingTitle}>New Order</Text>
+            <Pressable onPress={reject} disabled={acting !== null} hitSlop={10}>
+              <Text style={styles.incomingReject}>Reject</Text>
+            </Pressable>
+          </View>
+
+          <RunnerMap
+            myLocation={myLocation}
+            stops={sortedStops.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, type: s.type, completedAt: null }))}
+            height={220}
+          />
+
+          <ScrollView style={styles.incomingBody} contentContainerStyle={styles.incomingBodyContent}>
+            <Text style={styles.incomingSectionLabel}>Order Details</Text>
+            {sortedStops.map((stop, i) => (
+              <View key={stop.id} style={styles.incomingStopRow}>
+                <View style={styles.incomingStopIconWrap}>
+                  <Ionicons name={STOP_TYPE_ICONS[stop.type]} size={16} color={COLORS.navy} />
+                </View>
+                <View style={styles.incomingStopTextCol}>
+                  <Text style={styles.incomingStopKind}>{STOP_TYPE_LABELS[stop.type] ?? `Stop ${i + 1}`}</Text>
+                  <Text style={styles.incomingStopLabel} numberOfLines={2}>
+                    {stop.label ?? "Location not set"}
+                  </Text>
+                </View>
+                {myLocation && (
+                  <Text style={styles.incomingStopDistance}>{haversineKm(myLocation, stop).toFixed(2)} km</Text>
+                )}
+              </View>
+            ))}
+
+            {featured.inputs[0] && (
+              <>
+                <View style={styles.incomingDivider} />
+                <Text style={styles.incomingSectionLabel}>{TYPE_LABELS[featured.type] ?? featured.type}</Text>
+                <Text style={styles.incomingDescription}>{featured.inputs[0].content}</Text>
+              </>
+            )}
+          </ScrollView>
+
+          <View style={[styles.incomingFooter, { paddingBottom: 16 + insets.bottom }]}>
+            {jobError && <Text style={styles.errorText}>{jobError}</Text>}
+            <View style={styles.incomingPayoutRow}>
+              <Text style={styles.incomingPayoutLabel}>You&apos;ll earn</Text>
+              <Text style={styles.incomingPayoutValue}>{fee(featured)} ETB</Text>
+            </View>
+            <Pressable
+              style={[styles.incomingAcceptButton, acting !== null && styles.buttonDisabled]}
+              onPress={accept}
+              disabled={acting !== null}
+            >
+              {acting === "accept" ? (
+                <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+              ) : (
+                <Text style={styles.incomingAcceptText}>Accept</Text>
+              )}
+            </Pressable>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -306,37 +338,23 @@ export default function RunnerHomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   mapArea: { flex: 1 },
-  headerOverlay: {
+  topRow: {
     position: "absolute",
     left: 20,
     right: 20,
-    backgroundColor: COLORS.cream,
-    borderRadius: RADIUS.lg,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    ...SHADOW.heavy,
-  },
-  headerTopRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  headerLeft: { flexShrink: 1 },
-  brandMark: { width: 42, height: 18, marginBottom: 4 },
-  eyebrow: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.bold, letterSpacing: 1 },
-  title: { color: COLORS.navy, fontSize: 20, fontFamily: FONT.extrabold },
-  statsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+  title: {
+    color: COLORS.navy,
+    fontSize: 17,
+    fontFamily: FONT.extrabold,
+    textShadowColor: "rgba(255,255,255,0.9)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
   },
-  statCell: { flex: 1, alignItems: "center" },
-  statDivider: { width: 1, height: 28, backgroundColor: COLORS.border },
-  statValue: { color: COLORS.navy, fontSize: 16, fontFamily: FONT.extrabold },
-  statLabel: { color: COLORS.slate, fontSize: 10.5, fontFamily: FONT.semibold, marginTop: 2 },
+  errorText: { color: COLORS.red, fontSize: 13, textAlign: "center" },
   bottomOverlay: {
     position: "absolute",
     left: 20,
@@ -344,20 +362,6 @@ const styles = StyleSheet.create({
     bottom: 20,
     gap: 16,
   },
-  toggleCompact: {
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 2,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: RADIUS.md,
-    flexShrink: 0,
-  },
-  toggleCompactOn: { backgroundColor: COLORS.green },
-  toggleCompactOff: { backgroundColor: "#E7EAEE" },
-  toggleCompactText: { fontSize: 11, fontFamily: FONT.bold, color: COLORS.slate },
-  toggleCompactTextOn: { color: COLORS.white },
-  errorText: { color: COLORS.red, fontSize: 13, textAlign: "center" },
   activeJobCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -365,6 +369,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.amber,
     borderRadius: RADIUS.lg,
     padding: 16,
+    ...SHADOW.heavy,
   },
   activeJobIconWrap: {
     width: 36,
@@ -377,51 +382,95 @@ const styles = StyleSheet.create({
   activeJobTextCol: { flex: 1 },
   activeJobTitle: { color: COLORS.white, fontSize: 14, fontFamily: FONT.bold },
   activeJobSubtitle: { color: "rgba(255,255,255,0.85)", fontSize: 11.5, marginTop: 2 },
-  jobCard: {
+  dockedPanel: {
     backgroundColor: COLORS.cream,
-    borderRadius: RADIUS.lg,
-    padding: 18,
-    borderWidth: 1.5,
-    borderColor: COLORS.amberBorder,
+    paddingTop: 12,
+    paddingHorizontal: 20,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  dockedRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  dockedIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.amberSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dockedLabel: { color: COLORS.navy, fontSize: 13.5, fontFamily: FONT.bold },
+  dockedSub: { color: COLORS.slate, fontSize: 11, marginTop: 1 },
+  buttonDisabled: { opacity: 0.5 },
+  incomingScreen: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: COLORS.bg,
+    zIndex: 10,
+    elevation: 10,
+  },
+  incomingHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingBottom: 14,
+    backgroundColor: COLORS.white,
+  },
+  incomingTitle: { color: COLORS.navy, fontSize: 17, fontFamily: FONT.extrabold },
+  incomingReject: { color: COLORS.amber, fontSize: 14.5, fontFamily: FONT.bold },
+  incomingBody: { flex: 1 },
+  incomingBodyContent: { padding: 20, paddingBottom: 32 },
+  incomingSectionLabel: {
+    color: COLORS.slate,
+    fontSize: 11,
+    fontFamily: FONT.extrabold,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    marginBottom: 12,
+  },
+  incomingStopRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    paddingBottom: 16,
+  },
+  incomingStopIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: COLORS.amberSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  incomingStopTextCol: { flex: 1 },
+  incomingStopKind: { color: COLORS.navy, fontSize: 13, fontFamily: FONT.bold },
+  incomingStopLabel: { color: COLORS.slate, fontSize: 12.5, marginTop: 2, lineHeight: 17 },
+  incomingStopDistance: { color: COLORS.navy, fontSize: 12.5, fontFamily: FONT.bold },
+  incomingDivider: { height: 1, backgroundColor: COLORS.border, marginBottom: 16 },
+  incomingDescription: { color: COLORS.navy, fontSize: 13.5, lineHeight: 19 },
+  incomingFooter: {
+    padding: 20,
+    backgroundColor: COLORS.white,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
     ...SHADOW.heavy,
   },
-  jobCardEyebrow: {
-    color: COLORS.amber,
-    fontSize: 10.5,
-    fontFamily: FONT.extrabold,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    marginBottom: 8,
+  incomingPayoutRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 14,
   },
-  jobCardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
-  jobType: { color: COLORS.navy, fontSize: 16, fontFamily: FONT.extrabold },
-  jobFee: { color: COLORS.amber, fontSize: 17, fontFamily: FONT.extrabold },
-  jobCustomerRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
-  jobCustomerText: { color: COLORS.slate, fontSize: 12.5, fontFamily: FONT.semibold },
-  jobDescription: { color: COLORS.slate, fontSize: 13, lineHeight: 18, marginBottom: 10 },
-  jobStopsList: { gap: 8, marginBottom: 16 },
-  jobStopRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  jobStopDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: COLORS.navy, flexShrink: 0 },
-  jobStopDotDropoff: { backgroundColor: COLORS.amber },
-  jobStopKind: { color: COLORS.navy, fontSize: 11.5, fontFamily: FONT.bold, width: 92, flexShrink: 0 },
-  jobStopText: { flex: 1, color: COLORS.slate, fontSize: 12.5 },
-  jobActionsRow: { flexDirection: "row", gap: 10 },
-  rejectButton: {
-    flex: 1,
-    borderWidth: 1.5,
-    borderColor: COLORS.amberBorder,
+  incomingPayoutLabel: { color: COLORS.slate, fontSize: 13.5, fontFamily: FONT.semibold },
+  incomingPayoutValue: { color: COLORS.amber, fontSize: 22, fontFamily: FONT.extrabold },
+  incomingAcceptButton: {
+    backgroundColor: COLORS.amber,
     borderRadius: RADIUS.md,
-    paddingVertical: 13,
+    paddingVertical: 16,
     alignItems: "center",
   },
-  rejectButtonText: { color: COLORS.amber, fontSize: 14, fontFamily: FONT.bold },
-  acceptButton: {
-    flex: 1,
-    backgroundColor: COLORS.green,
-    borderRadius: RADIUS.md,
-    paddingVertical: 13,
-    alignItems: "center",
-  },
-  acceptButtonText: { color: COLORS.white, fontSize: 14, fontFamily: FONT.bold },
-  buttonDisabled: { opacity: 0.5 },
+  incomingAcceptText: { color: COLORS.white, fontSize: 15, fontFamily: FONT.bold },
 });

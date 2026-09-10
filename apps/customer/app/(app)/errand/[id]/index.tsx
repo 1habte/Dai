@@ -91,9 +91,12 @@ const PHASE_COPY: { headline: string; subtitle: string }[] = [
   { headline: "Delivered!", subtitle: "Enjoy your item." },
 ];
 
-function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-}
+const STEP_ICONS: (keyof typeof Ionicons.glyphMap)[] = [
+  "document-text-outline",
+  "bag-handle-outline",
+  "bicycle-outline",
+  "home-outline",
+];
 
 export default function ErrandTrackingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -281,49 +284,31 @@ export default function ErrandTrackingScreen() {
                 <Text style={styles.headline}>{PHASE_COPY[ordinal].headline}</Text>
                 <Text style={styles.subtitle}>{PHASE_COPY[ordinal].subtitle}</Text>
 
-                <View style={styles.timelineDivider} />
-
-                {MAIN_STEPS.map((step, i) => {
-                  const event = errand.statusEvents.find((e) => step.matches.includes(e.status));
-                  const reached = ordinal >= i;
-                  const current = ordinal === i;
-                  const isLast = i === MAIN_STEPS.length - 1;
-                  // The final step has nothing further to be "in progress"
-                  // toward — being current there means it's actually done,
-                  // not still underway, so it gets the same checked look as
-                  // any earlier completed step instead of the current-step one.
-                  const done = reached && (!current || isLast);
-                  return (
-                    <View key={step.label} style={styles.stepRow}>
-                      <View style={styles.stepIndicatorCol}>
-                        <View
-                          style={[
-                            styles.stepDot,
-                            done && styles.stepDotDone,
-                            current && !isLast && styles.stepDotCurrent,
-                          ]}
-                        >
-                          {done && <Ionicons name="checkmark" size={12} color={COLORS.white} />}
-                        </View>
-                        {!isLast && (
-                          <View
-                            style={[
-                              styles.stepLine,
-                              ordinal > i && styles.stepLineDone,
-                              ordinal === i && styles.stepLineCurrent,
-                            ]}
+                <View style={styles.hStepperRow}>
+                  {MAIN_STEPS.map((step, i) => {
+                    const reached = ordinal >= i;
+                    const isLast = i === MAIN_STEPS.length - 1;
+                    return (
+                      <View key={step.label} style={styles.hStepperItem}>
+                        <View style={[styles.hStepDot, reached && styles.hStepDotDone]}>
+                          <Ionicons
+                            name={STEP_ICONS[i]}
+                            size={13}
+                            color={reached ? COLORS.white : COLORS.muted}
                           />
-                        )}
+                        </View>
+                        {!isLast && <View style={[styles.hStepLine, ordinal > i && styles.hStepLineDone]} />}
                       </View>
-                      <View style={styles.stepTextCol}>
-                        <Text style={[styles.stepLabel, reached && styles.stepLabelReached]}>
-                          {step.label}
-                        </Text>
-                        {event && <Text style={styles.stepTime}>{formatTime(event.createdAt)}</Text>}
-                      </View>
-                    </View>
-                  );
-                })}
+                    );
+                  })}
+                </View>
+                <View style={styles.hStepperLabelsRow}>
+                  {MAIN_STEPS.map((step) => (
+                    <Text key={step.label} style={styles.hStepperLabel} numberOfLines={1}>
+                      {step.label}
+                    </Text>
+                  ))}
+                </View>
               </>
             )}
           </View>
@@ -648,8 +633,25 @@ const styles = StyleSheet.create({
   },
   statusPillText: { color: COLORS.white, fontSize: 13, fontFamily: FONT.bold },
   headline: { color: "#111827", fontSize: 21, fontFamily: FONT.extrabold, marginBottom: 6, lineHeight: 27 },
-  subtitle: { color: COLORS.slate, fontSize: 13.5, marginBottom: 16, lineHeight: 19 },
-  timelineDivider: { height: 1, backgroundColor: COLORS.border, marginBottom: 16 },
+  subtitle: { color: COLORS.slate, fontSize: 13.5, marginBottom: 20, lineHeight: 19 },
+  hStepperRow: { flexDirection: "row", alignItems: "center" },
+  hStepperItem: { flexDirection: "row", alignItems: "center", flex: 1 },
+  hStepDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: COLORS.white,
+    borderWidth: 2,
+    borderColor: "#E4E9EF",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  hStepDotDone: { backgroundColor: COLORS.amber, borderColor: COLORS.amber },
+  hStepLine: { flex: 1, height: 2, backgroundColor: "#E4E9EF" },
+  hStepLineDone: { backgroundColor: COLORS.amber },
+  hStepperLabelsRow: { flexDirection: "row", marginTop: 6 },
+  hStepperLabel: { flex: 1, color: COLORS.slate, fontSize: 9.5, fontFamily: FONT.semibold, textAlign: "center" },
   card: {
     backgroundColor: COLORS.white,
     borderRadius: RADIUS.lg,
@@ -676,27 +678,6 @@ const styles = StyleSheet.create({
   totalLabel: { color: COLORS.navy, fontSize: 13, fontFamily: FONT.bold },
   totalValue: { color: COLORS.amber, fontSize: 15, fontFamily: FONT.extrabold },
   receiptStatus: { color: COLORS.amber, fontSize: 11, fontFamily: FONT.bold, marginTop: 6 },
-  stepRow: { flexDirection: "row" },
-  stepIndicatorCol: { alignItems: "center", width: 28 },
-  stepDot: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: COLORS.white,
-    borderWidth: 2,
-    borderColor: "#E4E9EF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stepDotDone: { backgroundColor: COLORS.amber, borderColor: COLORS.amber },
-  stepDotCurrent: { backgroundColor: COLORS.navy, borderColor: COLORS.navy },
-  stepLine: { width: 2, flex: 1, minHeight: 26, backgroundColor: "#E4E9EF" },
-  stepLineDone: { backgroundColor: COLORS.amber },
-  stepLineCurrent: { backgroundColor: COLORS.navy },
-  stepTextCol: { flex: 1, paddingBottom: 20, paddingLeft: 12 },
-  stepLabel: { color: "#9AA6B2", fontSize: 14, fontFamily: FONT.bold },
-  stepLabelReached: { color: "#111827" },
-  stepTime: { color: COLORS.slate, fontSize: 11.5, marginTop: 2 },
   envoyRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   envoyAvatar: {
     width: 48,
