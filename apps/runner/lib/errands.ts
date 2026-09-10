@@ -71,7 +71,7 @@ export interface ChatMessageRecord {
 }
 
 export interface ActiveErrand extends AvailableErrand {
-  customer: { fullName: string | null; phone: string };
+  customer: { fullName: string | null; phone: string; photoUrl: string | null };
   chatMessages: ChatMessageRecord[];
 }
 

@@ -4,6 +4,7 @@ import { Animated, Easing, Image, Linking, Pressable, ScrollView, StyleSheet, Te
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SOCKET_EVENTS, type ErrandStatusUpdate } from "@runnr/types";
 import { BottomNav } from "../../components/BottomNav";
 import { HomeSkeleton } from "../../components/HomeSkeleton";
@@ -14,6 +15,7 @@ import {
   type ErrandStatus,
   type ErrandSummary,
   type ErrandDetail,
+  ACTIVE_ERRAND_STATUSES,
   listMyErrands,
   getErrand,
   cancelErrand,
@@ -32,15 +34,14 @@ const VEHICLE_LABELS: Record<string, string> = {
   car: "Car",
 };
 
-const ACTIVE_STATUSES: ErrandStatus[] = [
-  "requested",
-  "escrow_held",
-  "runner_assigned",
-  "sourcing",
-  "awaiting_customer_approval",
-  "purchased",
-  "en_route",
-];
+// Statuses that still count as "matched" for the purpose of the Home panel
+// — separate from ACTIVE_ERRAND_STATUSES (which also covers "still
+// searching"). Anything past requested/escrow_held has a runner on it.
+const MATCHED_STATUSES: ErrandStatus[] = ACTIVE_ERRAND_STATUSES.filter(
+  (s) => s !== "requested" && s !== "escrow_held",
+);
+
+const DISMISSED_ERRAND_KEY = "dai:home-dismissed-errand";
 
 function useFadeIn(delay: number) {
   const value = useRef(new Animated.Value(0)).current;
@@ -197,6 +198,22 @@ export default function HomeScreen() {
   const [activeChecked, setActiveChecked] = useState(false);
   const [addressChecked, setAddressChecked] = useState(false);
   const initialReady = activeChecked && addressChecked;
+  // Once matched, "Continue Browsing" lets the user step away from the
+  // takeover panel without cancelling anything — persisted per errand id so
+  // it stays dismissed across app restarts, but a brand new request (a
+  // different id) always shows fresh.
+  const [dismissedErrandId, setDismissedErrandId] = useState<string | null>(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem(DISMISSED_ERRAND_KEY).then((id) => {
+      if (id) setDismissedErrandId(id);
+    });
+  }, []);
+
+  function dismissActivePanel(errandId: string) {
+    setDismissedErrandId(errandId);
+    AsyncStorage.setItem(DISMISSED_ERRAND_KEY, errandId);
+  }
 
   useEffect(() => {
     listBusinesses()
@@ -208,11 +225,13 @@ export default function HomeScreen() {
   // whole screen (below DELIVER TO) while it's active — a request still
   // being matched to an envoy isn't really an "order" yet (see orders.tsx,
   // which hides it until assigned), so this is the only place it's visible
-  // at all until then.
+  // at all until then. Once matched, the user can dismiss it back to normal
+  // browsing (see dismissActivePanel) — Orders and its badge are the
+  // persistent way to find it again from there.
   useFocusEffect(
     useCallback(() => {
       listMyErrands()
-        .then((list) => setActiveSummary(list.find((e) => ACTIVE_STATUSES.includes(e.status)) ?? null))
+        .then((list) => setActiveSummary(list.find((e) => ACTIVE_ERRAND_STATUSES.includes(e.status)) ?? null))
         .catch(() => setActiveSummary(null))
         .finally(() => setActiveChecked(true));
     }, []),
@@ -319,11 +338,13 @@ export default function HomeScreen() {
         )}
       </Animated.View>
 
-      {activeSummary ? (
+      {activeSummary && activeSummary.id !== dismissedErrandId ? (
         <ActiveErrandPanel
           errandId={activeSummary.id}
+          status={activeSummary.status}
           detail={activeDetail}
           onCancelled={() => setActiveSummary(null)}
+          onDismiss={() => dismissActivePanel(activeSummary.id)}
         />
       ) : (
         <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -392,17 +413,37 @@ export default function HomeScreen() {
 // here too, not just once an envoy is found.
 function ActiveErrandPanel({
   errandId,
+  status,
   detail,
   onCancelled,
+  onDismiss,
 }: {
   errandId: string;
+  status: ErrandStatus;
   detail: ErrandDetail | null;
   onCancelled: () => void;
+  onDismiss: () => void;
 }) {
+  // Driven by the status already in hand from the fast summary list, not by
+  // whether the slower detail fetch has resolved yet — that used to default
+  // to "still searching" for a beat on every cold open, even for an order
+  // that had been matched for a while, since `detail` (and so `detail?.
+  // runner`) starts null until its own fetch finishes.
+  const isMatched = MATCHED_STATUSES.includes(status);
   const runner = detail?.runner;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  // The reassurance message only makes sense once the wait has actually
+  // gone long — showing it immediately alongside "this usually takes less
+  // than a minute" read as the app doubting itself before it had any reason
+  // to. Resets if a new request starts (a fresh errandId).
+  const [showReassurance, setShowReassurance] = useState(false);
+  useEffect(() => {
+    setShowReassurance(false);
+    const timer = setTimeout(() => setShowReassurance(true), 2 * 60 * 1000);
+    return () => clearTimeout(timer);
+  }, [errandId]);
 
   async function confirmCancel() {
     setConfirmOpen(false);
@@ -417,7 +458,7 @@ function ActiveErrandPanel({
     }
   }
 
-  if (runner) {
+  if (isMatched) {
     return (
       <View style={styles.activePage}>
         <View style={styles.matchedIconWrap}>
@@ -430,29 +471,42 @@ function ActiveErrandPanel({
         </View>
         <Text style={styles.activePageTitle}>Envoy Found!</Text>
         <Text style={styles.activePageSubtitle}>
-          {runner.user.fullName?.split(" ")[0] ?? "Your envoy"} is on it.
+          {runner?.user.fullName?.split(" ")[0] ?? "Your envoy"} is on it.
         </Text>
 
-        <View style={styles.envoyCard}>
-          <View style={styles.envoyAvatar}>
-            <Text style={styles.envoyAvatarText}>{runner.user.fullName?.[0]?.toUpperCase() ?? "R"}</Text>
+        {runner ? (
+          <View style={styles.envoyCard}>
+            {runner.user.photoUrl ? (
+              <Image source={{ uri: runner.user.photoUrl }} style={styles.envoyAvatar} />
+            ) : (
+              <View style={styles.envoyAvatarFallback}>
+                <Text style={styles.envoyAvatarText}>{runner.user.fullName?.[0]?.toUpperCase() ?? "R"}</Text>
+              </View>
+            )}
+            <View style={styles.envoyTextCol}>
+              <Text style={styles.envoyName} numberOfLines={1}>
+                {runner.user.fullName ?? "Your envoy"}
+              </Text>
+              <Text style={styles.envoySubtext}>
+                {VEHICLE_LABELS[runner.vehicleType] ?? runner.vehicleType} · ★ {runner.rating.toFixed(1)}
+              </Text>
+              <Text style={styles.envoyPhone}>{runner.user.phone}</Text>
+            </View>
+            <Pressable
+              style={styles.envoyChatButton}
+              onPress={() => router.push({ pathname: "/errand/[id]/chat" as never, params: { id: errandId } })}
+            >
+              <Ionicons name="chatbubble" size={16} color={COLORS.navy} />
+            </Pressable>
+            <Pressable style={styles.envoyCallButton} onPress={() => Linking.openURL(`tel:${runner.user.phone}`)}>
+              <Ionicons name="call" size={16} color={COLORS.white} />
+            </Pressable>
           </View>
-          <View style={styles.envoyTextCol}>
-            <Text style={styles.envoyName}>{runner.user.fullName ?? "Your envoy"}</Text>
-            <Text style={styles.envoySubtext}>
-              {VEHICLE_LABELS[runner.vehicleType] ?? runner.vehicleType} · ★ {runner.rating.toFixed(1)}
-            </Text>
+        ) : (
+          <View style={[styles.envoyCard, styles.envoyCardLoading]}>
+            <LoadingDots />
           </View>
-          <Pressable
-            style={styles.envoyChatButton}
-            onPress={() => router.push({ pathname: "/errand/[id]/chat" as never, params: { id: errandId } })}
-          >
-            <Ionicons name="chatbubble" size={16} color={COLORS.navy} />
-          </Pressable>
-          <Pressable style={styles.envoyCallButton} onPress={() => Linking.openURL(`tel:${runner.user.phone}`)}>
-            <Ionicons name="call" size={16} color={COLORS.white} />
-          </Pressable>
-        </View>
+        )}
 
         <Pressable
           style={styles.trackButton}
@@ -461,21 +515,29 @@ function ActiveErrandPanel({
           <Ionicons name="location-outline" size={18} color={COLORS.white} />
           <Text style={styles.trackButtonText}>Track Order</Text>
         </Pressable>
+
+        <Pressable style={styles.continueBrowsingButton} onPress={onDismiss}>
+          <Text style={styles.continueBrowsingText}>Continue Browsing</Text>
+        </Pressable>
       </View>
     );
   }
 
   return (
-    <View style={styles.activePage}>
+    <View style={[styles.activePage, styles.searchingPage]}>
       <RadarPulse />
       <Text style={styles.activePageTitle}>Finding You an Envoy</Text>
       <Text style={styles.activePageSubtitle}>Matching you with a nearby envoy…</Text>
-      <View style={styles.messageBox}>
-        <Ionicons name="time-outline" size={22} color={COLORS.navy} />
-        <Text style={styles.messageBoxText}>
-          This usually takes less than a minute. We'll let you know the moment someone accepts.
-        </Text>
-      </View>
+
+      {showReassurance && (
+        <View style={styles.reassuranceBox}>
+          <Ionicons name="time-outline" size={18} color={COLORS.amber} />
+          <Text style={styles.reassuranceText}>
+            Still looking — this can happen when envoys are scarce nearby. We'll let you know the moment
+            someone accepts.
+          </Text>
+        </View>
+      )}
 
       {cancelError && <Text style={styles.cancelErrorText}>{cancelError}</Text>}
 
@@ -540,6 +602,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   activePage: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 32 },
+  searchingPage: { justifyContent: "flex-start", paddingTop: 48 },
   radarWrap: { width: 96, height: 96, alignItems: "center", justifyContent: "center", marginBottom: 24 },
   radarRing: { position: "absolute", width: 96, height: 96, borderRadius: 48, borderWidth: 2, borderColor: COLORS.amber },
   radarCircle: {
@@ -555,17 +618,17 @@ const styles = StyleSheet.create({
   sparkle: { position: "absolute" },
   activePageTitle: { color: COLORS.navy, fontSize: 22, fontFamily: FONT.extrabold, marginBottom: 6, textAlign: "center" },
   activePageSubtitle: { color: COLORS.slate, fontSize: 14.5, marginBottom: 24, textAlign: "center" },
-  messageBox: {
+  reassuranceBox: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    backgroundColor: COLORS.white,
-    borderRadius: 16,
-    padding: 18,
+    gap: 10,
+    backgroundColor: COLORS.amberSoft,
+    borderRadius: 14,
+    padding: 14,
     width: "100%",
-    ...SHADOW.card,
+    marginTop: 20,
   },
-  messageBoxText: { flex: 1, color: COLORS.navy, fontSize: 13, lineHeight: 19 },
+  reassuranceText: { flex: 1, color: COLORS.navy, fontSize: 12.5, lineHeight: 18 },
   cancelErrorText: { color: COLORS.red, fontSize: 12.5, textAlign: "center", marginTop: 20 },
   cancelButton: {
     marginTop: 20,
@@ -580,7 +643,7 @@ const styles = StyleSheet.create({
   envoyCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 12,
     backgroundColor: COLORS.white,
     borderRadius: 18,
     padding: 14,
@@ -588,18 +651,21 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     ...SHADOW.card,
   },
-  envoyAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+  envoyCardLoading: { justifyContent: "center", paddingVertical: 22 },
+  envoyAvatar: { width: 58, height: 58, borderRadius: 29 },
+  envoyAvatarFallback: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
     backgroundColor: COLORS.navy,
     alignItems: "center",
     justifyContent: "center",
   },
-  envoyAvatarText: { color: COLORS.white, fontSize: 16, fontFamily: FONT.extrabold },
-  envoyTextCol: { flex: 1 },
-  envoyName: { color: COLORS.navy, fontSize: 14.5, fontFamily: FONT.bold },
+  envoyAvatarText: { color: COLORS.white, fontSize: 20, fontFamily: FONT.extrabold },
+  envoyTextCol: { flex: 1, minWidth: 0 },
+  envoyName: { color: COLORS.navy, fontSize: 16.5, fontFamily: FONT.extrabold },
   envoySubtext: { color: COLORS.slate, fontSize: 12, marginTop: 2 },
+  envoyPhone: { color: COLORS.slate, fontSize: 12, marginTop: 1, fontFamily: FONT.semibold },
   envoyChatButton: {
     width: 36,
     height: 36,
@@ -627,6 +693,8 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   trackButtonText: { color: COLORS.white, fontSize: 15, fontFamily: FONT.bold },
+  continueBrowsingButton: { marginTop: 14, paddingVertical: 8 },
+  continueBrowsingText: { color: COLORS.slate, fontSize: 13.5, fontFamily: FONT.semibold, textAlign: "center" },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,6 +1,7 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../../../lib/theme";
 import { useCallback, useEffect, useState } from "react";
-import { Animated, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFadeIn } from "../../../../hooks/useFadeIn";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -99,6 +100,7 @@ const STEP_ICONS: (keyof typeof Ionicons.glyphMap)[] = [
 ];
 
 export default function ErrandTrackingScreen() {
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [errand, setErrand] = useState<ErrandDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -257,7 +259,7 @@ export default function ErrandTrackingScreen() {
         </View>
       ) : (
         <ScrollView
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={[styles.scroll, { paddingBottom: 32 + insets.bottom }]}
           refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
           scrollEnabled={!mapInteracting}
         >
@@ -288,13 +290,27 @@ export default function ErrandTrackingScreen() {
                   {MAIN_STEPS.map((step, i) => {
                     const reached = ordinal >= i;
                     const isLast = i === MAIN_STEPS.length - 1;
+                    const current = ordinal === i;
+                    // The final step has nothing further to be "in progress"
+                    // toward — being current there means it's actually done,
+                    // not still underway. Every other current step (e.g.
+                    // "Item Pickup" while the envoy is still fetching the
+                    // item) must NOT render as done — that's what read as
+                    // "pickup confirmed" before it actually happened.
+                    const done = reached && (!current || isLast);
                     return (
                       <View key={step.label} style={styles.hStepperItem}>
-                        <View style={[styles.hStepDot, reached && styles.hStepDotDone]}>
+                        <View
+                          style={[
+                            styles.hStepDot,
+                            done && styles.hStepDotDone,
+                            current && !isLast && styles.hStepDotCurrent,
+                          ]}
+                        >
                           <Ionicons
                             name={STEP_ICONS[i]}
                             size={13}
-                            color={reached ? COLORS.white : COLORS.muted}
+                            color={done || (current && !isLast) ? COLORS.white : COLORS.muted}
                           />
                         </View>
                         {!isLast && <View style={[styles.hStepLine, ordinal > i && styles.hStepLineDone]} />}
@@ -364,17 +380,22 @@ export default function ErrandTrackingScreen() {
             <View style={styles.card}>
               <Text style={styles.cardLabel}>Your Envoy</Text>
               <View style={styles.envoyRow}>
-                <View style={styles.envoyAvatar}>
-                  <Text style={styles.envoyAvatarText}>
-                    {errand.runner.user.fullName?.[0]?.toUpperCase() ?? "R"}
-                  </Text>
-                </View>
+                {errand.runner.user.photoUrl ? (
+                  <Image source={{ uri: errand.runner.user.photoUrl }} style={styles.envoyAvatar} />
+                ) : (
+                  <View style={styles.envoyAvatarFallback}>
+                    <Text style={styles.envoyAvatarText}>
+                      {errand.runner.user.fullName?.[0]?.toUpperCase() ?? "R"}
+                    </Text>
+                  </View>
+                )}
                 <View style={{ flex: 1 }}>
                   <Text style={styles.envoyName}>{errand.runner.user.fullName ?? "Your envoy"}</Text>
-                  <Text style={styles.envoyPhone}>
+                  <Text style={styles.envoyMeta}>
                     {VEHICLE_LABELS[errand.runner.vehicleType] ?? errand.runner.vehicleType} · ★{" "}
                     {errand.runner.rating.toFixed(1)}
                   </Text>
+                  <Text style={styles.envoyPhone}>{errand.runner.user.phone}</Text>
                 </View>
                 <Pressable
                   style={styles.chatButton}
@@ -405,7 +426,9 @@ export default function ErrandTrackingScreen() {
                 <Text style={styles.cardLabel}>Handoff Code</Text>
               </View>
               <Text style={styles.handoffCode}>{dropoff.handoffCode}</Text>
-              <Text style={styles.handoffHint}>Share this code with your envoy to confirm the handoff.</Text>
+              <Text style={styles.handoffHint}>
+                Share this code with your envoy when he arrives to confirm the handoff.
+              </Text>
             </View>
           )}
 
@@ -648,6 +671,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   hStepDotDone: { backgroundColor: COLORS.amber, borderColor: COLORS.amber },
+  hStepDotCurrent: { backgroundColor: COLORS.navy, borderColor: COLORS.navy },
   hStepLine: { flex: 1, height: 2, backgroundColor: "#E4E9EF" },
   hStepLineDone: { backgroundColor: COLORS.amber },
   hStepperLabelsRow: { flexDirection: "row", marginTop: 6 },
@@ -678,18 +702,20 @@ const styles = StyleSheet.create({
   totalLabel: { color: COLORS.navy, fontSize: 13, fontFamily: FONT.bold },
   totalValue: { color: COLORS.amber, fontSize: 15, fontFamily: FONT.extrabold },
   receiptStatus: { color: COLORS.amber, fontSize: 11, fontFamily: FONT.bold, marginTop: 6 },
-  envoyRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  envoyAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  envoyRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  envoyAvatar: { width: 64, height: 64, borderRadius: 32 },
+  envoyAvatarFallback: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     backgroundColor: COLORS.navy,
     alignItems: "center",
     justifyContent: "center",
   },
-  envoyAvatarText: { color: COLORS.amber, fontSize: 17, fontFamily: FONT.extrabold },
-  envoyName: { color: COLORS.navy, fontSize: 14, fontFamily: FONT.bold },
-  envoyPhone: { color: COLORS.slate, fontSize: 12, marginTop: 2 },
+  envoyAvatarText: { color: COLORS.amber, fontSize: 22, fontFamily: FONT.extrabold },
+  envoyName: { color: COLORS.navy, fontSize: 17, fontFamily: FONT.extrabold },
+  envoyMeta: { color: COLORS.slate, fontSize: 12.5, marginTop: 2 },
+  envoyPhone: { color: COLORS.slate, fontSize: 12.5, marginTop: 1, fontFamily: FONT.semibold },
   chatButton: {
     width: 38,
     height: 38,
@@ -751,9 +777,10 @@ const styles = StyleSheet.create({
   receiptApproveText: { color: COLORS.white, fontSize: 13, fontFamily: FONT.bold },
   starsRow: { flexDirection: "row", gap: 6, marginTop: 4, marginBottom: 4 },
   submitRatingButton: {
+    alignSelf: "stretch",
     backgroundColor: COLORS.amber,
     borderRadius: 12,
-    paddingVertical: 12,
+    paddingVertical: 14,
     alignItems: "center",
     marginTop: 12,
   },

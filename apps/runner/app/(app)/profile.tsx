@@ -93,7 +93,11 @@ export default function RunnerProfileScreen() {
         <Text style={styles.title}>Profile</Text>
       </View>
 
-      <ScrollView style={styles.scrollArea} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={[styles.body, { paddingBottom: 32 + insets.bottom }]}
+        showsVerticalScrollIndicator={false}
+      >
         <Pressable style={styles.avatarWrap} onPress={changePhoto} disabled={uploadingPhoto}>
           {profile?.photoUrl ? (
             <Image source={{ uri: profile.photoUrl }} style={styles.avatarImage} />

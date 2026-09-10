@@ -334,6 +334,35 @@ export class ErrandsService {
     void this.notificationsService.sendToUser(customerId, { title: "Dai", body });
   }
 
+  // "Pickup" if it's the only one, otherwise "pickup 1"/"pickup 2" etc — same
+  // ordinal-among-same-type scheme the runner app's own stop list uses, kept
+  // in sync by hand since this is the only other place it's computed.
+  private stopProgressLabel(stops: { id: string; type: string; order: number }[], stop: { id: string; type: string }) {
+    const base = stop.type === "pickup" ? "pickup" : stop.type === "dropoff" ? "drop-off" : "stop";
+    const sameType = stops.filter((s) => s.type === stop.type).sort((a, b) => a.order - b.order);
+    if (sameType.length <= 1) return base;
+    const idx = sameType.findIndex((s) => s.id === stop.id) + 1;
+    return `${base} ${idx}`;
+  }
+
+  // Fire-and-forget, same as notifyStatus — a per-stop update alongside the
+  // overall status ones, since "your envoy reached drop-off 2 of 3" isn't
+  // information any single ErrandStatus carries on its own.
+  private notifyStopProgress(
+    customerId: string,
+    stops: { id: string; type: string; order: number }[],
+    stop: { id: string; type: string },
+  ) {
+    const label = this.stopProgressLabel(stops, stop);
+    const body =
+      stop.type === "pickup"
+        ? `Your envoy picked up your item.`
+        : stop.type === "dropoff"
+          ? `Your envoy arrived at ${label}.`
+          : `Your envoy completed the ${label}.`;
+    void this.notificationsService.sendToUser(customerId, { title: "Dai", body });
+  }
+
   private readonly CANCELLABLE_STATUSES: ErrandStatus[] = [
     "requested",
     "escrow_held",
@@ -466,8 +495,13 @@ export class ErrandsService {
     });
 
     if (stop.type === "dropoff") {
+      // notifyStatus's own "Done! Your order arrived…" already covers this
+      // exact moment with better copy (the elapsed time) — a separate
+      // "arrived at drop-off" push here would just be a redundant second
+      // notification for the same event.
       return this.updateStatus(errandId, "delivered");
     }
+    this.notifyStopProgress(errand.customerId, errand.stops, stop);
     return this.findOne(errandId);
   }
 
@@ -502,8 +536,11 @@ export class ErrandsService {
     const refreshed = await this.findOne(errandId);
     const allStopsDone = refreshed.stops.every((s) => s.completedAt != null);
     if (allStopsDone) {
+      // Same reasoning as verifyHandoff — "Done!" already announces this
+      // exact moment, so skip the separate stop-progress push here.
       return this.updateStatus(errandId, "delivered");
     }
+    this.notifyStopProgress(errand.customerId, errand.stops, stop);
     if (stop.type === "pickup" && refreshed.status === "runner_assigned") {
       return this.updateStatus(errandId, "en_route");
     }

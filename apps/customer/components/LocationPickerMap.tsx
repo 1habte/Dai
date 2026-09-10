@@ -1,6 +1,6 @@
-import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
+import { COLORS } from "../lib/theme";
 import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Mapbox, { Camera, LineLayer, MapView, MarkerView, ShapeSource } from "@rnmapbox/maps";
 import type { StopKind } from "../lib/errands";
@@ -138,18 +138,26 @@ export function LocationPickerMap({
 
         {routeGeoJSON &&
           (isRealRoute ? (
-            // A white casing under a solid navy line — the same
-            // halo-behind-the-route look turn-by-turn apps use to make the
-            // path pop against the basemap, drawn along the actual road
-            // geometry rather than a straight guess between stops.
+            // A soft multi-layer glow (wide + faint, stacked down to narrow +
+            // solid) instead of a flat casing — the same effect a neon/glow
+            // line uses, built from stacked translucent widths since Mapbox
+            // GL has no real blur filter for a vector line.
             <ShapeSource id="route" shape={routeGeoJSON}>
               <LineLayer
-                id="route-casing"
-                style={{ lineColor: COLORS.white, lineWidth: 8, lineCap: "round", lineJoin: "round" }}
+                id="route-glow-outer"
+                style={{ lineColor: COLORS.amber, lineWidth: 20, lineOpacity: 0.12, lineCap: "round", lineJoin: "round" }}
+              />
+              <LineLayer
+                id="route-glow-mid"
+                style={{ lineColor: COLORS.amber, lineWidth: 12, lineOpacity: 0.22, lineCap: "round", lineJoin: "round" }}
+              />
+              <LineLayer
+                id="route-glow-inner"
+                style={{ lineColor: COLORS.amber, lineWidth: 8, lineOpacity: 0.35, lineCap: "round", lineJoin: "round" }}
               />
               <LineLayer
                 id="route-line"
-                style={{ lineColor: COLORS.navy, lineWidth: 5, lineCap: "round", lineJoin: "round" }}
+                style={{ lineColor: COLORS.amber, lineWidth: 4, lineCap: "round", lineJoin: "round" }}
               />
             </ShapeSource>
           ) : (
@@ -157,7 +165,7 @@ export function LocationPickerMap({
               <LineLayer
                 id="route-line"
                 style={{
-                  lineColor: COLORS.navy,
+                  lineColor: COLORS.amber,
                   lineWidth: 3,
                   lineDasharray: [2, 1.6],
                   lineCap: "round",
@@ -169,10 +177,13 @@ export function LocationPickerMap({
           ))}
 
         {placed.map((stop) => (
-          <MarkerView key={stop.index} coordinate={[stop.lng, stop.lat]} anchor={{ x: 0.5, y: 0.5 }}>
-            <View style={[styles.pin, { backgroundColor: stop.kind === "dropoff" ? COLORS.amber : COLORS.navy }]}>
-              <Text style={styles.pinText}>{stop.index + 1}</Text>
-            </View>
+          <MarkerView key={stop.index} coordinate={[stop.lng, stop.lat]} anchor={{ x: 0.5, y: 1 }}>
+            <Ionicons
+              name="location"
+              size={38}
+              color={stop.kind === "dropoff" ? COLORS.amber : COLORS.navy}
+              style={styles.pinShadow}
+            />
           </MarkerView>
         ))}
 
@@ -206,5 +217,9 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   runnerPin: { backgroundColor: COLORS.slate },
-  pinText: { color: COLORS.white, fontSize: 12, fontFamily: FONT.extrabold },
+  pinShadow: {
+    textShadowColor: "rgba(0,0,0,0.35)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 3,
+  },
 });

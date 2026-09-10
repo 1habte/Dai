@@ -1,8 +1,10 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { ACTIVE_ERRAND_STATUSES, listMyErrands } from "../lib/errands";
 
 type Tab = "home" | "orders" | "profile";
 
@@ -12,8 +14,36 @@ const ROUTES = {
   profile: "/profile",
 } as const;
 
+const BADGE_POLL_MS = 20000;
+
 export function BottomNav({ active }: { active: Tab }) {
   const insets = useSafeAreaInsets();
+  // Self-fetched rather than passed down — BottomNav is mounted fresh on
+  // three separate screens (Home, Orders, Profile), and prop-drilling the
+  // same count into all three would only drift out of sync with each
+  // other's own polling. Fetching it here once keeps it consistent
+  // wherever the bar is shown.
+  const [activeCount, setActiveCount] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      function poll() {
+        listMyErrands()
+          .then((list) => {
+            if (!cancelled) setActiveCount(list.filter((e) => ACTIVE_ERRAND_STATUSES.includes(e.status)).length);
+          })
+          .catch(() => {
+            // A failed poll just leaves the last known count showing.
+          });
+      }
+      poll();
+      const timer = setInterval(poll, BADGE_POLL_MS);
+      return () => {
+        cancelled = true;
+        clearInterval(timer);
+      };
+    }, []),
+  );
 
   // Home is the only screen that ever sits below another tab in the stack —
   // switching tabs first collapses back to Home (dropping any tab-to-tab
@@ -47,6 +77,11 @@ export function BottomNav({ active }: { active: Tab }) {
             size={24}
             color={active === "orders" ? COLORS.amber : COLORS.muted}
           />
+          {activeCount > 0 && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{activeCount > 9 ? "9+" : activeCount}</Text>
+            </View>
+          )}
         </View>
         <Text style={[styles.label, active === "orders" && styles.labelActive]}>Orders</Text>
       </Pressable>
@@ -86,4 +121,19 @@ const styles = StyleSheet.create({
   iconWrapActive: { backgroundColor: "rgba(242,43,29,0.12)" },
   label: { fontSize: 10, fontFamily: FONT.semibold, color: COLORS.muted },
   labelActive: { color: COLORS.amber, fontFamily: FONT.bold },
+  badge: {
+    position: "absolute",
+    top: -2,
+    right: -2,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 8.5,
+    paddingHorizontal: 3,
+    backgroundColor: COLORS.amber,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: COLORS.white,
+  },
+  badgeText: { color: COLORS.white, fontSize: 9.5, fontFamily: FONT.extrabold },
 });

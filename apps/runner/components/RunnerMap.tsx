@@ -1,6 +1,6 @@
 import { COLORS, SHADOW } from "../lib/theme";
 import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Camera, LineLayer, MapView, MarkerView, ShapeSource } from "@rnmapbox/maps";
 import mutedStyle from "../assets/map-style-muted.json";
@@ -134,35 +134,48 @@ export function RunnerMap({
         )}
 
         {routeGeoJSON && (
+          // A soft multi-layer glow (wide + faint, stacked down to narrow +
+          // solid) instead of a flat casing — the same effect a neon/glow
+          // line uses, built from stacked translucent widths since Mapbox GL
+          // has no real blur filter for a vector line.
           <ShapeSource id="runner-route" shape={routeGeoJSON}>
             <LineLayer
-              id="runner-route-casing"
-              style={{ lineColor: COLORS.white, lineWidth: 8, lineCap: "round", lineJoin: "round" }}
+              id="runner-route-glow-outer"
+              style={{ lineColor: COLORS.amber, lineWidth: 20, lineOpacity: 0.12, lineCap: "round", lineJoin: "round" }}
+            />
+            <LineLayer
+              id="runner-route-glow-mid"
+              style={{ lineColor: COLORS.amber, lineWidth: 12, lineOpacity: 0.22, lineCap: "round", lineJoin: "round" }}
+            />
+            <LineLayer
+              id="runner-route-glow-inner"
+              style={{ lineColor: COLORS.amber, lineWidth: 8, lineOpacity: 0.35, lineCap: "round", lineJoin: "round" }}
             />
             <LineLayer
               id="runner-route-line"
-              style={{ lineColor: COLORS.amber, lineWidth: 5, lineCap: "round", lineJoin: "round" }}
+              style={{ lineColor: COLORS.amber, lineWidth: 4, lineCap: "round", lineJoin: "round" }}
             />
           </ShapeSource>
         )}
 
-        {stops.map((stop, i) => (
-          <MarkerView key={stop.id} coordinate={[stop.lng, stop.lat]} anchor={{ x: 0.5, y: 0.5 }}>
-            <View
-              style={[
-                styles.stopPin,
-                { backgroundColor: stop.type === "dropoff" ? COLORS.amber : COLORS.navy },
-                stop.completedAt != null && styles.stopPinDone,
-              ]}
-            >
-              {stop.completedAt != null ? (
+        {stops.map((stop) =>
+          stop.completedAt != null ? (
+            <MarkerView key={stop.id} coordinate={[stop.lng, stop.lat]} anchor={{ x: 0.5, y: 0.5 }}>
+              <View style={[styles.stopDoneBadge, stop.type === "dropoff" && styles.stopDoneBadgeDropoff]}>
                 <Ionicons name="checkmark" size={13} color={COLORS.white} />
-              ) : (
-                <Text style={styles.stopPinText}>{i + 1}</Text>
-              )}
-            </View>
-          </MarkerView>
-        ))}
+              </View>
+            </MarkerView>
+          ) : (
+            <MarkerView key={stop.id} coordinate={[stop.lng, stop.lat]} anchor={{ x: 0.5, y: 1 }}>
+              <Ionicons
+                name="location"
+                size={36}
+                color={stop.type === "dropoff" ? COLORS.amber : COLORS.navy}
+                style={styles.pinShadow}
+              />
+            </MarkerView>
+          ),
+        )}
 
         {myLocation && (
           <MarkerView coordinate={[myLocation.lng, myLocation.lat]} anchor={{ x: 0.5, y: 0.5 }}>
@@ -180,18 +193,24 @@ const styles = StyleSheet.create({
   container: { overflow: "hidden" },
   flexFill: { flex: 1 },
   map: { flex: 1 },
-  stopPin: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  stopDoneBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: COLORS.navy,
+    opacity: 0.6,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
     borderColor: COLORS.white,
     ...SHADOW.heavy,
   },
-  stopPinDone: { opacity: 0.5 },
-  stopPinText: { color: COLORS.white, fontSize: 12, fontWeight: "800" },
+  stopDoneBadgeDropoff: { backgroundColor: COLORS.amber },
+  pinShadow: {
+    textShadowColor: "rgba(0,0,0,0.35)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 3,
+  },
   selfPinRing: {
     width: 34,
     height: 34,

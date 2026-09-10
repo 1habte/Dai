@@ -227,6 +227,19 @@ export type ErrandStatus =
   | "cancelled"
   | "disputed";
 
+// An errand still in flight — not yet delivered/completed/cancelled/disputed.
+// Shared between Home's active-order takeover panel and BottomNav's Orders
+// badge count, so both agree on what counts as "active" without drifting.
+export const ACTIVE_ERRAND_STATUSES: ErrandStatus[] = [
+  "requested",
+  "escrow_held",
+  "runner_assigned",
+  "sourcing",
+  "awaiting_customer_approval",
+  "purchased",
+  "en_route",
+];
+
 export interface ErrandSummary {
   id: string;
   type: ErrandType;
@@ -254,7 +267,7 @@ export interface ErrandDetail extends ErrandSummary {
   statusEvents: { status: ErrandStatus; createdAt: string }[];
   runner: {
     id: string;
-    user: { fullName: string | null; phone: string };
+    user: { fullName: string | null; phone: string; photoUrl: string | null };
     currentLat: number | null;
     currentLng: number | null;
     vehicleType: "motorbike" | "bicycle" | "on_foot" | "car";

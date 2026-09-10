@@ -1,10 +1,9 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import * as Notifications from "expo-notifications";
 import { router, useFocusEffect } from "expo-router";
-import { useSession } from "../../context/session";
 import { useRunnerProfile } from "../../context/runnerProfile";
 import { setOnlineStatus } from "../../lib/runners";
 import {
@@ -18,6 +17,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoadingDots } from "../../components/LoadingDots";
 import { RunnerMap } from "../../components/RunnerMap";
+import { ActiveJobView } from "../../components/ActiveJobView";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 
 const STOP_TYPE_LABELS: Record<StopType, string> = {
@@ -26,11 +26,10 @@ const STOP_TYPE_LABELS: Record<StopType, string> = {
   service_location: "Service location",
 };
 
-const STOP_TYPE_ICONS: Record<StopType, keyof typeof Ionicons.glyphMap> = {
-  pickup: "storefront-outline",
-  dropoff: "location-outline",
-  service_location: "briefcase-outline",
-};
+// One consistent map-pin icon for every stop type — a per-type icon set
+// (storefront for pickup, briefcase for a service stop, etc.) read as
+// cluttered next to each other; a stop is a place on the map first.
+const STOP_TYPE_ICON: keyof typeof Ionicons.glyphMap = "location-outline";
 
 const POLL_MS = 8000;
 
@@ -64,9 +63,28 @@ function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: num
   return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
 }
 
+// A custom-drawn switch instead of the platform <Switch> — the native one's
+// look is skinned by the OS/vendor (Samsung's One UI switch looks nothing
+// like a Pixel's), which drifted from the exact rounded pill + white knob
+// look asked for here. This renders the same on every device.
+function ToggleSwitch({ value, onValueChange }: { value: boolean; onValueChange: (next: boolean) => void }) {
+  const anim = useRef(new Animated.Value(value ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(anim, { toValue: value ? 1 : 0, duration: 180, useNativeDriver: false }).start();
+  }, [value, anim]);
+  const knobLeft = anim.interpolate({ inputRange: [0, 1], outputRange: [3, 23] });
+  const trackColor = anim.interpolate({ inputRange: [0, 1], outputRange: ["#D8DCE1", COLORS.green] });
+  return (
+    <Pressable onPress={() => onValueChange(!value)} hitSlop={8}>
+      <Animated.View style={[styles.switchTrack, { backgroundColor: trackColor }]}>
+        <Animated.View style={[styles.switchKnob, { left: knobLeft }]} />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 export default function RunnerHomeScreen() {
   const insets = useSafeAreaInsets();
-  const { profile } = useSession();
   const { runner, refresh, myLocation, locationPermissionDenied } = useRunnerProfile();
   // Mirrors runner.isOnline but flips the instant the switch is tapped,
   // instead of waiting on the round-trip — that round-trip lag is what
@@ -78,6 +96,7 @@ export default function RunnerHomeScreen() {
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
   const [acting, setActing] = useState<"accept" | "reject" | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
+  const [activeError, setActiveError] = useState<string | null>(null);
   // Tracks what's already been seen so a fresh poll only alerts on genuinely
   // NEW jobs, not the same ones still sitting there — null until the first
   // poll resolves, so that first read never itself counts as "new".
@@ -152,6 +171,19 @@ export default function RunnerHomeScreen() {
     }
   }
 
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  async function handleRefresh() {
+    setManualRefreshing(true);
+    try {
+      await refresh();
+      setActiveErrand(await getMyActiveErrand());
+    } catch {
+      // Best-effort — the regular polling/error paths still cover real failures.
+    } finally {
+      setManualRefreshing(false);
+    }
+  }
+
   const featured = available.find((j) => !dismissedIds.has(j.id)) ?? null;
 
   async function accept() {
@@ -185,48 +217,40 @@ export default function RunnerHomeScreen() {
         <Pressable onPress={() => router.push("/profile")} hitSlop={10}>
           <Ionicons name="menu" size={24} color={COLORS.navy} />
         </Pressable>
-        <Text style={styles.title}>{profile?.fullName ? `Hi, ${profile.fullName.split(" ")[0]}` : "Home"}</Text>
-        <Switch
-          value={isOnline}
-          onValueChange={toggle}
-          trackColor={{ false: "#D8DCE1", true: COLORS.green }}
-          thumbColor={COLORS.white}
+        <Text style={styles.title}>{isOnline ? "Connected" : "Offline"}</Text>
+        <Pressable onPress={handleRefresh} disabled={manualRefreshing} hitSlop={10}>
+          <Ionicons name="refresh" size={21} color={manualRefreshing ? COLORS.muted : COLORS.navy} />
+        </Pressable>
+        <ToggleSwitch value={isOnline} onValueChange={toggle} />
+      </View>
+
+      {activeErrand ? (
+        <ActiveJobView
+          errand={activeErrand}
+          onChange={setActiveErrand}
+          onError={setActiveError}
+          error={activeError}
+          onFinish={() => setActiveErrand(null)}
         />
-      </View>
+      ) : (
+        <View style={styles.mapArea}>
+          <RunnerMap myLocation={myLocation} />
 
-      <View style={styles.mapArea}>
-        <RunnerMap myLocation={myLocation} />
-
-        <View style={styles.bottomOverlay}>
-          {toggleError && <Text style={styles.errorText}>{toggleError}</Text>}
-          {locationPermissionDenied && (
-            <Text style={styles.errorText}>
-              Location access is off — enable it in Settings so customers can see you on the map.
-            </Text>
-          )}
-
-          {activeErrand && (
-            <Pressable style={styles.activeJobCard} onPress={() => router.push("/jobs")}>
-              <View style={styles.activeJobIconWrap}>
-                <Ionicons name="navigate" size={20} color={COLORS.white} />
-              </View>
-              <View style={styles.activeJobTextCol}>
-                <Text style={styles.activeJobTitle}>You have an active job</Text>
-                <Text style={styles.activeJobSubtitle}>Tap to view stops and update status</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={COLORS.white} />
-            </Pressable>
-          )}
+          <View style={styles.bottomOverlay}>
+            {toggleError && <Text style={styles.errorText}>{toggleError}</Text>}
+            {locationPermissionDenied && (
+              <Text style={styles.errorText}>
+                Location access is off — enable it in Settings so customers can see you on the map.
+              </Text>
+            )}
+          </View>
         </View>
-      </View>
+      )}
 
       {featured && (
         <View style={styles.incomingScreen}>
           <View style={[styles.incomingHeader, { paddingTop: 14 + insets.top }]}>
             <Text style={styles.incomingTitle}>New Order</Text>
-            <Pressable onPress={reject} disabled={acting !== null} hitSlop={10}>
-              <Text style={styles.incomingReject}>Reject</Text>
-            </Pressable>
           </View>
 
           <RunnerMap
@@ -240,7 +264,7 @@ export default function RunnerHomeScreen() {
             {sortedStops.map((stop, i) => (
               <View key={stop.id} style={styles.incomingStopRow}>
                 <View style={styles.incomingStopIconWrap}>
-                  <Ionicons name={STOP_TYPE_ICONS[stop.type]} size={16} color={COLORS.navy} />
+                  <Ionicons name={STOP_TYPE_ICON} size={16} color={COLORS.navy} />
                 </View>
                 <View style={styles.incomingStopTextCol}>
                   <Text style={styles.incomingStopKind}>{STOP_TYPE_LABELS[stop.type] ?? `Stop ${i + 1}`}</Text>
@@ -269,17 +293,26 @@ export default function RunnerHomeScreen() {
               <Text style={styles.incomingPayoutLabel}>You&apos;ll earn</Text>
               <Text style={styles.incomingPayoutValue}>{fee(featured)} ETB</Text>
             </View>
-            <Pressable
-              style={[styles.incomingAcceptButton, acting !== null && styles.buttonDisabled]}
-              onPress={accept}
-              disabled={acting !== null}
-            >
-              {acting === "accept" ? (
-                <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
-              ) : (
-                <Text style={styles.incomingAcceptText}>Accept</Text>
-              )}
-            </Pressable>
+            <View style={styles.incomingActionsRow}>
+              <Pressable
+                style={[styles.incomingRejectButton, acting !== null && styles.buttonDisabled]}
+                onPress={reject}
+                disabled={acting !== null}
+              >
+                <Text style={styles.incomingRejectText}>Reject</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.incomingAcceptButton, acting !== null && styles.buttonDisabled]}
+                onPress={accept}
+                disabled={acting !== null}
+              >
+                {acting === "accept" ? (
+                  <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
+                ) : (
+                  <Text style={styles.incomingAcceptText}>Accept</Text>
+                )}
+              </Pressable>
+            </View>
           </View>
         </View>
       )}
@@ -293,14 +326,29 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
+    gap: 14,
     paddingHorizontal: 20,
-    paddingBottom: 14,
+    paddingBottom: 28,
     backgroundColor: COLORS.white,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
   title: { flex: 1, color: COLORS.navy, fontSize: 17, fontFamily: FONT.extrabold },
+  switchTrack: {
+    width: 46,
+    height: 26,
+    borderRadius: 13,
+    justifyContent: "center",
+  },
+  switchKnob: {
+    position: "absolute",
+    top: 3,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: COLORS.white,
+    ...SHADOW.card,
+  },
   errorText: { color: COLORS.red, fontSize: 13, textAlign: "center" },
   mapArea: { flex: 1 },
   bottomOverlay: {
@@ -310,26 +358,6 @@ const styles = StyleSheet.create({
     bottom: 20,
     gap: 16,
   },
-  activeJobCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: COLORS.amber,
-    borderRadius: RADIUS.lg,
-    padding: 16,
-    ...SHADOW.heavy,
-  },
-  activeJobIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  activeJobTextCol: { flex: 1 },
-  activeJobTitle: { color: COLORS.white, fontSize: 14, fontFamily: FONT.bold },
-  activeJobSubtitle: { color: "rgba(255,255,255,0.85)", fontSize: 11.5, marginTop: 2 },
   buttonDisabled: { opacity: 0.5 },
   incomingScreen: {
     position: "absolute",
@@ -350,7 +378,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
   },
   incomingTitle: { color: COLORS.navy, fontSize: 17, fontFamily: FONT.extrabold },
-  incomingReject: { color: COLORS.amber, fontSize: 14.5, fontFamily: FONT.bold },
   incomingBody: { flex: 1 },
   incomingBodyContent: { padding: 20, paddingBottom: 32 },
   incomingSectionLabel: {
@@ -396,8 +423,18 @@ const styles = StyleSheet.create({
   },
   incomingPayoutLabel: { color: COLORS.slate, fontSize: 13.5, fontFamily: FONT.semibold },
   incomingPayoutValue: { color: COLORS.amber, fontSize: 22, fontFamily: FONT.extrabold },
+  incomingActionsRow: { flexDirection: "row", gap: 12 },
+  incomingRejectButton: {
+    flex: 1,
+    backgroundColor: COLORS.red,
+    borderRadius: RADIUS.md,
+    paddingVertical: 16,
+    alignItems: "center",
+  },
+  incomingRejectText: { color: COLORS.white, fontSize: 15, fontFamily: FONT.bold },
   incomingAcceptButton: {
-    backgroundColor: COLORS.amber,
+    flex: 1,
+    backgroundColor: COLORS.green,
     borderRadius: RADIUS.md,
     paddingVertical: 16,
     alignItems: "center",

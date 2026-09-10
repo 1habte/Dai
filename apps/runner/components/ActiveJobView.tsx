@@ -1,0 +1,485 @@
+import { COLORS, FONT, RADIUS, SHADOW } from "../lib/theme";
+import { useState } from "react";
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import {
+  isFindPillar,
+  markStopComplete,
+  updateErrandStatus,
+  verifyHandoff,
+  type ActiveErrand,
+  type ErrandStatus,
+} from "../lib/errands";
+import { LoadingDots } from "./LoadingDots";
+import { RunnerMap } from "./RunnerMap";
+import { useRunnerProfile } from "../context/runnerProfile";
+import { friendlyErrorMessage } from "../lib/errorMessage";
+
+const ACTIVE_MAP_HEIGHT = 280;
+
+export const TYPE_LABELS: Record<string, string> = {
+  custom_procurement: "Find & Buy",
+  forgotten_essentials: "Forgotten Item",
+  parcel_transport: "Parcel",
+  document_service: "Print / Copy",
+  queue_holding: "Queue Holding",
+  service_dropoff: "Service Drop-off",
+  multi_stop: "Multi-Stop",
+  business_order: "Shop Order",
+};
+
+const STATUS_LABELS: Record<ErrandStatus, string> = {
+  requested: "Requested",
+  escrow_held: "Payment Held",
+  runner_assigned: "Accepted",
+  sourcing: "Sourcing",
+  awaiting_customer_approval: "Awaiting Approval",
+  purchased: "Purchased",
+  en_route: "On The Way",
+  delivered: "Delivered",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  disputed: "Disputed",
+};
+
+interface NextOption {
+  status: ErrandStatus;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}
+
+// Sourcing (buying the item) only applies to Find jobs — everything else
+// (a parcel, a forgotten item, a service drop-off, a queue) is entirely
+// driven by confirming stops instead: confirming a pickup advances straight
+// to "on the way" on its own, and confirming the dropoff's handoff code is
+// what actually marks it delivered. There's deliberately no manual
+// "Mark Delivered" button — that used to let a runner skip verifying the
+// handoff code entirely.
+function nextOptionsFor(errand: ActiveErrand): NextOption[] {
+  if (!isFindPillar(errand.type)) return [];
+  switch (errand.status) {
+    case "runner_assigned":
+      return [{ status: "sourcing", label: "Start Sourcing", icon: "search-outline" }];
+    case "sourcing":
+      return [{ status: "en_route", label: "Heading Back With the Item", icon: "navigate-outline" }];
+    default:
+      return [];
+  }
+}
+
+// Every stop just showed its raw ordinal position (1, 2, 3…) — meaningless
+// on its own. This gives each one the label a runner actually needs: which
+// one is the pickup, and which numbered drop-off it is when there's more
+// than one (skips the number entirely when there's only one of a kind).
+function stopKindLabel(stops: ActiveErrand["stops"], stop: ActiveErrand["stops"][number]) {
+  const base = stop.type === "pickup" ? "Pickup" : stop.type === "dropoff" ? "Drop-off" : "Service Location";
+  const sameType = stops.filter((s) => s.type === stop.type);
+  if (sameType.length <= 1) return base;
+  const idx = sameType.findIndex((s) => s.id === stop.id) + 1;
+  return `${base} ${idx}`;
+}
+
+// Opens the device's own maps app for turn-by-turn directions — the
+// universal Google Maps URL works on both platforms (opens the app if
+// installed, the browser otherwise) without needing a routing engine of
+// our own.
+function navigateTo(lat: number, lng: number) {
+  Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`);
+}
+
+export function ActiveJobView({
+  errand,
+  onChange,
+  onError,
+  error,
+  onFinish,
+}: {
+  errand: ActiveErrand;
+  onChange: (e: ActiveErrand) => void;
+  onError: (msg: string | null) => void;
+  error: string | null;
+  onFinish: () => void;
+}) {
+  const { myLocation } = useRunnerProfile();
+  // The specific status being applied, not just a boolean — with two
+  // buttons possibly on screen at once, a shared boolean made BOTH show a
+  // spinner the instant either was tapped.
+  const [advancingStatus, setAdvancingStatus] = useState<ErrandStatus | null>(null);
+  const nextOptions = nextOptionsFor(errand);
+  const sortedStops = errand.stops.slice().sort((a, b) => a.order - b.order);
+  const nextStop = sortedStops.find((s) => !s.completedAt);
+  const mapStops = sortedStops.map((s) => ({
+    id: s.id,
+    lat: s.lat,
+    lng: s.lng,
+    type: s.type,
+    completedAt: s.completedAt,
+  }));
+
+  async function advance(status: ErrandStatus) {
+    setAdvancingStatus(status);
+    onError(null);
+    try {
+      onChange(await updateErrandStatus(errand.id, status));
+    } catch (err) {
+      onError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not update status"));
+    } finally {
+      setAdvancingStatus(null);
+    }
+  }
+
+  return (
+    <View style={styles.activeContainer}>
+      <RunnerMap myLocation={myLocation} stops={mapStops} height={ACTIVE_MAP_HEIGHT} />
+      <ScrollView style={styles.flexOne} contentContainerStyle={styles.activeContent} keyboardShouldPersistTaps="handled">
+      <View style={styles.activeCard}>
+        <View style={styles.activeCardTop}>
+          <Text style={styles.jobType}>{TYPE_LABELS[errand.type] ?? errand.type}</Text>
+          <View style={[styles.statusBadge, errand.status === "runner_assigned" && styles.statusBadgeAccepted]}>
+            <Text
+              style={[styles.statusBadgeText, errand.status === "runner_assigned" && styles.statusBadgeTextAccepted]}
+            >
+              {STATUS_LABELS[errand.status]}
+            </Text>
+          </View>
+        </View>
+        {errand.inputs[0] && <Text style={styles.jobDescription}>{errand.inputs[0].content}</Text>}
+
+        <View style={styles.customerRow}>
+          {errand.customer.photoUrl ? (
+            <Image source={{ uri: errand.customer.photoUrl }} style={styles.customerAvatar} />
+          ) : (
+            <View style={styles.customerAvatarFallback}>
+              <Text style={styles.customerAvatarInitial}>
+                {(errand.customer.fullName ?? errand.customer.phone)[0]?.toUpperCase() ?? "C"}
+              </Text>
+            </View>
+          )}
+          <View style={styles.customerTextCol}>
+            <Text style={styles.customerName} numberOfLines={1}>
+              {errand.customer.fullName ?? errand.customer.phone}
+            </Text>
+            <Text style={styles.customerSubtext}>Customer</Text>
+          </View>
+          <View style={styles.contactButtons}>
+            <Pressable
+              style={styles.contactButton}
+              onPress={() => router.push({ pathname: "/chat" as never, params: { id: errand.id } })}
+            >
+              <Ionicons name="chatbubble" size={15} color={COLORS.navy} />
+            </Pressable>
+            <Pressable
+              style={[styles.contactButton, styles.callButton]}
+              onPress={() => Linking.openURL(`tel:${errand.customer.phone}`)}
+            >
+              <Ionicons name="call" size={15} color={COLORS.white} />
+            </Pressable>
+          </View>
+        </View>
+      </View>
+
+      <Text style={styles.sectionLabel}>Stops</Text>
+      {sortedStops.map((stop) => (
+        <StopCard
+          key={stop.id}
+          stop={stop}
+          kindLabel={stopKindLabel(sortedStops, stop)}
+          errandId={errand.id}
+          isNext={stop.id === nextStop?.id}
+          onVerified={onChange}
+        />
+      ))}
+
+      {error && <Text style={styles.errorText}>{error}</Text>}
+
+      {nextOptions.length > 0 && (
+        <View style={styles.nextActions}>
+          {nextOptions.map((opt) => (
+            <Pressable
+              key={opt.status}
+              style={[styles.advanceButton, advancingStatus !== null && styles.disabled]}
+              onPress={() => advance(opt.status)}
+              disabled={advancingStatus !== null}
+            >
+              {advancingStatus === opt.status ? (
+                <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
+              ) : (
+                <>
+                  <Ionicons name={opt.icon} size={16} color={COLORS.white} />
+                  <Text style={styles.advanceButtonText}>{opt.label}</Text>
+                </>
+              )}
+            </Pressable>
+          ))}
+        </View>
+      )}
+
+      {(errand.status === "delivered" || errand.status === "completed") && (
+        <Pressable style={styles.finishButton} onPress={onFinish}>
+          <Ionicons name="checkmark-circle" size={20} color={COLORS.white} />
+          <Text style={styles.finishButtonText}>Finish</Text>
+        </Pressable>
+      )}
+      </ScrollView>
+    </View>
+  );
+}
+
+function StopCard({
+  stop,
+  kindLabel,
+  errandId,
+  isNext,
+  onVerified,
+}: {
+  stop: ActiveErrand["stops"][number];
+  kindLabel: string;
+  errandId: string;
+  isNext: boolean;
+  onVerified: (e: ActiveErrand) => void;
+}) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const done = !!stop.completedAt;
+  const needsCode = !!stop.handoffCode;
+
+  async function verify() {
+    setBusy(true);
+    setError(null);
+    try {
+      onVerified(await verifyHandoff(errandId, stop.id, code.trim()));
+    } catch (err) {
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Incorrect code"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmArrival() {
+    setBusy(true);
+    setError(null);
+    try {
+      onVerified(await markStopComplete(errandId, stop.id));
+    } catch (err) {
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not confirm this stop"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View style={[styles.stopCard, isNext && styles.stopCardNext]}>
+      <View
+        style={[styles.stopBadge, { backgroundColor: stop.type === "dropoff" ? COLORS.amber : COLORS.navy }]}
+      >
+        {done ? (
+          <Ionicons name="checkmark" size={13} color={COLORS.white} />
+        ) : (
+          <Text style={styles.stopBadgeText}>{stop.order}</Text>
+        )}
+      </View>
+      <View style={styles.stopTextCol}>
+        <View style={styles.stopLabelRow}>
+          <View style={styles.stopLabelTextCol}>
+            <Text style={styles.stopKindLabel}>{kindLabel}</Text>
+            <Text style={styles.stopLabel} numberOfLines={2}>
+              {stop.label ?? "Location"}
+            </Text>
+          </View>
+          {!done && (
+            <Pressable style={styles.navigateButton} onPress={() => navigateTo(stop.lat, stop.lng)} hitSlop={6}>
+              <Ionicons name="navigate" size={13} color={COLORS.amber} />
+              <Text style={styles.navigateButtonText}>Navigate</Text>
+            </Pressable>
+          )}
+        </View>
+
+        {done ? (
+          <View style={styles.stopDoneRow}>
+            <Ionicons name="checkmark-circle" size={14} color={COLORS.green} />
+            <Text style={styles.stopDoneText}>Confirmed</Text>
+          </View>
+        ) : needsCode ? (
+          <View style={styles.codeRow}>
+            <TextInput
+              style={styles.codeInput}
+              placeholder="6-digit code"
+              placeholderTextColor="#9AA6B2"
+              keyboardType="number-pad"
+              maxLength={6}
+              value={code}
+              onChangeText={setCode}
+            />
+            <Pressable
+              style={[styles.codeButton, (code.length < 6 || busy) && styles.codeButtonDisabled]}
+              onPress={verify}
+              disabled={code.length < 6 || busy}
+            >
+              {busy ? <LoadingDots size={5} colors={[COLORS.white, COLORS.white, COLORS.white]} /> : <Text style={styles.codeButtonText}>Verify</Text>}
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable style={[styles.confirmButton, busy && styles.disabled]} onPress={confirmArrival} disabled={busy}>
+            {busy ? (
+              <LoadingDots size={5} colors={[COLORS.navy, COLORS.navy, COLORS.navy]} />
+            ) : (
+              <>
+                <Ionicons name="checkmark-circle-outline" size={15} color={COLORS.navy} />
+                <Text style={styles.confirmButtonText}>
+                  {stop.type === "pickup" ? "Confirm Pickup" : "Confirm Arrival"}
+                </Text>
+              </>
+            )}
+          </Pressable>
+        )}
+        {error && <Text style={styles.stopError}>{error}</Text>}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flexOne: { flex: 1 },
+  errorText: { color: COLORS.red, fontSize: 13, textAlign: "center", padding: 20 },
+  jobType: { color: COLORS.navy, fontSize: 14.5, fontFamily: FONT.bold },
+  jobDescription: { color: COLORS.slate, fontSize: 12.5, marginBottom: 10 },
+  disabled: { opacity: 0.5 },
+  activeContainer: { flex: 1 },
+  activeContent: { padding: 20, paddingTop: 0, paddingBottom: 32 },
+  activeCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    padding: 16,
+    marginBottom: 20,
+    ...SHADOW.card,
+  },
+  activeCardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
+  statusBadge: { backgroundColor: COLORS.amberSoft, borderRadius: RADIUS.pill, paddingVertical: 4, paddingHorizontal: 10 },
+  statusBadgeText: { color: COLORS.amber, fontSize: 10.5, fontFamily: FONT.bold },
+  statusBadgeAccepted: { backgroundColor: "rgba(22,163,74,0.12)" },
+  statusBadgeTextAccepted: { color: COLORS.green, fontFamily: FONT.extrabold, fontStyle: "italic" },
+  customerRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14 },
+  customerAvatar: { width: 52, height: 52, borderRadius: 26 },
+  customerAvatarFallback: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: COLORS.navy,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  customerAvatarInitial: { color: COLORS.amber, fontSize: 19, fontFamily: FONT.extrabold },
+  customerTextCol: { flex: 1, minWidth: 0 },
+  customerName: { color: COLORS.navy, fontSize: 16.5, fontFamily: FONT.extrabold },
+  customerSubtext: { color: COLORS.slate, fontSize: 12, marginTop: 1 },
+  contactButtons: { flexDirection: "row", gap: 8, flexShrink: 0 },
+  contactButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.amberSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  callButton: { backgroundColor: COLORS.navy },
+  sectionLabel: {
+    color: COLORS.slate,
+    fontSize: 11,
+    fontFamily: FONT.bold,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 10,
+  },
+  stopCard: {
+    flexDirection: "row",
+    gap: 12,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1.5,
+    borderColor: "transparent",
+    ...SHADOW.card,
+  },
+  stopCardNext: { borderColor: COLORS.amberBorder },
+  stopBadge: { width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  stopBadgeText: { color: COLORS.white, fontSize: 11, fontFamily: FONT.extrabold },
+  stopTextCol: { flex: 1 },
+  stopLabelRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginBottom: 8 },
+  stopLabelTextCol: { flex: 1 },
+  stopKindLabel: {
+    color: COLORS.amber,
+    fontSize: 10.5,
+    fontFamily: FONT.extrabold,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  stopLabel: { color: COLORS.navy, fontSize: 13.5, fontFamily: FONT.semibold },
+  navigateButton: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 },
+  navigateButtonText: { color: COLORS.amber, fontSize: 11.5, fontFamily: FONT.bold },
+  stopDoneRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  stopDoneText: { color: COLORS.green, fontSize: 12, fontFamily: FONT.semibold },
+  codeRow: { flexDirection: "row", gap: 8 },
+  codeInput: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    fontSize: 15,
+    fontFamily: FONT.bold,
+    letterSpacing: 4,
+    color: COLORS.navy,
+  },
+  codeButton: {
+    backgroundColor: COLORS.amber,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    minWidth: 76,
+  },
+  codeButtonDisabled: { backgroundColor: COLORS.border },
+  codeButtonText: { color: COLORS.white, fontSize: 13, fontFamily: FONT.bold },
+  confirmButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingVertical: 10,
+  },
+  confirmButtonText: { color: COLORS.navy, fontSize: 12.5, fontFamily: FONT.bold },
+  stopError: { color: COLORS.red, fontSize: 11.5, marginTop: 6 },
+  nextActions: { gap: 10, marginTop: 6 },
+  finishButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: COLORS.green,
+    borderRadius: RADIUS.md,
+    paddingVertical: 16,
+    marginTop: 6,
+    ...SHADOW.heavy,
+  },
+  finishButtonText: { color: COLORS.white, fontSize: 15.5, fontFamily: FONT.extrabold },
+  advanceButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: COLORS.navy,
+    borderRadius: RADIUS.md,
+    paddingVertical: 14,
+  },
+  advanceButtonText: { color: COLORS.white, fontSize: 13.5, fontFamily: FONT.bold },
+});
