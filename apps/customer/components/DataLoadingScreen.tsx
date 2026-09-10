@@ -22,5 +22,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 20,
   },
-  mark: { width: 74, height: 32 },
+  mark: { width: 111, height: 48 },
 });

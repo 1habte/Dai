@@ -6,6 +6,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SOCKET_EVENTS, type ErrandStatusUpdate } from "@runnr/types";
 import { BottomNav } from "../../components/BottomNav";
+import { HomeSkeleton } from "../../components/HomeSkeleton";
 import { HeroCarousel, type HeroSlide } from "../../components/HeroCarousel";
 import {
   PILLARS,
@@ -280,15 +281,7 @@ export default function HomeScreen() {
   }
 
   if (!initialReady) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.centered}>
-          <Image source={require("../../assets/dai_mark_red.png")} style={styles.loadingMark} resizeMode="contain" />
-          <LoadingDots />
-        </View>
-        <BottomNav active="home" />
-      </View>
-    );
+    return <HomeSkeleton />;
   }
 
   return (
@@ -510,8 +503,6 @@ function ActiveErrandPanel({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  centered: { flex: 1, alignItems: "center", justifyContent: "center", gap: 20 },
-  loadingMark: { width: 74, height: 32 },
   fixedHeader: { paddingHorizontal: 20, backgroundColor: COLORS.bg },
   scrollArea: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingBottom: 12 },

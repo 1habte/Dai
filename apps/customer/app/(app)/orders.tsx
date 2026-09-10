@@ -236,7 +236,7 @@ export default function OrdersScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 40, gap: 20 },
-  loadingMark: { width: 74, height: 32 },
+  loadingMark: { width: 111, height: 48 },
   error: { color: COLORS.red, fontSize: 13, textAlign: "center" },
   list: { padding: 20, gap: 12 },
   card: {
