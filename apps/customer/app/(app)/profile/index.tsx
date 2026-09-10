@@ -116,6 +116,9 @@ export default function ProfileScreen() {
             label="Register your business"
             onPress={() => Linking.openURL(BUSINESS_APP_URL)}
           />
+          {/* No functionality yet — meant to eventually open the Dai Pro
+              listing on Google Play once it's actually published there. */}
+          <MenuItem icon="bicycle-outline" label="Earn as Runner" onPress={() => {}} />
           <MenuItem
             icon="help-buoy-outline"
             label="Support"
