@@ -2,6 +2,7 @@ import { ForbiddenException, forwardRef, Inject, Injectable, NotFoundException }
 import { PrismaService } from "../prisma/prisma.service";
 import type { ErrandStatus, RunnerApplicationStatus, VehicleType } from "@prisma/client";
 import { TrackingGateway } from "../tracking/tracking.gateway";
+import { NotificationsService } from "../notifications/notifications.service";
 
 const ACTIVE_STATUSES: ErrandStatus[] = [
   "runner_assigned",
@@ -16,6 +17,7 @@ export class RunnersService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(forwardRef(() => TrackingGateway)) private readonly trackingGateway: TrackingGateway,
+    private readonly notifications: NotificationsService,
   ) {}
 
   apply(userId: string, vehicleType: VehicleType) {
@@ -44,11 +46,17 @@ export class RunnersService {
     });
   }
 
-  approve(id: string) {
-    return this.prisma.runnerProfile.update({
+  async approve(id: string) {
+    const profile = await this.prisma.runnerProfile.update({
       where: { id },
       data: { applicationStatus: "approved" },
+      include: { user: true },
     });
+    void this.notifications.sendSms(
+      profile.user.phone,
+      "Your Dai Pro runner application has been approved! Open the app to go online and start earning.",
+    );
+    return profile;
   }
 
   reject(id: string) {

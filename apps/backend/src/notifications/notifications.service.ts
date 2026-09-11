@@ -66,4 +66,30 @@ export class NotificationsService {
       this.logger.warn(`Failed to send push notification: ${error instanceof Error ? error.message : error}`);
     }
   }
+
+  /**
+   * Same SMSEthiopia provider and API the Supabase "send SMS" auth hook
+   * (supabase/functions/send-sms-hook) uses for OTP codes — this is the only
+   * other place the backend needs to reach a phone directly instead of
+   * through push. Fire-and-forget, same as sendToUser: a failed SMS should
+   * never fail the state change (e.g. an approval) that triggered it.
+   */
+  async sendSms(phone: string, text: string): Promise<void> {
+    try {
+      const apiKey = process.env.SMSETHIOPIA_API_KEY;
+      // SMSEthiopia expects msisdn without a leading "+" (e.g. 251999039901).
+      const msisdn = phone.replace(/^\+/, "");
+      const res = await fetch("https://smsethiopia.com/api/sms/send", {
+        method: "POST",
+        headers: { KEY: apiKey ?? "", "Content-Type": "application/json" },
+        body: JSON.stringify({ msisdn, text }),
+      });
+      const body: { sent?: boolean } = await res.json();
+      if (!res.ok || !body.sent) {
+        this.logger.warn(`SMSEthiopia responded ${res.status}: ${JSON.stringify(body)}`);
+      }
+    } catch (error) {
+      this.logger.warn(`Failed to send SMS: ${error instanceof Error ? error.message : error}`);
+    }
+  }
 }
