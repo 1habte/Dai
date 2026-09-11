@@ -28,5 +28,5 @@ const styles = StyleSheet.create({
   },
   lockup: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   mark: { width: 190, height: 106 },
-  pro: { color: "#F2551F", fontSize: 32, fontWeight: "800", marginBottom: 14 },
+  pro: { color: "#F22B1D", fontSize: 32, fontWeight: "800", marginBottom: 14 },
 });

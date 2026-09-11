@@ -12,7 +12,7 @@ module.exports = {
     },
     android: {
       adaptiveIcon: {
-        backgroundColor: "#F2551F",
+        backgroundColor: "#F22B1D",
         foregroundImage: "./assets/android-icon-foreground.png",
         monochromeImage: "./assets/android-icon-monochrome.png",
       },
