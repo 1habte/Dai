@@ -145,8 +145,8 @@ export function Sidebar({
           <Image
             src="/dai_logo_transparent.png"
             alt="Dai"
-            width={150}
-            height={83}
+            width={100}
+            height={56}
             className="relative z-10"
           />
         </Link>
