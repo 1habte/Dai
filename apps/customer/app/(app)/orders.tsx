@@ -147,13 +147,15 @@ export default function OrdersScreen() {
           <Text style={styles.error}>{error}</Text>
         </View>
       ) : errands.length === 0 ? (
-        <EmptyState
-          icon="receipt-outline"
-          title="No orders yet"
-          subtitle="Everything you request shows up here."
-          ctaLabel="Make a Request"
-          onPressCta={() => router.replace("/")}
-        />
+        <View style={styles.emptyFill}>
+          <EmptyState
+            icon="receipt-outline"
+            title="No orders yet"
+            subtitle="Everything you request shows up here."
+            ctaLabel="Make a Request"
+            onPressCta={() => router.replace("/")}
+          />
+        </View>
       ) : (
         <Animated.View style={[{ flex: 1 }, listAnim]}>
           <FlatList
@@ -235,6 +237,7 @@ export default function OrdersScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
+  emptyFill: { flex: 1, alignItems: "center", justifyContent: "center" },
   centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 40, gap: 20 },
   loadingMark: { width: 111, height: 48 },
   error: { color: COLORS.red, fontSize: 13, textAlign: "center" },
