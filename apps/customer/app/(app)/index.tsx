@@ -510,7 +510,14 @@ function ActiveErrandPanel({
 
         <Pressable
           style={styles.trackButton}
-          onPress={() => router.push({ pathname: "/errand/[id]", params: { id: errandId } })}
+          onPress={() => {
+            // Same as "Continue Browsing" — once the user's looking at the
+            // dedicated tracking screen, Home should go back to normal
+            // browsing instead of showing this same takeover panel again on
+            // the next visit to the Home tab.
+            onDismiss();
+            router.push({ pathname: "/errand/[id]", params: { id: errandId } });
+          }}
         >
           <Ionicons name="location-outline" size={18} color={COLORS.white} />
           <Text style={styles.trackButtonText}>Track Order</Text>
