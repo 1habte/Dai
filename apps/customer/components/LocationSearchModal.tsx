@@ -11,6 +11,17 @@ import { MapPinIcon } from "./icons/MapPinIcon";
 
 const PIN_SIZE = 36;
 
+// Mapbox's first onRegionDidChange after a MapView mounts routinely fires
+// with an uninitialized (0,0) coordinate before the camera has actually
+// settled to its real center — miles off the coast of Africa, nowhere near
+// Addis Ababa. Reverse-geocoding that briefly flashed a bogus Plus Code
+// ("6FG22222+22", decoding to lat/lng ~0) before the real address arrived a
+// moment later. Addis Ababa is nowhere near either 0° line, so treat a
+// region-change that close to (0,0) as noise and just wait for the next one.
+function isBogusOrigin(lat: number, lng: number): boolean {
+  return Math.abs(lat) < 1 && Math.abs(lng) < 1;
+}
+
 export interface PickedLocation {
   lat: number;
   lng: number;
@@ -157,6 +168,7 @@ export function LocationSearchModal({
   // source of the map re-settling/flickering, on top of the Camera-array
   // issue fixed above.
   const onMapSettled = useCallback(async (lat: number, lng: number) => {
+    if (isBogusOrigin(lat, lng)) return;
     const requestId = ++geocodeRequestRef.current;
     setCenter((prev) => (prev ? { ...prev, lat, lng } : { lat, lng, label: "" }));
     setResolving(true);
