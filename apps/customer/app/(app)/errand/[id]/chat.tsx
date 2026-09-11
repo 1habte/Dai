@@ -114,33 +114,50 @@ export default function ChatScreen() {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder, 200);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setError(null);
-        const errand = await getErrand(id);
-        setEnvoyName(errand.runner?.user.fullName ?? "Your envoy");
-        setMessages(
-          errand.chatMessages
-            .filter((m) => m.text || m.attachmentUrl)
-            .map((m) => ({
-              id: m.id,
-              senderRole: m.senderRole,
-              text: m.text ?? "",
-              sentAt: m.sentAt,
-              read: m.readAt != null,
-              attachmentType: m.attachmentType ?? undefined,
-              attachmentUrl: m.attachmentUrl ?? undefined,
-              durationMs: m.durationMs ?? undefined,
-            })),
-        );
-      } catch (err) {
-        setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not load this chat"));
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const loadChat = useCallback(async () => {
+    setLoading(true);
+    try {
+      setError(null);
+      const errand = await getErrand(id);
+      setEnvoyName(errand.runner?.user.fullName ?? "Your envoy");
+      setMessages(
+        errand.chatMessages
+          .filter((m) => m.text || m.attachmentUrl)
+          .map((m) => ({
+            id: m.id,
+            senderRole: m.senderRole,
+            text: m.text ?? "",
+            sentAt: m.sentAt,
+            read: m.readAt != null,
+            attachmentType: m.attachmentType ?? undefined,
+            attachmentUrl: m.attachmentUrl ?? undefined,
+            durationMs: m.durationMs ?? undefined,
+          })),
+      );
+    } catch (err) {
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not load this chat"));
+    } finally {
+      setLoading(false);
+    }
   }, [id]);
+
+  useEffect(() => {
+    loadChat();
+  }, [loadChat]);
+
+  // The backend's free-tier host spins down when idle and can take up to a
+  // minute to wake back up on the first request after — a bare loading
+  // spinner for that whole stretch reads as the chat being permanently
+  // stuck, with nothing telling the user it's still actually working.
+  const [showColdStartHint, setShowColdStartHint] = useState(false);
+  useEffect(() => {
+    if (!loading) {
+      setShowColdStartHint(false);
+      return;
+    }
+    const timer = setTimeout(() => setShowColdStartHint(true), 5000);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   useEffect(() => {
     const socket = getSocket();
@@ -371,10 +388,16 @@ export default function ChatScreen() {
       {loading ? (
         <View style={styles.centered}>
           <LoadingDots />
+          {showColdStartHint && (
+            <Text style={styles.coldStartHint}>Waking up the server — this can take up to a minute.</Text>
+          )}
         </View>
       ) : error ? (
         <View style={styles.centered}>
           <Text style={styles.error}>{error}</Text>
+          <Pressable style={styles.retryButton} onPress={loadChat}>
+            <Text style={styles.retryButtonText}>Try Again</Text>
+          </Pressable>
         </View>
       ) : (
         <FlatList
@@ -506,6 +529,21 @@ const styles = StyleSheet.create({
   headerTitle: { color: COLORS.navy, fontSize: 16, fontFamily: FONT.bold },
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   error: { color: COLORS.red, fontSize: 13, textAlign: "center", paddingHorizontal: 30 },
+  coldStartHint: {
+    color: COLORS.slate,
+    fontSize: 12.5,
+    textAlign: "center",
+    paddingHorizontal: 30,
+    marginTop: 14,
+  },
+  retryButton: {
+    marginTop: 18,
+    backgroundColor: COLORS.amber,
+    borderRadius: RADIUS.md,
+    paddingVertical: 12,
+    paddingHorizontal: 28,
+  },
+  retryButtonText: { color: COLORS.white, fontSize: 13.5, fontFamily: FONT.bold },
   list: { padding: 16, flexGrow: 1 },
   emptyText: { color: COLORS.muted, fontSize: 13, textAlign: "center", marginTop: 40 },
   bubbleRow: { marginBottom: 12, maxWidth: "78%", alignSelf: "flex-start" },
