@@ -94,11 +94,12 @@ export default function OrdersScreen() {
   const load = useCallback(async () => {
     try {
       setError(null);
+      // Includes a request that's still being matched (no envoy assigned
+      // yet) — this used to be hidden here entirely and only visible on
+      // Home's own takeover panel; now Orders is the one place to find
+      // anything in flight, matched or not.
       const data = await listMyErrands();
-      // A request with no envoy assigned yet isn't really an "order" —
-      // Home shows it live instead (see index.tsx's activeErrand card)
-      // while it's still being matched.
-      setErrands(data.filter((e) => e.status !== "requested" && e.status !== "escrow_held"));
+      setErrands(data);
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not load your orders"));
     } finally {
@@ -106,9 +107,16 @@ export default function OrdersScreen() {
     }
   }, []);
 
+  // Polls while this screen is actually focused, alongside the on-focus
+  // load above — an order's status (an envoy accepting, in particular) can
+  // change while the user is just sitting on this list, and there's no
+  // socket connection here to push that live the way the tracking screen's
+  // own room-join does.
   useFocusEffect(
     useCallback(() => {
       load();
+      const timer = setInterval(load, 10000);
+      return () => clearInterval(timer);
     }, [load]),
   );
 
