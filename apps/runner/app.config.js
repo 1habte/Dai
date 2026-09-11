@@ -43,27 +43,23 @@ module.exports = {
       [
         "expo-splash-screen",
         {
-          // The full "Dai Pro" lockup as one flattened image, not just the
-          // wordmark — this native splash is what the OS paints the
-          // instant the app launches, before the JS bundle even starts
-          // loading. It used to be a blank placeholder (BootSplash painted
-          // everything once JS was ready), then just the wordmark with
-          // "Pro" animating in separately in JS — both of which read as a
-          // two-stage splash. This is pixel-equivalent to what BootSplash
-          // now renders statically, so the handoff is invisible.
-          image: "./assets/dai_wordmark_pro_white.png",
-          imageWidth: 298,
-          backgroundColor: "#F22B1D",
+          // Cream background + the plain red "Dai" wordmark — matches the
+          // customer app's splash exactly. "Pro" isn't part of this native
+          // image (no flattened red "Dai Pro" asset exists), so it appears
+          // a beat later once BootSplash mounts — a much smaller handoff
+          // gap than the old red-bg/white-text scheme flipping entirely.
+          image: "./assets/dai_logo_transparent.png",
+          imageWidth: 190,
+          backgroundColor: "#FDF8F0",
           // Android's SplashScreen API fits the icon into its own square
           // envelope and crops whatever doesn't fit, regardless of
-          // resizeMode — this wide "Dai Pro" lockup comes out visibly cut
-          // off there. iOS has no such constraint and renders it correctly,
-          // so only Android gets a fully transparent placeholder image
-          // instead — just the background color shows — and BootSplash
-          // paints the full lockup the instant JS mounts. Omitting the
-          // image outright isn't an option: the plugin's Android styles
-          // generator unconditionally references the generated drawable,
-          // so a missing one fails the release build at
+          // resizeMode. iOS has no such constraint and renders this
+          // correctly, so only Android gets a fully transparent placeholder
+          // image instead — just the background color shows — and
+          // BootSplash paints the full lockup the instant JS mounts.
+          // Omitting the image outright isn't an option: the plugin's
+          // Android styles generator unconditionally references the
+          // generated drawable, so a missing one fails the release build at
           // processReleaseResources with "resource drawable/
           // splashscreen_logo not found".
           android: {

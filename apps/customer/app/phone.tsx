@@ -55,7 +55,7 @@ export default function PhoneScreen() {
         <Ionicons name="chevron-back" size={22} color={COLORS.white} />
       </Pressable>
 
-      <Image source={require("../assets/dai_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
+      <Image source={require("../assets/dai_mark_red_on_dark.png")} style={styles.mark} resizeMode="contain" />
       <Text style={styles.title}>Enter your phone number</Text>
       <Text style={styles.subtitle}>We'll send a verification code.</Text>
 

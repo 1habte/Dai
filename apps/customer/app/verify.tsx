@@ -42,7 +42,7 @@ export default function VerifyScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <Image source={require("../assets/dai_mark_on_dark.png")} style={styles.mark} resizeMode="contain" />
+      <Image source={require("../assets/dai_mark_red_on_dark.png")} style={styles.mark} resizeMode="contain" />
       <Text style={styles.title}>Enter the code</Text>
       <Text style={styles.subtitle}>We sent a 6-digit code to {phone}.</Text>
 

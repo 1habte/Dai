@@ -1,15 +1,19 @@
-import { Image, StyleSheet, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 
-// A single flattened "Dai Pro" image, not a wordmark + animated "Pro" text —
-// the native splash (app.config.js) paints this exact same image the
-// instant the app launches, before JS even loads; animating "Pro" in
-// separately here just reintroduced a visible two-stage "first it's Dai,
-// then Pro pops in" moment on top of what should read as one continuous,
-// already-fully-formed splash.
+// Cream background + the same red "Dai" wordmark the customer app uses —
+// matching that app's splash exactly, "Pro" set alongside as plain text
+// rather than needing its own flattened red "Dai Pro" asset (none exists).
+// The native splash (app.config.js) paints the same cream + red "Dai" the
+// instant the app launches, before JS even loads; "Pro" appearing a beat
+// later here is a much smaller handoff gap than the old red-bg/white-text
+// scheme flipping entirely.
 export function BootSplash() {
   return (
     <View style={styles.container}>
-      <Image source={require("../assets/dai_wordmark_pro_white.png")} style={styles.mark} resizeMode="contain" />
+      <View style={styles.lockup}>
+        <Image source={require("../assets/dai_logo_transparent.png")} style={styles.mark} resizeMode="contain" />
+        <Text style={styles.pro}>Pro</Text>
+      </View>
     </View>
   );
 }
@@ -17,10 +21,12 @@ export function BootSplash() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F22B1D",
+    backgroundColor: "#FDF8F0",
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
-  mark: { width: 298, height: 122 },
+  lockup: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
+  mark: { width: 190, height: 106 },
+  pro: { color: "#F22B1D", fontSize: 32, fontWeight: "800", marginBottom: 14 },
 });

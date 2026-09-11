@@ -13,8 +13,10 @@ export default function WelcomeScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.content}>
-        <Image source={require("../assets/dai_wordmark_white.png")} style={styles.mark} resizeMode="contain" />
-        <Text style={styles.wordmark}>Pro</Text>
+        <View style={styles.lockup}>
+          <Image source={require("../assets/dai_logo_transparent.png")} style={styles.mark} resizeMode="contain" />
+          <Text style={styles.wordmark}>Pro</Text>
+        </View>
         <Text style={styles.tagline}>Deliver errands around Addis Ababa and get paid for it.</Text>
 
         <View style={styles.featureBar}>
@@ -41,12 +43,13 @@ export default function WelcomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.navy },
+  container: { flex: 1, backgroundColor: COLORS.cream },
   content: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 28 },
-  mark: { width: 168, height: 79, marginBottom: 10 },
-  wordmark: { color: COLORS.white, fontSize: 24, fontFamily: FONT.extrabold, marginBottom: 10 },
+  lockup: { flexDirection: "row", alignItems: "flex-end", gap: 6, marginBottom: 10 },
+  mark: { width: 168, height: 94 },
+  wordmark: { color: COLORS.amber, fontSize: 24, fontFamily: FONT.extrabold, marginBottom: 12 },
   tagline: {
-    color: "#B9C4D0",
+    color: COLORS.slate,
     fontSize: 14,
     textAlign: "center",
     lineHeight: 20,
@@ -54,7 +57,7 @@ const styles = StyleSheet.create({
   },
   featureBar: {
     flexDirection: "row",
-    backgroundColor: "rgba(255,255,255,0.06)",
+    backgroundColor: COLORS.navy,
     borderRadius: 18,
     paddingVertical: 16,
     width: "100%",
@@ -81,10 +84,10 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: COLORS.white, fontSize: 16, fontFamily: FONT.bold },
   secondaryButton: {
     borderWidth: 1.5,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderColor: COLORS.navy,
     borderRadius: 999,
     paddingVertical: 15,
     alignItems: "center",
   },
-  secondaryButtonText: { color: COLORS.white, fontSize: 15, fontFamily: FONT.bold },
+  secondaryButtonText: { color: COLORS.navy, fontSize: 15, fontFamily: FONT.bold },
 });
