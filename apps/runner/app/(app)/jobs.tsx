@@ -1,15 +1,6 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
 import { useCallback, useState } from "react";
-import {
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import {
@@ -71,7 +62,6 @@ export default function JobsScreen() {
 
   return (
     <View style={styles.container}>
-      <KeyboardAvoidingView style={styles.flexOne} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <View style={[styles.header, { paddingTop: 16 + insets.top }]}>
         <Pressable onPress={() => router.back()} hitSlop={10}>
           <Ionicons name="chevron-back" size={22} color={COLORS.navy} />
@@ -147,14 +137,12 @@ export default function JobsScreen() {
           }}
         />
       )}
-      </KeyboardAvoidingView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
-  flexOne: { flex: 1 },
   header: {
     flexDirection: "row",
     alignItems: "center",

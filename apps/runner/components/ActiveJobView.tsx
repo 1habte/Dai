@@ -1,7 +1,8 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../lib/theme";
 import { useState } from "react";
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import {
   isFindPillar,
@@ -102,6 +103,7 @@ export function ActiveJobView({
   onFinish: () => void;
 }) {
   const { myLocation } = useRunnerProfile();
+  const insets = useSafeAreaInsets();
   // The specific status being applied, not just a boolean — with two
   // buttons possibly on screen at once, a shared boolean made BOTH show a
   // spinner the instant either was tapped.
@@ -130,9 +132,16 @@ export function ActiveJobView({
   }
 
   return (
-    <View style={styles.activeContainer}>
+    <KeyboardAvoidingView
+      style={styles.activeContainer}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
       <RunnerMap myLocation={myLocation} stops={mapStops} height={ACTIVE_MAP_HEIGHT} />
-      <ScrollView style={styles.flexOne} contentContainerStyle={styles.activeContent} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        style={styles.flexOne}
+        contentContainerStyle={[styles.activeContent, { paddingBottom: 32 + insets.bottom }]}
+        keyboardShouldPersistTaps="handled"
+      >
       <View style={styles.activeCard}>
         <View style={styles.activeCardTop}>
           <Text style={styles.jobType}>{TYPE_LABELS[errand.type] ?? errand.type}</Text>
@@ -222,7 +231,7 @@ export function ActiveJobView({
         </Pressable>
       )}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

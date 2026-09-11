@@ -90,7 +90,7 @@ export default function RunnerProfileScreen() {
         <Pressable onPress={() => router.back()} hitSlop={10} style={styles.backButton}>
           <Ionicons name="chevron-back" size={22} color={COLORS.white} />
         </Pressable>
-        <Text style={styles.title}>Profile</Text>
+        <Text style={styles.title}>Dai Pro</Text>
       </View>
 
       <ScrollView
