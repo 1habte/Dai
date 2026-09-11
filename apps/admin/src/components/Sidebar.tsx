@@ -138,7 +138,7 @@ export function Sidebar({
         <Link
           href="/"
           onClick={() => setOpen(false)}
-          className="relative flex items-center justify-center border-b border-white/5 px-6 py-6 transition-opacity hover:opacity-80"
+          className="relative flex items-center justify-start border-b border-white/5 px-6 py-6 pl-14 transition-opacity hover:opacity-80"
         >
           {/* The wordmark's native aspect ratio is ~1.8:1 — sized to match
               at these dimensions so it isn't stretched. */}
