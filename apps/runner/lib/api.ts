@@ -1,3 +1,4 @@
+import { File, UploadType } from "expo-file-system";
 import { supabase } from "./supabase";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
@@ -24,21 +25,22 @@ async function authHeaders(): Promise<HeadersInit> {
   };
 }
 
+// Nest's error responses are JSON ({ message, error, statusCode }) — surface
+// the actual message (e.g. "Your account has been suspended") instead of the
+// raw JSON blob when it parses; fall back to the raw text otherwise.
+function extractErrorMessage(body: string): string | undefined {
+  try {
+    const parsed = JSON.parse(body) as { message?: string | string[] };
+    return Array.isArray(parsed.message) ? parsed.message.join(" ") : parsed.message;
+  } catch {
+    return undefined;
+  }
+}
+
 async function handle<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = await res.text();
-    // Nest's error responses are JSON ({ message, error, statusCode }) — surface
-    // the actual message (e.g. "Your account has been suspended") instead of
-    // the raw JSON blob when it parses; fall back to the raw text otherwise.
-    const message = (() => {
-      try {
-        const parsed = JSON.parse(body) as { message?: string | string[] };
-        return Array.isArray(parsed.message) ? parsed.message.join(" ") : parsed.message;
-      } catch {
-        return undefined;
-      }
-    })();
-    throw new Error(message ?? `API ${res.status}: ${body}`);
+    throw new Error(extractErrorMessage(body) ?? `API ${res.status}: ${body}`);
   }
   // A 204, or a 200 with nothing written to the response body (e.g. a
   // controller method that returns void), has no JSON to parse — res.json()
@@ -97,15 +99,35 @@ export async function apiDelete<T>(path: string): Promise<T> {
   return handle<T>(res);
 }
 
-// No Content-Type header here on purpose — fetch/RN sets the multipart
-// boundary itself from the FormData body, and overriding it with a plain
-// "application/json" (as authHeaders() would) breaks the upload silently.
-export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+// Goes through expo-file-system's native upload rather than RN's fetch +
+// FormData — appending a plain {uri, name, type} object to FormData (the
+// standard RN idiom) throws "Unsupported FormDataPart implementation" under
+// the New Architecture's networking module, most reliably for a gallery
+// asset whose uri is a content:// URI rather than file://. File.upload()
+// reads straight from that uri natively, sidestepping the bridge entirely.
+export async function apiUpload<T>(path: string, fileUri: string, mimeType: string): Promise<T> {
   const { Authorization } = (await authHeaders()) as Record<string, string>;
-  const res = await timedFetch(path, {
-    method: "POST",
-    headers: Authorization ? { Authorization } : {},
-    body: form,
-  });
-  return handle<T>(res);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const result = await new File(fileUri).upload(`${API_URL}${path}`, {
+      httpMethod: "POST",
+      uploadType: UploadType.MULTIPART,
+      fieldName: "file",
+      mimeType,
+      headers: Authorization ? { Authorization } : {},
+      signal: controller.signal,
+    });
+    if (result.status < 200 || result.status >= 300) {
+      throw new Error(extractErrorMessage(result.body) ?? `API ${result.status}: ${result.body}`);
+    }
+    return (result.body ? JSON.parse(result.body) : undefined) as T;
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error(`Request to ${path} timed out — check that the backend is reachable.`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }

@@ -298,7 +298,7 @@ export default function RunnerChatScreen() {
       await sendAttachment(
         tempId,
         () =>
-          uploadChatMedia(id, asset.uri, asset.fileName ?? `photo-${Date.now()}.jpg`, asset.mimeType ?? "image/jpeg"),
+          uploadChatMedia(id, asset.uri, asset.mimeType ?? "image/jpeg"),
         "image",
       );
     } catch (err) {
@@ -343,7 +343,7 @@ export default function RunnerChatScreen() {
           durationMs,
         },
       ]);
-      await sendAttachment(tempId, () => uploadChatMedia(id, uri, `voice-${Date.now()}.m4a`, "audio/m4a"), "voice", durationMs);
+      await sendAttachment(tempId, () => uploadChatMedia(id, uri, "audio/m4a"), "voice", durationMs);
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not send this recording"));
     }

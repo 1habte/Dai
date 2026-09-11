@@ -307,7 +307,7 @@ export default function ChatScreen() {
         tempId,
         asset.uri,
         () =>
-          uploadChatMedia(id, asset.uri, asset.fileName ?? `photo-${Date.now()}.jpg`, asset.mimeType ?? "image/jpeg"),
+          uploadChatMedia(id, asset.uri, asset.mimeType ?? "image/jpeg"),
         "image",
       );
     } catch (err) {
@@ -355,7 +355,7 @@ export default function ChatScreen() {
       await sendAttachment(
         tempId,
         uri,
-        () => uploadChatMedia(id, uri, `voice-${Date.now()}.m4a`, "audio/m4a"),
+        () => uploadChatMedia(id, uri, "audio/m4a"),
         "voice",
         durationMs,
       );

@@ -57,7 +57,7 @@ export default function RunnerProfileScreen() {
     setPhotoError(null);
     setUploadingPhoto(true);
     try {
-      await uploadProfilePhoto(asset.uri, asset.fileName ?? `photo-${Date.now()}.jpg`, asset.mimeType ?? "image/jpeg");
+      await uploadProfilePhoto(asset.uri, asset.mimeType ?? "image/jpeg");
       await refreshProfile();
     } catch (err) {
       setPhotoError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not upload your photo"));
