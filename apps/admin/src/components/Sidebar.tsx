@@ -1,11 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 
-const NAV_ITEMS = [
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+const PENDING_POLL_MS = 20000;
+
+type BadgeKey = "runners" | "businesses";
+
+const NAV_ITEMS: {
+  href: string;
+  label: string;
+  badgeKey?: BadgeKey;
+  icon: React.ReactNode;
+}[] = [
   {
     href: "/",
     label: "Dispatch",
@@ -21,6 +32,7 @@ const NAV_ITEMS = [
   {
     href: "/runners",
     label: "Runners",
+    badgeKey: "runners",
     icon: (
       <path
         strokeLinecap="round"
@@ -33,6 +45,7 @@ const NAV_ITEMS = [
   {
     href: "/business-applications",
     label: "Businesses",
+    badgeKey: "businesses",
     icon: (
       <path
         strokeLinecap="round"
@@ -102,6 +115,42 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [pendingCounts, setPendingCounts] = useState<Record<BadgeKey, number>>({ runners: 0, businesses: 0 });
+
+  useEffect(() => {
+    const supabase = createClient();
+    let cancelled = false;
+
+    async function loadCounts() {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) return;
+      const headers = { Authorization: `Bearer ${session.access_token}` };
+      try {
+        const [runnersRes, businessesRes] = await Promise.all([
+          fetch(`${API_URL}/runners/applications?status=pending`, { headers, cache: "no-store" }),
+          fetch(`${API_URL}/businesses/applications?status=pending`, { headers, cache: "no-store" }),
+        ]);
+        if (cancelled) return;
+        const [runners, businesses] = await Promise.all([
+          runnersRes.ok ? runnersRes.json() : [],
+          businessesRes.ok ? businessesRes.json() : [],
+        ]);
+        if (cancelled) return;
+        setPendingCounts({ runners: runners.length, businesses: businesses.length });
+      } catch {
+        // Best-effort — the nav still works without badges if the backend's unreachable.
+      }
+    }
+
+    loadCounts();
+    const interval = setInterval(loadCounts, PENDING_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
 
   return (
     <>
@@ -154,6 +203,7 @@ export function Sidebar({
         <nav className="flex flex-1 flex-col gap-3 px-3 py-4">
           {NAV_ITEMS.map((item) => {
             const active = pathname === item.href;
+            const pendingCount = item.badgeKey ? pendingCounts[item.badgeKey] : 0;
             return (
               <Link
                 key={item.href}
@@ -174,6 +224,11 @@ export function Sidebar({
                   {item.icon}
                 </svg>
                 {item.label}
+                {pendingCount > 0 && (
+                  <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--color-danger)] px-1.5 text-xs font-bold text-white">
+                    {pendingCount}
+                  </span>
+                )}
               </Link>
             );
           })}
