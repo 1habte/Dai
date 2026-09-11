@@ -172,6 +172,18 @@ export default function RunnerHomeScreen() {
   }
 
   const [manualRefreshing, setManualRefreshing] = useState(false);
+  const refreshSpin = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!manualRefreshing) return;
+    refreshSpin.setValue(0);
+    const loop = Animated.loop(
+      Animated.timing(refreshSpin, { toValue: 1, duration: 700, useNativeDriver: true }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [manualRefreshing, refreshSpin]);
+  const refreshSpinDeg = refreshSpin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
+
   async function handleRefresh() {
     setManualRefreshing(true);
     try {
@@ -219,7 +231,9 @@ export default function RunnerHomeScreen() {
         </Pressable>
         <Text style={styles.title}>{isOnline ? "Connected" : "Offline"}</Text>
         <Pressable onPress={handleRefresh} disabled={manualRefreshing} hitSlop={10}>
-          <Ionicons name="refresh" size={21} color={manualRefreshing ? COLORS.muted : COLORS.navy} />
+          <Animated.View style={manualRefreshing ? { transform: [{ rotate: refreshSpinDeg }] } : undefined}>
+            <Ionicons name="refresh" size={21} color={manualRefreshing ? COLORS.amber : COLORS.navy} />
+          </Animated.View>
         </Pressable>
         <ToggleSwitch value={isOnline} onValueChange={toggle} />
       </View>

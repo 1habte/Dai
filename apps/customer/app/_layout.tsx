@@ -5,7 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import * as Notifications from "expo-notifications";
 import Mapbox from "@rnmapbox/maps";
-import { reRegisterIfAlreadyGranted } from "../lib/pushNotifications";
+import { registerForPushNotifications } from "../lib/pushNotifications";
 import { resumeGuard } from "../lib/appResumeGuard";
 import {
   useFonts,
@@ -109,11 +109,20 @@ function RootNavigator() {
     return () => clearTimeout(timer);
   }, []);
 
-  // Silent — never prompts. Someone who already granted permission in a past
-  // session gets their (possibly rotated) token re-synced on every boot; a
-  // first-time ask happens explicitly from the Notifications settings screen.
+  // Asks for permission the moment someone's actually signed in, on the
+  // very first launch — not buried behind a trip to the Notifications
+  // settings screen. Safe to call unconditionally on every boot: the OS
+  // permission dialog only appears once per install (undetermined ->
+  // asks; already granted -> just re-syncs the token silently; already
+  // denied -> no-ops without re-prompting), matching how a one-time ask
+  // is supposed to behave everywhere else.
   useEffect(() => {
-    if (session) reRegisterIfAlreadyGranted();
+    if (session) {
+      registerForPushNotifications().catch(() => {
+        // Best-effort — a failed registration (offline, backend hiccup)
+        // shouldn't surface anywhere; it'll just retry on the next boot.
+      });
+    }
   }, [session]);
 
   // Real back-stack semantics everywhere (BottomNav now pushes tabs instead

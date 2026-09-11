@@ -14,6 +14,7 @@ import {
 } from "@expo-google-fonts/plus-jakarta-sans";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionProvider, useSession } from "../context/session";
+import { registerForPushNotifications } from "../lib/pushNotifications";
 import { BootSplash } from "../components/BootSplash";
 import { DataLoadingScreen } from "../components/DataLoadingScreen";
 import { ConnectionErrorScreen } from "../components/ConnectionErrorScreen";
@@ -94,6 +95,20 @@ function RootNavigator() {
     const timer = setTimeout(() => setMinBootPassed(true), MIN_BOOT_MS);
     return () => clearTimeout(timer);
   }, []);
+
+  // Asks for push permission the moment someone's signed in, on the very
+  // first launch — a runner going offline-app is exactly the case where a
+  // "new job nearby" push matters most, so this shouldn't wait on them
+  // finding a settings screen. Safe to call on every boot: the OS dialog
+  // only appears once per install either way.
+  useEffect(() => {
+    if (session) {
+      registerForPushNotifications().catch(() => {
+        // Best-effort — a failed registration (offline, backend hiccup)
+        // shouldn't surface anywhere; it'll just retry on the next boot.
+      });
+    }
+  }, [session]);
 
   // Home is the true root now — Jobs and Profile are ordinary pushed screens
   // (reached via the hamburger/menu items, each with its own back button),

@@ -186,6 +186,20 @@ export default function ErrandTrackingScreen() {
     };
   }, [errand?.id, load]);
 
+  // Polling fallback alongside the socket listener above — this screen used
+  // to rely purely on the live event, so any missed one (a reconnect, a
+  // room-join that hadn't landed yet, a dropped mobile connection) left it
+  // stuck showing a stale status indefinitely, with nothing to self-correct
+  // until a manual pull-to-refresh. A slow poll catches up within a few
+  // seconds either way, same safety net Home's own mini-panel already has.
+  useEffect(() => {
+    if (!errand?.id) return;
+    const terminal = ["cancelled", "disputed", "delivered", "completed"].includes(errand.status);
+    if (terminal) return;
+    const timer = setInterval(load, 6000);
+    return () => clearInterval(timer);
+  }, [errand?.id, errand?.status, load]);
+
   // Pops up the moment the handoff code is verified and the errand lands on
   // delivered/completed — rating was previously just another card at the
   // bottom of the screen, easy to miss if you didn't scroll back down to it.

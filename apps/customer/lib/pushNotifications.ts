@@ -36,17 +36,3 @@ export async function unregisterPushNotifications(): Promise<void> {
   await apiDelete(`/notifications/register?token=${encodeURIComponent(token)}`);
   await AsyncStorage.removeItem(TOKEN_STORAGE_KEY);
 }
-
-// Silent check — never prompts. Used on boot to re-sync a token for someone
-// who already granted permission in a previous session (tokens can change
-// on reinstall or after a long time away).
-export async function reRegisterIfAlreadyGranted(): Promise<void> {
-  if (!Device.isDevice) return;
-  const { status } = await Notifications.getPermissionsAsync();
-  if (status !== "granted") return;
-  try {
-    await registerForPushNotifications();
-  } catch {
-    // Best-effort — a failed background re-sync shouldn't surface anywhere.
-  }
-}

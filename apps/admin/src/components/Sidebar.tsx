@@ -140,10 +140,15 @@ export function Sidebar({
           onClick={() => setOpen(false)}
           className="relative flex items-center gap-3 border-b border-white/5 px-6 py-6 transition-opacity hover:opacity-80"
         >
-          {/* The mark's native aspect ratio is ~2.6:1 (a cap + speed lines,
-              wider than tall) — forcing it into a square box squashed it
-              into an illegibly thin sliver. */}
-          <Image src="/dai_mark_red.png" alt="Dai" width={140} height={53} className="relative z-10" />
+          {/* The wordmark's native aspect ratio is ~1.8:1 — sized to match
+              at these dimensions so it isn't stretched. */}
+          <Image
+            src="/dai_logo_transparent.png"
+            alt="Dai"
+            width={150}
+            height={83}
+            className="relative z-10"
+          />
         </Link>
 
         <nav className="flex flex-1 flex-col gap-3 px-3 py-4">
