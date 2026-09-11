@@ -13,6 +13,7 @@ import type { ChatMessage, ErrandStatusUpdate, RunnerLocationUpdate } from "@run
 import { RunnersService } from "../runners/runners.service";
 import { SupabaseService } from "../auth/supabase.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { NotificationsService } from "../notifications/notifications.service";
 
 @WebSocketGateway({ cors: { origin: "*" } })
 export class TrackingGateway implements OnGatewayInit {
@@ -23,6 +24,7 @@ export class TrackingGateway implements OnGatewayInit {
     @Inject(forwardRef(() => RunnersService)) private readonly runnersService: RunnersService,
     private readonly supabaseService: SupabaseService,
     private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   // Every other handler trusts client.data.userId, set only once a real
@@ -82,7 +84,7 @@ export class TrackingGateway implements OnGatewayInit {
 
     const errand = await this.prisma.errand.findUnique({
       where: { id: message.errandId },
-      include: { runner: true },
+      include: { runner: { include: { user: true } }, customer: true },
     });
     if (!errand) return;
     const isCustomer = errand.customerId === userId;
@@ -121,6 +123,18 @@ export class TrackingGateway implements OnGatewayInit {
       clientId: message.clientId,
     };
     this.server.to(message.errandId).emit(SOCKET_EVENTS.CHAT_MESSAGE, payload);
+
+    // The socket emit above only reaches a client actively watching this
+    // errand's room — anyone who's navigated elsewhere in the app (or has it
+    // backgrounded) never sees the message until they happen to open this
+    // order and tap the chat icon. A push closes that gap the same way
+    // status updates already do (see ErrandsService.notifyStatus).
+    const recipientUserId = isCustomer ? errand.runner?.userId : errand.customerId;
+    const senderName = (isCustomer ? errand.customer.fullName : errand.runner?.user.fullName) ?? "Dai";
+    if (recipientUserId) {
+      const body = text || (saved.attachmentType === "voice" ? "Sent a voice message" : "Sent a photo");
+      void this.notificationsService.sendToUser(recipientUserId, { title: senderName, body });
+    }
   }
 
   // Fired when a chat screen opens (or comes back to focus) — marks
