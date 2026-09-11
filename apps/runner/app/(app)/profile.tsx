@@ -136,28 +136,37 @@ export default function RunnerProfileScreen() {
         </View>
 
         <View style={styles.menu}>
-          <Pressable style={styles.menuItem} onPress={() => router.push("/jobs")}>
+          <Pressable
+            style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
+            onPress={() => router.push("/jobs")}
+          >
             <View style={styles.menuIconWrap}>
-              <Ionicons name="briefcase-outline" size={18} color={COLORS.navy} />
+              <Ionicons name="briefcase-outline" size={18} color={COLORS.amber} />
             </View>
             <Text style={styles.menuLabel}>Jobs</Text>
             <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
           </Pressable>
 
-          <Pressable style={styles.menuItem} onPress={() => router.push("/earnings" as never)}>
+          <Pressable
+            style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
+            onPress={() => router.push("/earnings" as never)}
+          >
             <View style={styles.menuIconWrap}>
-              <Ionicons name="cash-outline" size={18} color={COLORS.navy} />
+              <Ionicons name="cash-outline" size={18} color={COLORS.amber} />
             </View>
             <Text style={styles.menuLabel}>Earnings</Text>
             <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
           </Pressable>
 
-          <Pressable style={styles.menuItem} onPress={() => setEditingVehicle(true)}>
+          <Pressable
+            style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
+            onPress={() => setEditingVehicle(true)}
+          >
             <View style={styles.menuIconWrap}>
               <Ionicons
                 name={runner ? VEHICLE_ICONS[runner.vehicleType] : "car-outline"}
                 size={18}
-                color={COLORS.navy}
+                color={COLORS.amber}
               />
             </View>
             <Text style={styles.menuLabel}>Vehicle</Text>
@@ -166,11 +175,11 @@ export default function RunnerProfileScreen() {
           </Pressable>
 
           <Pressable
-            style={[styles.menuItem, styles.menuItemLast]}
+            style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
             onPress={() => router.push("/account-settings" as never)}
           >
             <View style={styles.menuIconWrap}>
-              <Ionicons name="settings-outline" size={18} color={COLORS.navy} />
+              <Ionicons name="settings-outline" size={18} color={COLORS.amber} />
             </View>
             <Text style={styles.menuLabel}>Account Settings</Text>
             <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
@@ -300,33 +309,28 @@ const styles = StyleSheet.create({
   },
   statValue: { color: COLORS.navy, fontSize: 18, fontFamily: FONT.extrabold },
   statLabel: { color: COLORS.slate, fontSize: 11, fontFamily: FONT.semibold, marginTop: 4 },
-  menu: {
-    width: "100%",
-    backgroundColor: COLORS.cream,
-    borderRadius: RADIUS.lg,
-    marginBottom: 24,
-    ...SHADOW.heavy,
-  },
+  menu: { width: "100%", gap: 10, marginBottom: 24 },
   menuItem: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingVertical: 14,
+    gap: 14,
+    backgroundColor: COLORS.cream,
+    borderRadius: RADIUS.lg,
+    paddingVertical: 15,
     paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    ...SHADOW.card,
   },
-  menuItemLast: { borderBottomWidth: 0 },
+  menuItemPressed: { backgroundColor: COLORS.amberSoft },
   menuIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: RADIUS.sm,
+    width: 38,
+    height: 38,
+    borderRadius: RADIUS.md,
     backgroundColor: COLORS.amberSoft,
     alignItems: "center",
     justifyContent: "center",
   },
-  menuLabel: { flex: 1, color: COLORS.navy, fontSize: 13.5, fontFamily: FONT.semibold },
-  menuValue: { color: COLORS.slate, fontSize: 13 },
+  menuLabel: { flex: 1, color: COLORS.navy, fontSize: 14.5, fontFamily: FONT.bold },
+  menuValue: { color: COLORS.slate, fontSize: 13, fontFamily: FONT.semibold },
   signOutButton: {
     flexDirection: "row",
     alignItems: "center",

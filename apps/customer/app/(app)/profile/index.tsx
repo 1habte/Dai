@@ -19,17 +19,15 @@ function MenuItem({
   icon,
   label,
   onPress,
-  isLast,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   onPress: () => void;
-  isLast?: boolean;
 }) {
   return (
-    <Pressable style={[styles.menuItem, isLast && styles.menuItemLast]} onPress={onPress}>
+    <Pressable style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]} onPress={onPress}>
       <View style={styles.menuIconWrap}>
-        <Ionicons name={icon} size={18} color={COLORS.navy} />
+        <Ionicons name={icon} size={18} color={COLORS.amber} />
       </View>
       <Text style={styles.menuLabel}>{label}</Text>
       <Ionicons name="chevron-forward" size={18} color="#C7CDD3" />
@@ -119,12 +117,7 @@ export default function ProfileScreen() {
           {/* No functionality yet — meant to eventually open the Dai Pro
               listing on Google Play once it's actually published there. */}
           <MenuItem icon="bicycle-outline" label="Earn as Runner" onPress={() => {}} />
-          <MenuItem
-            icon="help-buoy-outline"
-            label="Support"
-            onPress={() => router.push("/profile/support")}
-            isLast
-          />
+          <MenuItem icon="help-buoy-outline" label="Support" onPress={() => router.push("/profile/support")} />
         </View>
 
         <Pressable style={styles.signOutButton} onPress={() => setConfirmingSignOut(true)}>
@@ -183,33 +176,27 @@ const styles = StyleSheet.create({
   photoErrorText: { color: COLORS.red, fontSize: 12, textAlign: "center", marginBottom: 10 },
   name: { color: COLORS.navy, fontSize: 17, fontFamily: FONT.bold },
   phone: { color: COLORS.slate, fontSize: 13, marginTop: 2, marginBottom: 24, fontFamily: FONT.regular },
-  menu: {
-    width: "100%",
-    backgroundColor: COLORS.white,
-    borderRadius: RADIUS.lg,
-    marginBottom: 24,
-    overflow: "hidden",
-    ...SHADOW.card,
-  },
+  menu: { width: "100%", gap: 10, marginBottom: 24 },
   menuItem: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingVertical: 14,
+    gap: 14,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    paddingVertical: 15,
     paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    ...SHADOW.card,
   },
-  menuItemLast: { borderBottomWidth: 0 },
+  menuItemPressed: { backgroundColor: COLORS.amberSoft },
   menuIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: RADIUS.sm - 2,
-    backgroundColor: COLORS.bg,
+    width: 38,
+    height: 38,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.amberSoft,
     alignItems: "center",
     justifyContent: "center",
   },
-  menuLabel: { flex: 1, color: COLORS.navy, fontSize: 14, fontFamily: FONT.semibold },
+  menuLabel: { flex: 1, color: COLORS.navy, fontSize: 14.5, fontFamily: FONT.bold },
   signOutButton: {
     flexDirection: "row",
     alignItems: "center",
