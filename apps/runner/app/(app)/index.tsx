@@ -232,7 +232,7 @@ export default function RunnerHomeScreen() {
         <Text style={styles.title}>{isOnline ? "Connected" : "Offline"}</Text>
         <Pressable onPress={handleRefresh} disabled={manualRefreshing} hitSlop={10}>
           <Animated.View style={manualRefreshing ? { transform: [{ rotate: refreshSpinDeg }] } : undefined}>
-            <Ionicons name="refresh" size={21} color={manualRefreshing ? COLORS.amber : COLORS.navy} />
+            <Ionicons name="sync" size={20} color={manualRefreshing ? COLORS.amber : COLORS.navy} />
           </Animated.View>
         </Pressable>
         <ToggleSwitch value={isOnline} onValueChange={toggle} />

@@ -1,6 +1,6 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
-import { useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSession } from "../../context/session";
 import { useRunnerProfile } from "../../context/runnerProfile";
@@ -24,7 +24,7 @@ export default function ApplyScreen() {
   const rejected = runner?.applicationStatus === "rejected";
 
   if (runner?.applicationStatus === "pending") {
-    return <PendingScreen onSignOut={signOut} />;
+    return <PendingScreen onSignOut={signOut} onRefresh={refresh} />;
   }
 
   return <VehicleForm rejected={rejected} name={profile?.fullName} onApplied={refresh} onSignOut={signOut} />;
@@ -114,7 +114,33 @@ function VehicleForm({
   );
 }
 
-function PendingScreen({ onSignOut }: { onSignOut: () => Promise<void> }) {
+function PendingScreen({
+  onSignOut,
+  onRefresh,
+}: {
+  onSignOut: () => Promise<void>;
+  onRefresh: () => Promise<void>;
+}) {
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshSpin = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!refreshing) return;
+    refreshSpin.setValue(0);
+    const loop = Animated.loop(Animated.timing(refreshSpin, { toValue: 1, duration: 700, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [refreshing, refreshSpin]);
+  const refreshSpinDeg = refreshSpin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
+
+  async function handleRefresh() {
+    setRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
   return (
     <View style={styles.centered}>
       <View style={styles.pendingIconWrap}>
@@ -124,6 +150,12 @@ function PendingScreen({ onSignOut }: { onSignOut: () => Promise<void> }) {
       <Text style={styles.pendingSubtitle}>
         We're reviewing your runner application. This usually doesn't take long — check back soon.
       </Text>
+      <Pressable style={styles.refreshButton} onPress={handleRefresh} disabled={refreshing}>
+        <Animated.View style={refreshing ? { transform: [{ rotate: refreshSpinDeg }] } : undefined}>
+          <Ionicons name="sync" size={16} color={COLORS.amber} />
+        </Animated.View>
+        <Text style={styles.refreshButtonText}>{refreshing ? "Checking..." : "Check again"}</Text>
+      </Pressable>
       <Pressable style={styles.signOutLink} onPress={onSignOut}>
         <Text style={styles.signOutLinkText}>Sign out</Text>
       </Pressable>
@@ -203,4 +235,16 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 19,
   },
+  refreshButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 24,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    borderColor: COLORS.amber,
+  },
+  refreshButtonText: { color: COLORS.amber, fontSize: 13.5, fontFamily: FONT.bold },
 });
