@@ -109,7 +109,7 @@ export default function OrdersScreen() {
       const data = await listMyErrands();
       setErrands(data);
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not load your orders"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("orders.loadErrorFallback")));
     } finally {
       setLoading(false);
     }
@@ -143,7 +143,7 @@ export default function OrdersScreen() {
       setErrands((prev) => prev.filter((e) => e.id !== id));
     } catch (err) {
       // Leave the card in place, but say why instead of silently doing nothing.
-      setRemoveError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not remove this order"));
+      setRemoveError(friendlyErrorMessage(err instanceof Error ? err.message : t("orders.removeErrorFallback")));
     } finally {
       setRemovingId(null);
     }
@@ -244,9 +244,9 @@ export default function OrdersScreen() {
       <ConfirmModal
         visible={confirmRemoveId !== null}
         icon="trash-outline"
-        title="Remove this order?"
-        message="This only removes it from your list — it won't affect anything else."
-        confirmLabel="Remove"
+        title={t("orders.removeConfirmTitle")}
+        message={t("orders.removeConfirmMessage")}
+        confirmLabel={t("orders.removeConfirmLabel")}
         danger
         onConfirm={confirmRemove}
         onCancel={() => setConfirmRemoveId(null)}

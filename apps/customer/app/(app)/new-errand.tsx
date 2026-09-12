@@ -254,7 +254,7 @@ export default function NewErrandScreen() {
       // screen to land on anymore.
       router.replace("/");
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Something went wrong"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("business.genericError")));
     } finally {
       setLoading(false);
     }

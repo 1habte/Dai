@@ -124,7 +124,7 @@ export default function ChatScreen() {
     try {
       setError(null);
       const errand = await getErrand(id);
-      setEnvoyName(errand.runner?.user.fullName ?? "Your envoy");
+      setEnvoyName(errand.runner?.user.fullName ?? t("chat.yourEnvoyFallback"));
       setEnvoyPhotoUrl(errand.runner?.user.photoUrl ?? null);
       setMessages(
         errand.chatMessages
@@ -141,7 +141,7 @@ export default function ChatScreen() {
           })),
       );
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not load this chat"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("chat.loadErrorFallback")));
     } finally {
       setLoading(false);
     }
@@ -288,7 +288,7 @@ export default function ChatScreen() {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        setError("Allow photo access in Settings to send images.");
+        setError(t("chat.photoPermissionError"));
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 });
@@ -317,7 +317,7 @@ export default function ChatScreen() {
         "image",
       );
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not pick an image"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("chat.pickImageErrorFallback")));
     }
   }
 
@@ -325,14 +325,14 @@ export default function ChatScreen() {
     try {
       const status = await requestRecordingPermissionsAsync();
       if (!status.granted) {
-        setError("Allow microphone access in Settings to send voice messages.");
+        setError(t("chat.microphonePermissionError"));
         return;
       }
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
       await recorder.prepareToRecordAsync();
       recorder.record();
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not start recording"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("chat.startRecordingErrorFallback")));
     }
   }
 
@@ -366,7 +366,7 @@ export default function ChatScreen() {
         durationMs,
       );
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not send this recording"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("chat.sendRecordingErrorFallback")));
     }
   }
 

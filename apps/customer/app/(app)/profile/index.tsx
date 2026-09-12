@@ -49,7 +49,7 @@ export default function ProfileScreen() {
   async function changePhoto() {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      setPhotoError("Allow photo access in Settings to change your picture.");
+      setPhotoError(t("profileMenu.photoPermissionError"));
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -66,7 +66,7 @@ export default function ProfileScreen() {
       await uploadProfilePhoto(asset.uri, asset.mimeType ?? "image/jpeg");
       await refreshProfile();
     } catch (err) {
-      setPhotoError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not upload your photo"));
+      setPhotoError(friendlyErrorMessage(err instanceof Error ? err.message : t("profileMenu.photoUploadError")));
     } finally {
       setUploadingPhoto(false);
     }

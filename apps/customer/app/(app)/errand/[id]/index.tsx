@@ -293,7 +293,7 @@ export default function ErrandTrackingScreen() {
         </View>
       ) : error || !errand ? (
         <View style={styles.centered}>
-          <Text style={styles.error}>{error ?? "Errand not found"}</Text>
+          <Text style={styles.error}>{error ?? t("tracking.errandNotFound")}</Text>
         </View>
       ) : (
         <ScrollView
