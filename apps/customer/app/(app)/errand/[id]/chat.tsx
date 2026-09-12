@@ -376,10 +376,10 @@ export default function ChatScreen() {
         </Pressable>
         <View style={styles.headerTitleRow}>
           <View style={styles.headerAvatar}>
-            <Text style={styles.headerAvatarText}>{envoyName?.[0]?.toUpperCase() ?? "R"}</Text>
+            {envoyName && <Text style={styles.headerAvatarText}>{envoyName[0].toUpperCase()}</Text>}
           </View>
           <Text style={styles.headerTitle} numberOfLines={1}>
-            {envoyName ?? "Chat"}
+            {envoyName ?? ""}
           </Text>
         </View>
         <View style={{ width: 22 }} />

@@ -361,10 +361,10 @@ export default function RunnerChatScreen() {
         </Pressable>
         <View style={styles.headerTitleRow}>
           <View style={styles.headerAvatar}>
-            <Text style={styles.headerAvatarText}>{customerName?.[0]?.toUpperCase() ?? "C"}</Text>
+            {customerName && <Text style={styles.headerAvatarText}>{customerName[0].toUpperCase()}</Text>}
           </View>
           <Text style={styles.headerTitle} numberOfLines={1}>
-            {customerName ?? "Chat"}
+            {customerName ?? ""}
           </Text>
         </View>
         <View style={{ width: 24 }} />
