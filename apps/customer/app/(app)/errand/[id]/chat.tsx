@@ -104,6 +104,7 @@ export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile } = useSession();
   const [envoyName, setEnvoyName] = useState<string | null>(null);
+  const [envoyPhotoUrl, setEnvoyPhotoUrl] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -120,6 +121,7 @@ export default function ChatScreen() {
       setError(null);
       const errand = await getErrand(id);
       setEnvoyName(errand.runner?.user.fullName ?? "Your envoy");
+      setEnvoyPhotoUrl(errand.runner?.user.photoUrl ?? null);
       setMessages(
         errand.chatMessages
           .filter((m) => m.text || m.attachmentUrl)
@@ -376,7 +378,11 @@ export default function ChatScreen() {
         </Pressable>
         <View style={styles.headerTitleRow}>
           <View style={styles.headerAvatar}>
-            {envoyName && <Text style={styles.headerAvatarText}>{envoyName[0].toUpperCase()}</Text>}
+            {envoyPhotoUrl ? (
+              <Image source={{ uri: envoyPhotoUrl }} style={styles.headerAvatarImage} />
+            ) : (
+              envoyName && <Text style={styles.headerAvatarText}>{envoyName[0].toUpperCase()}</Text>
+            )}
           </View>
           <Text style={styles.headerTitle} numberOfLines={1}>
             {envoyName ?? ""}
@@ -526,6 +532,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   headerAvatarText: { color: COLORS.white, fontSize: 12.5, fontFamily: FONT.extrabold },
+  headerAvatarImage: { width: 28, height: 28, borderRadius: 14 },
   headerTitle: { color: COLORS.navy, fontSize: 16, fontFamily: FONT.bold },
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   error: { color: COLORS.red, fontSize: 13, textAlign: "center", paddingHorizontal: 30 },

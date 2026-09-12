@@ -102,6 +102,7 @@ export default function RunnerChatScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [customerName, setCustomerName] = useState<string | null>(null);
+  const [customerPhotoUrl, setCustomerPhotoUrl] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -118,6 +119,7 @@ export default function RunnerChatScreen() {
       setError(null);
       const errand = await getErrand(id);
       setCustomerName(errand.customer.fullName ?? errand.customer.phone);
+      setCustomerPhotoUrl(errand.customer.photoUrl);
       setMessages(
         errand.chatMessages
           .filter((m) => m.text || m.attachmentUrl)
@@ -361,7 +363,11 @@ export default function RunnerChatScreen() {
         </Pressable>
         <View style={styles.headerTitleRow}>
           <View style={styles.headerAvatar}>
-            {customerName && <Text style={styles.headerAvatarText}>{customerName[0].toUpperCase()}</Text>}
+            {customerPhotoUrl ? (
+              <Image source={{ uri: customerPhotoUrl }} style={styles.headerAvatarImage} />
+            ) : (
+              customerName && <Text style={styles.headerAvatarText}>{customerName[0].toUpperCase()}</Text>
+            )}
           </View>
           <Text style={styles.headerTitle} numberOfLines={1}>
             {customerName ?? ""}
@@ -511,6 +517,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   headerAvatarText: { color: COLORS.white, fontSize: 12.5, fontFamily: FONT.extrabold },
+  headerAvatarImage: { width: 28, height: 28, borderRadius: 14 },
   headerTitle: { color: COLORS.navy, fontSize: 16, fontFamily: FONT.extrabold },
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
   error: { color: COLORS.red, fontSize: 13, textAlign: "center", paddingHorizontal: 30 },
