@@ -72,10 +72,10 @@ function LoginForm() {
     <main className="flex min-h-screen items-center justify-center bg-[var(--color-navy)] px-6">
       <div className="w-full max-w-sm text-center">
         <Image
-          src="/dai_mark_on_dark.png"
+          src="/dai_mark_red.png"
           alt="Dai"
-          width={140}
-          height={140}
+          width={180}
+          height={180}
           className="mx-auto mb-6"
         />
         <h1 className="mb-1 text-2xl font-bold text-white">Admin Portal</h1>
