@@ -3,20 +3,24 @@ import { useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { useTranslation } from "react-i18next";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { EmptyState } from "../../components/EmptyState";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { useFadeIn } from "../../hooks/useFadeIn";
 import { useSession } from "../../context/session";
+import { useAppFont } from "../../lib/useAppFont";
 
 export default function WalletScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const { profile } = useSession();
   const [showTopUp, setShowTopUp] = useState(false);
   const bodyAnim = useFadeIn(80);
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="Wallet" fallbackHref="/profile" />
+      <ScreenHeader title={t("wallet.title")} fallbackHref="/profile" />
 
       <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll}>
         <Animated.View style={bodyAnim}>
@@ -27,22 +31,22 @@ export default function WalletScreen() {
             style={styles.balanceCard}
           >
             <Ionicons name="wallet" size={96} color="rgba(255,255,255,0.06)" style={styles.balanceIcon} />
-            <Text style={styles.balanceLabel}>Dai Balance</Text>
+            <Text style={[styles.balanceLabel, { fontFamily: font("semibold") }]}>{t("wallet.balanceLabel")}</Text>
             <Text style={styles.balanceAmount}>
               ETB {(profile?.walletBalanceEtb ?? 0).toLocaleString()}
             </Text>
             <Pressable style={styles.topUpButton} onPress={() => setShowTopUp(true)}>
               <Ionicons name="add" size={16} color={COLORS.navy} />
-              <Text style={styles.topUpText}>Top Up</Text>
+              <Text style={[styles.topUpText, { fontFamily: font("bold") }]}>{t("wallet.topUp")}</Text>
             </Pressable>
           </LinearGradient>
 
-          <Text style={styles.sectionTitle}>Recent Activity</Text>
+          <Text style={[styles.sectionTitle, { fontFamily: font("bold") }]}>{t("wallet.recentActivity")}</Text>
           <View style={styles.emptyCard}>
             <EmptyState
               icon="receipt-outline"
-              title="No activity yet"
-              subtitle="Top-ups and errand payments will show up here."
+              title={t("wallet.noActivityYet")}
+              subtitle={t("wallet.noActivitySubtitle")}
             />
           </View>
         </Animated.View>
@@ -51,9 +55,9 @@ export default function WalletScreen() {
       <ConfirmModal
         visible={showTopUp}
         icon="wallet-outline"
-        title="Top Up"
-        message="Wallet top-up is coming soon."
-        confirmLabel="Got it"
+        title={t("wallet.topUpTitle")}
+        message={t("wallet.topUpComingSoon")}
+        confirmLabel={t("wallet.gotIt")}
         cancelLabel={null}
         onConfirm={() => setShowTopUp(false)}
         onCancel={() => setShowTopUp(false)}

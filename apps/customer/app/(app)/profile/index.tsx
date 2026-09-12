@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Linking } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { useTranslation } from "react-i18next";
 import { BottomNav } from "../../../components/BottomNav";
 import { TabHeader } from "../../../components/TabHeader";
 import { ConfirmModal } from "../../../components/ConfirmModal";
@@ -12,6 +13,7 @@ import { LoadingDots } from "../../../components/LoadingDots";
 import { useSession } from "../../../context/session";
 import { uploadProfilePhoto } from "../../../lib/profile";
 import { friendlyErrorMessage } from "../../../lib/errorMessage";
+import { useAppFont } from "../../../lib/useAppFont";
 
 const BUSINESS_APP_URL = process.env.EXPO_PUBLIC_BUSINESS_APP_URL ?? "http://localhost:3002";
 
@@ -24,18 +26,21 @@ function MenuItem({
   label: string;
   onPress: () => void;
 }) {
+  const font = useAppFont();
   return (
     <Pressable style={styles.menuItem} onPress={onPress}>
       <View style={styles.menuIconWrap}>
         <Ionicons name={icon} size={18} color={COLORS.amber} />
       </View>
-      <Text style={styles.menuLabel}>{label}</Text>
+      <Text style={[styles.menuLabel, { fontFamily: font("bold") }]}>{label}</Text>
       <Ionicons name="chevron-forward" size={18} color="#C7CDD3" />
     </Pressable>
   );
 }
 
 export default function ProfileScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const { profile, refreshProfile, signOut } = useSession();
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -69,7 +74,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.container}>
-      <TabHeader title="Profile" />
+      <TabHeader title={t("profileMenu.title")} />
 
       <ScrollView style={styles.scrollArea} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <Pressable style={styles.avatarWrap} onPress={changePhoto} disabled={uploadingPhoto}>
@@ -93,36 +98,40 @@ export default function ProfileScreen() {
         <Text style={styles.phone}>{profile?.phone}</Text>
 
         <View style={styles.menu}>
-          <MenuItem icon="wallet-outline" label="Wallet" onPress={() => router.push("/wallet")} />
+          <MenuItem icon="wallet-outline" label={t("profileMenu.wallet")} onPress={() => router.push("/wallet")} />
           <MenuItem
             icon="location-outline"
-            label="Address"
+            label={t("profileMenu.address")}
             onPress={() => router.push("/profile/address")}
           />
           <MenuItem
             icon="notifications-outline"
-            label="Notifications"
+            label={t("profileMenu.notifications")}
             onPress={() => router.push("/profile/notifications")}
           />
           <MenuItem
             icon="settings-outline"
-            label="Account Settings"
+            label={t("profileMenu.accountSettings")}
             onPress={() => router.push("/profile/account-settings")}
           />
           <MenuItem
             icon="storefront-outline"
-            label="Register your business"
+            label={t("profileMenu.registerBusiness")}
             onPress={() => Linking.openURL(BUSINESS_APP_URL)}
           />
           {/* No functionality yet — meant to eventually open the Dai Pro
               listing on Google Play once it's actually published there. */}
-          <MenuItem icon="bicycle-outline" label="Earn as Runner" onPress={() => {}} />
-          <MenuItem icon="help-buoy-outline" label="Support" onPress={() => router.push("/profile/support")} />
+          <MenuItem icon="bicycle-outline" label={t("profileMenu.earnAsRunner")} onPress={() => {}} />
+          <MenuItem
+            icon="help-buoy-outline"
+            label={t("profileMenu.support")}
+            onPress={() => router.push("/profile/support")}
+          />
         </View>
 
         <Pressable style={styles.signOutButton} onPress={() => setConfirmingSignOut(true)}>
           <Ionicons name="log-out-outline" size={18} color={COLORS.red} />
-          <Text style={styles.signOutText}>Sign Out</Text>
+          <Text style={[styles.signOutText, { fontFamily: font("bold") }]}>{t("profileMenu.signOut")}</Text>
         </Pressable>
       </ScrollView>
 
@@ -131,9 +140,9 @@ export default function ProfileScreen() {
       <ConfirmModal
         visible={confirmingSignOut}
         icon="log-out-outline"
-        title="Sign out"
-        message="Are you sure you want to sign out?"
-        confirmLabel="Sign Out"
+        title={t("profileMenu.signOutConfirmTitle")}
+        message={t("profileMenu.signOutConfirmMessage")}
+        confirmLabel={t("profileMenu.signOut")}
         danger
         onConfirm={() => {
           setConfirmingSignOut(false);

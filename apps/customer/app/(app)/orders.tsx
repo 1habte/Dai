@@ -50,15 +50,15 @@ function statusColor(status: ErrandStatus): string {
   return COLORS.amber;
 }
 
-const TYPE_LABELS: Record<string, string> = {
-  custom_procurement: "Find & Buy",
-  forgotten_essentials: "Forgotten Item",
-  parcel_transport: "Parcel",
-  document_service: "Print / Copy",
-  queue_holding: "Queue Holding",
-  service_dropoff: "Service Drop-off",
-  multi_stop: "Multi-Stop",
-  business_order: "Shop Order",
+const TYPE_LABEL_KEY: Record<string, string> = {
+  custom_procurement: "typeCustomProcurement",
+  forgotten_essentials: "typeForgottenEssentials",
+  parcel_transport: "typeParcelTransport",
+  document_service: "typeDocumentService",
+  queue_holding: "typeQueueHolding",
+  service_dropoff: "typeServiceDropoff",
+  multi_stop: "typeMultiStop",
+  business_order: "typeBusinessOrder",
 };
 
 const TYPE_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
@@ -200,7 +200,9 @@ export default function OrdersScreen() {
                   </View>
                 )}
                 <View style={styles.cardTextCol}>
-                  <Text style={styles.cardTitle}>{TYPE_LABELS[item.type] ?? item.type}</Text>
+                  <Text style={[styles.cardTitle, { fontFamily: font("bold") }]}>
+                    {TYPE_LABEL_KEY[item.type] ? t(`common.${TYPE_LABEL_KEY[item.type]}`) : item.type}
+                  </Text>
                   <Text style={styles.cardMeta}>{new Date(item.createdAt).toLocaleDateString()}</Text>
                 </View>
                 {removingId === item.id ? (

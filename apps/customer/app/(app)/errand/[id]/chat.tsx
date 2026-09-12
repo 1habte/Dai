@@ -26,11 +26,13 @@ import {
   useAudioRecorderState,
 } from "expo-audio";
 import { SOCKET_EVENTS, type ChatMessage, type ChatReadUpdate } from "@runnr/types";
+import { useTranslation } from "react-i18next";
 import { useSession } from "../../../../context/session";
 import { getErrand, uploadChatMedia } from "../../../../lib/errands";
 import { getSocket } from "../../../../lib/socket";
 import { LoadingDots } from "../../../../components/LoadingDots";
 import { friendlyErrorMessage } from "../../../../lib/errorMessage";
+import { useAppFont } from "../../../../lib/useAppFont";
 
 interface Message {
   id: string;
@@ -100,6 +102,8 @@ function VoiceBubble({
 }
 
 export default function ChatScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile } = useSession();
@@ -412,7 +416,11 @@ export default function ChatScreen() {
           keyExtractor={(m) => m.id}
           contentContainerStyle={styles.list}
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
-          ListEmptyComponent={<Text style={styles.emptyText}>Say hello to your envoy.</Text>}
+          ListEmptyComponent={
+            <Text style={[styles.emptyText, { fontFamily: font("regular") }]}>
+              {t("chat.sayHelloToYourEnvoy")}
+            </Text>
+          }
           renderItem={({ item }) => {
             const mine = item.senderRole === "customer";
             return (
@@ -477,8 +485,8 @@ export default function ChatScreen() {
       ) : (
         <View style={[styles.inputRow, { paddingBottom: 14 + insets.bottom }]}>
           <TextInput
-            style={styles.input}
-            placeholder="Type a message"
+            style={[styles.input, { fontFamily: font("regular") }]}
+            placeholder={t("chat.typeAMessage")}
             placeholderTextColor="#9AA6B2"
             value={draft}
             onChangeText={setDraft}
