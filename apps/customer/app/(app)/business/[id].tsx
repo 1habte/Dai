@@ -4,14 +4,18 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "r
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
 import { Business, createBusinessOrder, getBusiness } from "../../../lib/businesses";
 import { listAddresses, SavedAddress } from "../../../lib/addresses";
 import { LocationSearchModal, PickedLocation } from "../../../components/LocationSearchModal";
 import { LoadingDots } from "../../../components/LoadingDots";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { friendlyErrorMessage } from "../../../lib/errorMessage";
+import { useAppFont } from "../../../lib/useAppFont";
 
 export default function BusinessDetailScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [business, setBusiness] = useState<Business | null>(null);
@@ -40,7 +44,7 @@ export default function BusinessDetailScreen() {
       setError(null);
       setBusiness(await getBusiness(id));
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not load this business"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("business.loadErrorFallback")));
     } finally {
       setLoading(false);
     }
@@ -63,7 +67,7 @@ export default function BusinessDetailScreen() {
   async function placeOrder() {
     if (!business || items.length === 0) return;
     if (!dropoff) {
-      setError("Set a delivery location before ordering.");
+      setError(t("business.setDeliveryLocationError"));
       return;
     }
     setPlacing(true);
@@ -79,14 +83,14 @@ export default function BusinessDetailScreen() {
       // screen to land on anymore.
       router.replace("/");
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Something went wrong"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("business.genericError")));
       setPlacing(false);
     }
   }
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title={business?.name ?? "Shop"} fallbackHref="/" />
+      <ScreenHeader title={business?.name ?? t("business.shopFallbackTitle")} fallbackHref="/" />
 
       {loading ? (
         <View style={styles.centered}>
@@ -118,7 +122,11 @@ export default function BusinessDetailScreen() {
                   <Text style={styles.productDescription}>{product.description}</Text>
                 )}
                 <Text style={styles.productPrice}>{product.priceEtb} ETB</Text>
-                {!product.inStock && <Text style={styles.outOfStockLabel}>Out of stock</Text>}
+                {!product.inStock && (
+                  <Text style={[styles.outOfStockLabel, { fontFamily: font("semibold") }]}>
+                    {t("business.outOfStock")}
+                  </Text>
+                )}
               </View>
 
               {product.inStock && (
@@ -148,17 +156,17 @@ export default function BusinessDetailScreen() {
           <Pressable style={styles.deliverToRow} onPress={() => setPickingDropoff(true)}>
             <Ionicons name="location" size={14} color={COLORS.amber} />
             <Text style={styles.deliverToText} numberOfLines={1}>
-              {dropoff ? dropoff.label : "Set delivery location"}
+              {dropoff ? dropoff.label : t("business.setDeliveryLocation")}
             </Text>
-            <Text style={styles.deliverToChange}>Change</Text>
+            <Text style={[styles.deliverToChange, { fontFamily: font("bold") }]}>{t("newErrand.change")}</Text>
           </Pressable>
           {error && <Text style={styles.footerError}>{error}</Text>}
           <Pressable style={styles.orderButton} onPress={placeOrder} disabled={placing}>
             {placing ? (
               <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
             ) : (
-              <Text style={styles.orderButtonText}>
-                Place Order ({items.reduce((n, [, q]) => n + q, 0)} items — {total} ETB)
+              <Text style={[styles.orderButtonText, { fontFamily: font("bold") }]}>
+                {t("business.placeOrder", { count: items.reduce((n, [, q]) => n + q, 0), total })}
               </Text>
             )}
           </Pressable>
@@ -167,7 +175,7 @@ export default function BusinessDetailScreen() {
 
       <LocationSearchModal
         visible={pickingDropoff}
-        prompt="Deliver to"
+        prompt={t("business.deliverTo")}
         savedAddresses={savedAddresses}
         onCancel={() => setPickingDropoff(false)}
         onConfirm={(result) => {

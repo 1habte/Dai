@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
+import { useTranslation } from "react-i18next";
 import {
   SavedAddress,
   createAddress,
@@ -17,8 +18,14 @@ import { EmptyState } from "../../../components/EmptyState";
 import { LoadingDots } from "../../../components/LoadingDots";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { friendlyErrorMessage } from "../../../lib/errorMessage";
+import { useAppFont } from "../../../lib/useAppFont";
 
 const QUICK_LABELS = ["Home", "Work", "Other"];
+const QUICK_LABEL_KEY: Record<string, string> = {
+  Home: "address.labelHome",
+  Work: "address.labelWork",
+  Other: "address.labelOther",
+};
 
 function iconForLabel(label: string): keyof typeof Ionicons.glyphMap {
   const lower = label.toLowerCase();
@@ -28,6 +35,8 @@ function iconForLabel(label: string): keyof typeof Ionicons.glyphMap {
 }
 
 export default function AddressBookScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +59,7 @@ export default function AddressBookScreen() {
       setError(null);
       setAddresses(await listAddresses());
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not load your addresses"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("address.loadErrorFallback")));
     } finally {
       setLoading(false);
     }
@@ -99,7 +108,7 @@ export default function AddressBookScreen() {
       setPendingLocation(null);
       setEditingId(null);
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not save this address"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("address.saveErrorFallback")));
     } finally {
       setSaving(false);
     }
@@ -128,7 +137,7 @@ export default function AddressBookScreen() {
       setAddresses((prev) => prev.map((a) => ({ ...a, isPrimary: a.id === address.id })));
       router.replace("/");
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not update your primary address"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("address.primaryErrorFallback")));
     } finally {
       setSettingPrimaryId(null);
     }
@@ -136,7 +145,7 @@ export default function AddressBookScreen() {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="Saved Addresses" />
+      <ScreenHeader title={t("address.title")} />
 
       {loading ? (
         <View style={styles.centered}>
@@ -149,12 +158,12 @@ export default function AddressBookScreen() {
           {addresses.length === 0 ? (
             <EmptyState
               icon="location-outline"
-              title="No saved addresses"
-              subtitle="Add your home, work, or any place you send errands to often."
+              title={t("address.emptyTitle")}
+              subtitle={t("address.emptySubtitle")}
             />
           ) : (
             <>
-              <Text style={styles.hint}>Tap an address to use it as Home's quick address.</Text>
+              <Text style={[styles.hint, { fontFamily: font("regular") }]}>{t("address.hint")}</Text>
               <View style={styles.list}>
                 {addresses.map((a) => (
                   <Pressable
@@ -167,8 +176,14 @@ export default function AddressBookScreen() {
                     </View>
                     <View style={styles.cardTextCol}>
                       <View style={styles.cardLabelRow}>
-                        <Text style={styles.cardLabel}>{a.label}</Text>
-                        {a.isPrimary && <Text style={styles.primaryBadge}>PRIMARY</Text>}
+                        <Text style={[styles.cardLabel, { fontFamily: font("bold") }]}>
+                          {QUICK_LABEL_KEY[a.label] ? t(QUICK_LABEL_KEY[a.label]) : a.label}
+                        </Text>
+                        {a.isPrimary && (
+                          <Text style={[styles.primaryBadge, { fontFamily: font("extrabold") }]}>
+                            {t("address.primaryBadge")}
+                          </Text>
+                        )}
                       </View>
                       <Text style={styles.cardFullLabel} numberOfLines={2}>
                         {a.fullLabel}
@@ -206,14 +221,14 @@ export default function AddressBookScreen() {
 
           <Pressable style={styles.addButton} onPress={openAdd}>
             <Ionicons name="add-circle-outline" size={18} color={COLORS.amber} />
-            <Text style={styles.addButtonText}>Add an address</Text>
+            <Text style={[styles.addButtonText, { fontFamily: font("bold") }]}>{t("address.addAnAddress")}</Text>
           </Pressable>
         </ScrollView>
       )}
 
       <LocationSearchModal
         visible={pickerVisible}
-        prompt={editingId ? "Edit address" : "Add an address"}
+        prompt={editingId ? t("address.editAddress") : t("address.addAnAddress")}
         initialCenter={pickerInitialCenter}
         onCancel={() => setPickerVisible(false)}
         onConfirm={onLocationPicked}
@@ -222,7 +237,7 @@ export default function AddressBookScreen() {
       <Modal visible={pendingLocation != null} transparent animationType="fade" statusBarTranslucent>
         <View style={styles.labelBackdrop}>
           <View style={styles.labelCard}>
-            <Text style={styles.labelTitle}>Name this address</Text>
+            <Text style={[styles.labelTitle, { fontFamily: font("extrabold") }]}>{t("address.nameThisAddress")}</Text>
             <Text style={styles.labelSubtitle} numberOfLines={2}>
               {pendingLocation?.label}
             </Text>
@@ -234,7 +249,15 @@ export default function AddressBookScreen() {
                   style={[styles.chip, labelChoice === l && styles.chipActive]}
                   onPress={() => setLabelChoice(l)}
                 >
-                  <Text style={[styles.chipText, labelChoice === l && styles.chipTextActive]}>{l}</Text>
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { fontFamily: font("bold") },
+                      labelChoice === l && styles.chipTextActive,
+                    ]}
+                  >
+                    {t(QUICK_LABEL_KEY[l])}
+                  </Text>
                 </Pressable>
               ))}
             </View>
@@ -242,7 +265,7 @@ export default function AddressBookScreen() {
             {labelChoice === "Other" && (
               <TextInput
                 style={styles.customInput}
-                placeholder="e.g. Gym, Mom's house"
+                placeholder={t("address.customLabelPlaceholder")}
                 placeholderTextColor="#9AA6B2"
                 value={customLabel}
                 onChangeText={setCustomLabel}
@@ -259,7 +282,7 @@ export default function AddressBookScreen() {
                     setEditingId(null);
                   }}
                 >
-                  <Text style={styles.labelCancelText}>Cancel</Text>
+                  <Text style={[styles.labelCancelText, { fontFamily: font("bold") }]}>{t("common.cancel")}</Text>
                 </Pressable>
               )}
               <Pressable
@@ -273,7 +296,7 @@ export default function AddressBookScreen() {
                 {saving ? (
                   <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
                 ) : (
-                  <Text style={styles.labelSaveText}>Save</Text>
+                  <Text style={[styles.labelSaveText, { fontFamily: font("bold") }]}>{t("address.save")}</Text>
                 )}
               </Pressable>
             </View>
@@ -284,9 +307,9 @@ export default function AddressBookScreen() {
       <ConfirmModal
         visible={confirmDeleteId != null}
         icon="trash-outline"
-        title="Remove this address?"
-        message="You'll need to search for it again next time."
-        confirmLabel="Remove"
+        title={t("address.removeTitle")}
+        message={t("address.removeMessage")}
+        confirmLabel={t("address.removeConfirmLabel")}
         danger
         onConfirm={confirmDelete}
         onCancel={() => setConfirmDeleteId(null)}

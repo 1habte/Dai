@@ -2,13 +2,17 @@ import { COLORS, FONT } from "../../../lib/theme";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
+import { useTranslation } from "react-i18next";
 import { apiPatch } from "../../../lib/api";
 import { useSession } from "../../../context/session";
 import { LoadingDots } from "../../../components/LoadingDots";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { friendlyErrorMessage } from "../../../lib/errorMessage";
+import { useAppFont } from "../../../lib/useAppFont";
 
 export default function ChangeNameScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const { profile, refreshProfile } = useSession();
   const [name, setName] = useState(profile?.fullName ?? "");
   const [loading, setLoading] = useState(false);
@@ -24,7 +28,7 @@ export default function ChangeNameScreen() {
       await refreshProfile();
       router.back();
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not save your name"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("changeName.errorFallback")));
     } finally {
       setLoading(false);
     }
@@ -32,10 +36,10 @@ export default function ChangeNameScreen() {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="Change Name" />
+      <ScreenHeader title={t("changeName.title")} />
 
       <View style={styles.body}>
-        <Text style={styles.label}>Full name</Text>
+        <Text style={[styles.label, { fontFamily: font("semibold") }]}>{t("changeName.label")}</Text>
         <TextInput
           style={styles.input}
           value={name}
@@ -50,7 +54,11 @@ export default function ChangeNameScreen() {
           onPress={save}
           disabled={loading || name.trim().length < 2}
         >
-          {loading ? <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} /> : <Text style={styles.buttonText}>Save</Text>}
+          {loading ? (
+            <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
+          ) : (
+            <Text style={[styles.buttonText, { fontFamily: font("bold") }]}>{t("changeName.save")}</Text>
+          )}
         </Pressable>
       </View>
     </View>

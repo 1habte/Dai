@@ -2,15 +2,19 @@ import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { apiDelete } from "../../../lib/api";
 import { useSession } from "../../../context/session";
 import { LoadingDots } from "../../../components/LoadingDots";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { friendlyErrorMessage } from "../../../lib/errorMessage";
+import { useAppFont } from "../../../lib/useAppFont";
 
 const CONFIRM_WORD = "DELETE";
 
 export default function DeleteAccountScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const { signOut } = useSession();
   const [confirmText, setConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -23,8 +27,8 @@ export default function DeleteAccountScreen() {
     } catch (err) {
       setDeleting(false);
       Alert.alert(
-        "Couldn't delete account",
-        friendlyErrorMessage(err instanceof Error ? err.message : "Try again later."),
+        t("deleteAccount.couldNotDeleteTitle"),
+        friendlyErrorMessage(err instanceof Error ? err.message : t("deleteAccount.couldNotDeleteFallback")),
       );
     }
   }
@@ -33,22 +37,19 @@ export default function DeleteAccountScreen() {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="Delete Account" />
+      <ScreenHeader title={t("deleteAccount.title")} />
 
       <View style={styles.body}>
         <View style={styles.warningIcon}>
           <Ionicons name="warning" size={28} color={COLORS.red} />
         </View>
 
-        <Text style={styles.warningTitle}>This can&apos;t be undone</Text>
-        <Text style={styles.warningText}>
-          Deleting your account permanently removes your login access. Your name, email, and
-          address will be erased. Past orders are kept on file for record-keeping but are no
-          longer linked to identifying information.
-        </Text>
+        <Text style={[styles.warningTitle, { fontFamily: font("extrabold") }]}>{t("deleteAccount.warningTitle")}</Text>
+        <Text style={[styles.warningText, { fontFamily: font("regular") }]}>{t("deleteAccount.warningText")}</Text>
 
-        <Text style={styles.label}>
-          Type <Text style={styles.confirmWord}>{CONFIRM_WORD}</Text> to confirm
+        <Text style={[styles.label, { fontFamily: font("semibold") }]}>
+          {t("deleteAccount.typeToConfirmPrefix")} <Text style={styles.confirmWord}>{CONFIRM_WORD}</Text>{" "}
+          {t("deleteAccount.typeToConfirmSuffix")}
         </Text>
         <TextInput
           style={styles.input}
@@ -66,7 +67,7 @@ export default function DeleteAccountScreen() {
           {deleting ? (
             <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
           ) : (
-            <Text style={styles.buttonText}>Permanently Delete My Account</Text>
+            <Text style={[styles.buttonText, { fontFamily: font("bold") }]}>{t("deleteAccount.deleteButton")}</Text>
           )}
         </Pressable>
       </View>
