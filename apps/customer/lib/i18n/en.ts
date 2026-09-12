@@ -30,6 +30,8 @@ export const en = {
     subtitle: "We sent a 6-digit code to {{phone}}.",
     verify: "Verify",
     useDifferentNumber: "Use a different number",
+    resendIn: "Resend code in {{time}}",
+    resendCode: "Resend Code",
   },
   home: {
     deliverTo: "DELIVER TO",

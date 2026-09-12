@@ -13,14 +13,18 @@ import {
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
 import { LoadingDots } from "../components/LoadingDots";
 import { friendlyErrorMessage } from "../lib/errorMessage";
+import { useAppFont } from "../lib/useAppFont";
 
 const COUNTRY_CODE = "+251";
 const LOCAL_NUMBER_LENGTH = 9;
 
 export default function PhoneScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const insets = useSafeAreaInsets();
   const [localNumber, setLocalNumber] = useState("");
   const [loading, setLoading] = useState(false);
@@ -56,8 +60,8 @@ export default function PhoneScreen() {
       </Pressable>
 
       <Image source={require("../assets/dai_mark_red_on_dark.png")} style={styles.mark} resizeMode="contain" />
-      <Text style={styles.title}>Enter your phone number</Text>
-      <Text style={styles.subtitle}>We'll send a verification code.</Text>
+      <Text style={[styles.title, { fontFamily: font("bold") }]}>{t("phone.title")}</Text>
+      <Text style={[styles.subtitle, { fontFamily: font("regular") }]}>{t("phone.subtitle")}</Text>
 
       <View style={styles.inputRow}>
         <Text style={styles.prefix}>{COUNTRY_CODE}</Text>
@@ -86,7 +90,7 @@ export default function PhoneScreen() {
         {loading ? (
           <LoadingDots colors={[COLORS.navy, COLORS.navy, COLORS.navy]} />
         ) : (
-          <Text style={styles.buttonText}>Send Code</Text>
+          <Text style={[styles.buttonText, { fontFamily: font("bold") }]}>{t("phone.sendCode")}</Text>
         )}
       </Pressable>
     </KeyboardAvoidingView>

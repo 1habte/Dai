@@ -1,5 +1,5 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -17,6 +17,12 @@ import { LoadingDots } from "../components/LoadingDots";
 import { friendlyErrorMessage } from "../lib/errorMessage";
 import { useAppFont } from "../lib/useAppFont";
 
+function formatCountdown(totalSeconds: number): string {
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
 export default function VerifyScreen() {
   const { t } = useTranslation();
   const font = useAppFont();
@@ -24,6 +30,26 @@ export default function VerifyScreen() {
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resendSeconds, setResendSeconds] = useState(120);
+  const [resending, setResending] = useState(false);
+
+  useEffect(() => {
+    if (resendSeconds <= 0) return;
+    const timer = setTimeout(() => setResendSeconds((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendSeconds]);
+
+  async function resend() {
+    setError(null);
+    setResending(true);
+    const { error: otpError } = await supabase.auth.signInWithOtp({ phone });
+    setResending(false);
+    if (otpError) {
+      setError(friendlyErrorMessage(otpError.message));
+      return;
+    }
+    setResendSeconds(120);
+  }
 
   async function verify() {
     setError(null);
@@ -70,6 +96,23 @@ export default function VerifyScreen() {
           <LoadingDots colors={[COLORS.navy, COLORS.navy, COLORS.navy]} />
         ) : (
           <Text style={[styles.buttonText, { fontFamily: font("bold") }]}>{t("verify.verify")}</Text>
+        )}
+      </Pressable>
+
+      <Pressable
+        style={styles.resendLink}
+        onPress={resend}
+        disabled={resendSeconds > 0 || resending}
+        hitSlop={8}
+      >
+        {resending ? (
+          <LoadingDots size={5} colors={["#B9C4D0", "#B9C4D0", "#B9C4D0"]} />
+        ) : (
+          <Text style={[styles.resendLinkText, { fontFamily: font("semibold") }]}>
+            {resendSeconds > 0
+              ? t("verify.resendIn", { time: formatCountdown(resendSeconds) })
+              : t("verify.resendCode")}
+          </Text>
         )}
       </Pressable>
 
@@ -135,6 +178,14 @@ const styles = StyleSheet.create({
     color: COLORS.navy,
     fontSize: 15,
     fontFamily: FONT.bold,
+  },
+  resendLink: {
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  resendLinkText: {
+    color: COLORS.amber,
+    fontSize: 13.5,
   },
   backLink: {
     alignItems: "center",

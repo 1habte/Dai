@@ -12,8 +12,15 @@ import {
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
 } from "@expo-google-fonts/plus-jakarta-sans";
+import {
+  NotoSansEthiopic_500Medium,
+  NotoSansEthiopic_600SemiBold,
+  NotoSansEthiopic_700Bold,
+  NotoSansEthiopic_800ExtraBold,
+} from "@expo-google-fonts/noto-sans-ethiopic";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SessionProvider, useSession } from "../context/session";
+import { LanguageProvider } from "../context/language";
 import { registerForPushNotifications } from "../lib/pushNotifications";
 import { BootSplash } from "../components/BootSplash";
 import { DataLoadingScreen } from "../components/DataLoadingScreen";
@@ -64,9 +71,11 @@ export default function RootLayout() {
             i.e. invisible, which read as "the status bar disappeared." */}
         <StatusBar style="dark" />
         <SafeAreaProvider>
-          <SessionProvider>
-            <RootNavigator />
-          </SessionProvider>
+          <LanguageProvider>
+            <SessionProvider>
+              <RootNavigator />
+            </SessionProvider>
+          </LanguageProvider>
         </SafeAreaProvider>
       </View>
     </View>
@@ -89,6 +98,10 @@ function RootNavigator() {
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
     PlusJakartaSans_800ExtraBold,
+    NotoSansEthiopic_500Medium,
+    NotoSansEthiopic_600SemiBold,
+    NotoSansEthiopic_700Bold,
+    NotoSansEthiopic_800ExtraBold,
   });
 
   useEffect(() => {

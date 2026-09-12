@@ -25,7 +25,7 @@ function MenuItem({
   onPress: () => void;
 }) {
   return (
-    <Pressable style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]} onPress={onPress}>
+    <Pressable style={styles.menuItem} onPress={onPress}>
       <View style={styles.menuIconWrap}>
         <Ionicons name={icon} size={18} color={COLORS.amber} />
       </View>
@@ -187,7 +187,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     ...SHADOW.card,
   },
-  menuItemPressed: { backgroundColor: COLORS.amberSoft },
   menuIconWrap: {
     width: 38,
     height: 38,

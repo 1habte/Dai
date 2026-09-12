@@ -15,10 +15,12 @@ import {
   type StopType,
 } from "../../lib/errands";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
 import { LoadingDots } from "../../components/LoadingDots";
 import { RunnerMap } from "../../components/RunnerMap";
 import { ActiveJobView } from "../../components/ActiveJobView";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
+import { useAppFont } from "../../lib/useAppFont";
 
 const STOP_TYPE_LABELS: Record<StopType, string> = {
   pickup: "Pickup",
@@ -84,6 +86,8 @@ function ToggleSwitch({ value, onValueChange }: { value: boolean; onValueChange:
 }
 
 export default function RunnerHomeScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const insets = useSafeAreaInsets();
   const { runner, refresh, myLocation, locationPermissionDenied } = useRunnerProfile();
   // Mirrors runner.isOnline but flips the instant the switch is tapped,
@@ -172,17 +176,6 @@ export default function RunnerHomeScreen() {
   }
 
   const [manualRefreshing, setManualRefreshing] = useState(false);
-  const refreshSpin = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!manualRefreshing) return;
-    refreshSpin.setValue(0);
-    const loop = Animated.loop(
-      Animated.timing(refreshSpin, { toValue: 1, duration: 700, useNativeDriver: true }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [manualRefreshing, refreshSpin]);
-  const refreshSpinDeg = refreshSpin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
 
   async function handleRefresh() {
     setManualRefreshing(true);
@@ -234,11 +227,15 @@ export default function RunnerHomeScreen() {
         <Pressable onPress={() => router.push("/profile")} hitSlop={10}>
           <Ionicons name="menu" size={24} color={COLORS.navy} />
         </Pressable>
-        <Text style={styles.title}>{isOnline ? "Connected" : "Offline"}</Text>
-        <Pressable onPress={handleRefresh} disabled={manualRefreshing} hitSlop={10}>
-          <Animated.View style={manualRefreshing ? { transform: [{ rotate: refreshSpinDeg }] } : undefined}>
-            <Ionicons name="sync" size={20} color={manualRefreshing ? COLORS.amber : COLORS.navy} />
-          </Animated.View>
+        <Text style={[styles.title, { fontFamily: font("extrabold") }]}>
+          {isOnline ? t("home.connected") : t("home.offline")}
+        </Text>
+        <Pressable onPress={handleRefresh} disabled={manualRefreshing} hitSlop={10} style={styles.refreshButton}>
+          {manualRefreshing ? (
+            <LoadingDots size={4} colors={[COLORS.amber, COLORS.amber, COLORS.amber]} />
+          ) : (
+            <Ionicons name="sync" size={20} color={COLORS.navy} />
+          )}
         </Pressable>
         <ToggleSwitch value={isOnline} onValueChange={toggle} />
       </View>
@@ -258,15 +255,15 @@ export default function RunnerHomeScreen() {
           {demandPoints.length > 0 && (
             <View style={styles.demandLegend}>
               <View style={styles.demandLegendDot} />
-              <Text style={styles.demandLegendText}>Demand</Text>
+              <Text style={[styles.demandLegendText, { fontFamily: font("bold") }]}>{t("home.demand")}</Text>
             </View>
           )}
 
           <View style={styles.bottomOverlay}>
             {toggleError && <Text style={styles.errorText}>{toggleError}</Text>}
             {locationPermissionDenied && (
-              <Text style={styles.errorText}>
-                Location access is off — enable it in Settings so customers can see you on the map.
+              <Text style={[styles.errorText, { fontFamily: font("semibold") }]}>
+                {t("home.locationOffWarning")}
               </Text>
             )}
           </View>
@@ -276,7 +273,7 @@ export default function RunnerHomeScreen() {
       {featured && (
         <View style={styles.incomingScreen}>
           <View style={[styles.incomingHeader, { paddingTop: 14 + insets.top }]}>
-            <Text style={styles.incomingTitle}>New Order</Text>
+            <Text style={[styles.incomingTitle, { fontFamily: font("extrabold") }]}>{t("home.newOrder")}</Text>
           </View>
 
           <RunnerMap
@@ -286,7 +283,7 @@ export default function RunnerHomeScreen() {
           />
 
           <ScrollView style={styles.incomingBody} contentContainerStyle={styles.incomingBodyContent}>
-            <Text style={styles.incomingSectionLabel}>Order Details</Text>
+            <Text style={[styles.incomingSectionLabel, { fontFamily: font("bold") }]}>{t("home.orderDetails")}</Text>
             {sortedStops.map((stop, i) => (
               <View key={stop.id} style={styles.incomingStopRow}>
                 <View style={styles.incomingStopIconWrap}>
@@ -295,7 +292,7 @@ export default function RunnerHomeScreen() {
                 <View style={styles.incomingStopTextCol}>
                   <Text style={styles.incomingStopKind}>{STOP_TYPE_LABELS[stop.type] ?? `Stop ${i + 1}`}</Text>
                   <Text style={styles.incomingStopLabel} numberOfLines={2}>
-                    {stop.label ?? "Location not set"}
+                    {stop.label ?? t("common.locationNotSet")}
                   </Text>
                 </View>
                 {myLocation && (
@@ -316,7 +313,7 @@ export default function RunnerHomeScreen() {
           <View style={[styles.incomingFooter, { paddingBottom: 16 + insets.bottom }]}>
             {jobError && <Text style={styles.errorText}>{jobError}</Text>}
             <View style={styles.incomingPayoutRow}>
-              <Text style={styles.incomingPayoutLabel}>You&apos;ll earn</Text>
+              <Text style={[styles.incomingPayoutLabel, { fontFamily: font("semibold") }]}>{t("home.youllEarn")}</Text>
               <Text style={styles.incomingPayoutValue}>{fee(featured)} ETB</Text>
             </View>
             <View style={styles.incomingActionsRow}>
@@ -325,7 +322,7 @@ export default function RunnerHomeScreen() {
                 onPress={reject}
                 disabled={acting !== null}
               >
-                <Text style={styles.incomingRejectText}>Reject</Text>
+                <Text style={[styles.incomingRejectText, { fontFamily: font("bold") }]}>{t("home.reject")}</Text>
               </Pressable>
               <Pressable
                 style={[styles.incomingAcceptButton, acting !== null && styles.buttonDisabled]}
@@ -335,7 +332,7 @@ export default function RunnerHomeScreen() {
                 {acting === "accept" ? (
                   <LoadingDots colors={[COLORS.white, COLORS.white, COLORS.white]} />
                 ) : (
-                  <Text style={styles.incomingAcceptText}>Accept</Text>
+                  <Text style={[styles.incomingAcceptText, { fontFamily: font("bold") }]}>{t("home.accept")}</Text>
                 )}
               </Pressable>
             </View>
@@ -360,6 +357,7 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
   },
   title: { flex: 1, color: COLORS.navy, fontSize: 17, fontFamily: FONT.extrabold },
+  refreshButton: { width: 20, height: 20, alignItems: "center", justifyContent: "center" },
   switchTrack: {
     width: 46,
     height: 26,

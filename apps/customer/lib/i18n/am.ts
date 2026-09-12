@@ -29,6 +29,8 @@ export const am: TranslationKeys = {
     subtitle: "ወደ {{phone}} የ6 አሃዝ ኮድ ልከናል።",
     verify: "አረጋግጥ",
     useDifferentNumber: "የተለየ ቁጥር ተጠቀም",
+    resendIn: "ኮድ በ {{time}} ውስጥ እንደገና ይላካል",
+    resendCode: "ኮድ እንደገና ላክ",
   },
   home: {
     deliverTo: "የማድረሻ አድራሻ",

@@ -6,7 +6,9 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppFont } from "../lib/useAppFont";
+import { useLanguage } from "../context/language";
 
 const FEATURES: { icon: keyof typeof Ionicons.glyphMap; labelKey: string }[] = [
   { icon: "flash-outline", labelKey: "welcome.featureFastDelivery" },
@@ -73,6 +75,8 @@ function AddisSkyline() {
 export default function WelcomeScreen() {
   const { t } = useTranslation();
   const font = useAppFont();
+  const insets = useSafeAreaInsets();
+  const { language, setLanguage } = useLanguage();
   const fade = useRef(new Animated.Value(0)).current;
   const rise = useRef(new Animated.Value(16)).current;
 
@@ -86,6 +90,25 @@ export default function WelcomeScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient colors={["#FDF8F0", "#FBEBD8", "#F4D9B8"]} style={StyleSheet.absoluteFill} />
+
+      <Pressable
+        style={[styles.languageSwitcher, { top: 16 + insets.top }]}
+        onPress={() => setLanguage(language === "en" ? "am" : "en")}
+        hitSlop={8}
+      >
+        <Ionicons name="language" size={15} color={COLORS.navy} />
+        {/* Always shows the OTHER language's own name — when that's Amharic,
+            the label itself needs the Ethiopic font regardless of which
+            language is currently active, unlike the rest of this screen. */}
+        <Text
+          style={[
+            styles.languageSwitcherText,
+            language === "en" && { fontFamily: "NotoSansEthiopic_700Bold" },
+          ]}
+        >
+          {language === "en" ? "አማርኛ" : "English"}
+        </Text>
+      </Pressable>
 
       <Animated.View
         style={[styles.content, { opacity: fade, transform: [{ translateY: rise }] }]}
@@ -130,6 +153,20 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  languageSwitcher: {
+    position: "absolute",
+    right: 20,
+    zIndex: 2,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(255,255,255,0.75)",
+    borderRadius: 999,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    ...SHADOW.card,
+  },
+  languageSwitcherText: { color: COLORS.navy, fontSize: 12.5, fontFamily: FONT.bold },
   content: {
     flex: 1,
     alignItems: "center",

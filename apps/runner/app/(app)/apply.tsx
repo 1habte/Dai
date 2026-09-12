@@ -1,18 +1,20 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
-import { useEffect, useRef, useState } from "react";
-import { Animated, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { useSession } from "../../context/session";
 import { useRunnerProfile } from "../../context/runnerProfile";
 import { applyAsRunner, type VehicleType } from "../../lib/runners";
 import { LoadingDots } from "../../components/LoadingDots";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
+import { useAppFont } from "../../lib/useAppFont";
 
-const VEHICLES: { key: VehicleType; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { key: "motorbike", label: "Motorbike", icon: "car-sport-outline" },
-  { key: "bicycle", label: "Bicycle", icon: "bicycle-outline" },
-  { key: "on_foot", label: "On Foot", icon: "walk-outline" },
-  { key: "car", label: "Car", icon: "car-outline" },
+const VEHICLES: { key: VehicleType; labelKey: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: "motorbike", labelKey: "profile.motorbike", icon: "car-sport-outline" },
+  { key: "bicycle", labelKey: "profile.bicycle", icon: "bicycle-outline" },
+  { key: "on_foot", labelKey: "profile.onFoot", icon: "walk-outline" },
+  { key: "car", labelKey: "profile.car", icon: "car-outline" },
 ];
 
 // Shown for both "never applied" and "rejected" — a rejected profile is
@@ -41,6 +43,8 @@ function VehicleForm({
   onApplied: () => Promise<void>;
   onSignOut: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const [vehicle, setVehicle] = useState<VehicleType | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,19 +68,23 @@ function VehicleForm({
           auth screens — the red mark, not the white one, so it's actually
           visible here. */}
       <Image source={require("../../assets/dai_mark_red.png")} style={styles.mark} resizeMode="contain" />
-      <Text style={styles.greeting}>{name ? `Hi, ${name.split(" ")[0]}` : "Welcome"}</Text>
-      <Text style={styles.title}>{rejected ? "Reapply as a Runner" : "Become a Runner"}</Text>
+      <Text style={[styles.greeting, { fontFamily: font("semibold") }]}>
+        {name ? t("apply.greeting", { name: name.split(" ")[0] }) : t("apply.greetingFallback")}
+      </Text>
+      <Text style={[styles.title, { fontFamily: font("extrabold") }]}>
+        {rejected ? t("apply.reapplyAsARunner") : t("apply.becomeARunner")}
+      </Text>
 
       {rejected && (
         <View style={styles.rejectedBanner}>
           <Ionicons name="close-circle-outline" size={18} color={COLORS.red} />
-          <Text style={styles.rejectedBannerText}>
-            Your last application wasn't approved. You can apply again below.
+          <Text style={[styles.rejectedBannerText, { fontFamily: font("semibold") }]}>
+            {t("apply.rejectedBanner")}
           </Text>
         </View>
       )}
 
-      <Text style={styles.sectionLabel}>What do you ride?</Text>
+      <Text style={[styles.sectionLabel, { fontFamily: font("bold") }]}>{t("apply.whatDoYouRide")}</Text>
       <View style={styles.vehicleGrid}>
         {VEHICLES.map((v) => {
           const active = vehicle === v.key;
@@ -87,7 +95,15 @@ function VehicleForm({
               onPress={() => setVehicle(v.key)}
             >
               <Ionicons name={v.icon} size={26} color={active ? COLORS.amber : COLORS.slate} />
-              <Text style={[styles.vehicleLabel, active && styles.vehicleLabelActive]}>{v.label}</Text>
+              <Text
+                style={[
+                  styles.vehicleLabel,
+                  active && styles.vehicleLabelActive,
+                  { fontFamily: font(active ? "bold" : "semibold") },
+                ]}
+              >
+                {t(v.labelKey)}
+              </Text>
             </Pressable>
           );
         })}
@@ -103,12 +119,14 @@ function VehicleForm({
         {submitting ? (
           <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
         ) : (
-          <Text style={styles.primaryButtonText}>Submit Application</Text>
+          <Text style={[styles.primaryButtonText, { fontFamily: font("bold") }]}>
+            {t("apply.submitApplication")}
+          </Text>
         )}
       </Pressable>
 
       <Pressable style={styles.signOutLink} onPress={onSignOut}>
-        <Text style={styles.signOutLinkText}>Sign out</Text>
+        <Text style={[styles.signOutLinkText, { fontFamily: font("semibold") }]}>{t("apply.signOut")}</Text>
       </Pressable>
     </View>
   );
@@ -121,16 +139,9 @@ function PendingScreen({
   onSignOut: () => Promise<void>;
   onRefresh: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const [refreshing, setRefreshing] = useState(false);
-  const refreshSpin = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!refreshing) return;
-    refreshSpin.setValue(0);
-    const loop = Animated.loop(Animated.timing(refreshSpin, { toValue: 1, duration: 700, useNativeDriver: true }));
-    loop.start();
-    return () => loop.stop();
-  }, [refreshing, refreshSpin]);
-  const refreshSpinDeg = refreshSpin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -146,18 +157,20 @@ function PendingScreen({
       <View style={styles.pendingIconWrap}>
         <Ionicons name="time-outline" size={32} color={COLORS.amber} />
       </View>
-      <Text style={styles.pendingTitle}>Application Pending</Text>
-      <Text style={styles.pendingSubtitle}>
-        We're reviewing your runner application. This usually doesn't take long — check back soon.
-      </Text>
+      <Text style={[styles.pendingTitle, { fontFamily: font("extrabold") }]}>{t("apply.pendingTitle")}</Text>
+      <Text style={[styles.pendingSubtitle, { fontFamily: font("regular") }]}>{t("apply.pendingSubtitle")}</Text>
       <Pressable style={styles.refreshButton} onPress={handleRefresh} disabled={refreshing}>
-        <Animated.View style={refreshing ? { transform: [{ rotate: refreshSpinDeg }] } : undefined}>
+        {refreshing ? (
+          <LoadingDots size={4} colors={[COLORS.amber, COLORS.amber, COLORS.amber]} />
+        ) : (
           <Ionicons name="sync" size={16} color={COLORS.amber} />
-        </Animated.View>
-        <Text style={styles.refreshButtonText}>{refreshing ? "Checking..." : "Check again"}</Text>
+        )}
+        <Text style={[styles.refreshButtonText, { fontFamily: font("bold") }]}>
+          {refreshing ? t("apply.checking") : t("apply.checkAgain")}
+        </Text>
       </Pressable>
       <Pressable style={styles.signOutLink} onPress={onSignOut}>
-        <Text style={styles.signOutLinkText}>Sign out</Text>
+        <Text style={[styles.signOutLinkText, { fontFamily: font("semibold") }]}>{t("apply.signOut")}</Text>
       </Pressable>
     </View>
   );

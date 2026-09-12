@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
+import { useTranslation } from "react-i18next";
 import { useSession } from "../../context/session";
 import { useRunnerProfile } from "../../context/runnerProfile";
 import { ConfirmModal } from "../../components/ConfirmModal";
@@ -12,12 +13,13 @@ import { LoadingDots } from "../../components/LoadingDots";
 import { updateVehicleType, type VehicleType } from "../../lib/runners";
 import { uploadProfilePhoto } from "../../lib/profile";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
+import { useAppFont } from "../../lib/useAppFont";
 
-const VEHICLE_LABELS: Record<VehicleType, string> = {
-  motorbike: "Motorbike",
-  bicycle: "Bicycle",
-  on_foot: "On Foot",
-  car: "Car",
+const VEHICLE_LABEL_KEYS: Record<VehicleType, string> = {
+  motorbike: "profile.motorbike",
+  bicycle: "profile.bicycle",
+  on_foot: "profile.onFoot",
+  car: "profile.car",
 };
 
 const VEHICLE_ICONS: Record<VehicleType, keyof typeof Ionicons.glyphMap> = {
@@ -30,6 +32,8 @@ const VEHICLE_ICONS: Record<VehicleType, keyof typeof Ionicons.glyphMap> = {
 const VEHICLES: VehicleType[] = ["motorbike", "bicycle", "on_foot", "car"];
 
 export default function RunnerProfileScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const insets = useSafeAreaInsets();
   const { profile, refreshProfile, signOut } = useSession();
   const { runner, refresh } = useRunnerProfile();
@@ -92,7 +96,7 @@ export default function RunnerProfileScreen() {
         </Pressable>
         <View style={styles.titleLockup}>
           <Image source={require("../../assets/dai_wordmark_white.png")} style={styles.titleMark} resizeMode="contain" />
-          <Text style={styles.title}>Pro</Text>
+          <Text style={styles.title}>{t("profile.headerTitle")}</Text>
         </View>
       </View>
 
@@ -127,42 +131,42 @@ export default function RunnerProfileScreen() {
               <Ionicons name="star" size={15} color={COLORS.amber} />
             </View>
             <Text style={styles.statValue}>{runner?.rating.toFixed(1) ?? "—"}</Text>
-            <Text style={styles.statLabel}>Rating</Text>
+            <Text style={[styles.statLabel, { fontFamily: font("semibold") }]}>{t("profile.rating")}</Text>
           </View>
           <View style={styles.statCard}>
             <View style={styles.statIconWrap}>
               <Ionicons name="wallet" size={15} color={COLORS.amber} />
             </View>
             <Text style={styles.statValue}>{runner ? Number(runner.floatBalanceEtb).toLocaleString() : "—"} ETB</Text>
-            <Text style={styles.statLabel}>Float Balance</Text>
+            <Text style={[styles.statLabel, { fontFamily: font("semibold") }]}>{t("profile.floatBalance")}</Text>
           </View>
         </View>
 
         <View style={styles.menu}>
           <Pressable
-            style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
+            style={styles.menuItem}
             onPress={() => router.push("/jobs")}
           >
             <View style={styles.menuIconWrap}>
               <Ionicons name="briefcase-outline" size={18} color={COLORS.amber} />
             </View>
-            <Text style={styles.menuLabel}>Jobs</Text>
+            <Text style={[styles.menuLabel, { fontFamily: font("bold") }]}>{t("profile.jobs")}</Text>
             <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
           </Pressable>
 
           <Pressable
-            style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
+            style={styles.menuItem}
             onPress={() => router.push("/earnings" as never)}
           >
             <View style={styles.menuIconWrap}>
               <Ionicons name="cash-outline" size={18} color={COLORS.amber} />
             </View>
-            <Text style={styles.menuLabel}>Earnings</Text>
+            <Text style={[styles.menuLabel, { fontFamily: font("bold") }]}>{t("profile.earnings")}</Text>
             <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
           </Pressable>
 
           <Pressable
-            style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
+            style={styles.menuItem}
             onPress={() => setEditingVehicle(true)}
           >
             <View style={styles.menuIconWrap}>
@@ -172,35 +176,37 @@ export default function RunnerProfileScreen() {
                 color={COLORS.amber}
               />
             </View>
-            <Text style={styles.menuLabel}>Vehicle</Text>
-            <Text style={styles.menuValue}>{runner ? VEHICLE_LABELS[runner.vehicleType] : "—"}</Text>
+            <Text style={[styles.menuLabel, { fontFamily: font("bold") }]}>{t("profile.vehicle")}</Text>
+            <Text style={[styles.menuValue, { fontFamily: font("semibold") }]}>
+              {runner ? t(VEHICLE_LABEL_KEYS[runner.vehicleType]) : "—"}
+            </Text>
             <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
           </Pressable>
 
           <Pressable
-            style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
+            style={styles.menuItem}
             onPress={() => router.push("/account-settings" as never)}
           >
             <View style={styles.menuIconWrap}>
               <Ionicons name="settings-outline" size={18} color={COLORS.amber} />
             </View>
-            <Text style={styles.menuLabel}>Account Settings</Text>
+            <Text style={[styles.menuLabel, { fontFamily: font("bold") }]}>{t("profile.accountSettings")}</Text>
             <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
           </Pressable>
         </View>
 
         <Pressable style={styles.signOutButton} onPress={() => setConfirmingSignOut(true)}>
           <Ionicons name="log-out-outline" size={18} color={COLORS.red} />
-          <Text style={styles.signOutText}>Sign Out</Text>
+          <Text style={[styles.signOutText, { fontFamily: font("bold") }]}>{t("profile.signOut")}</Text>
         </Pressable>
       </ScrollView>
 
       <ConfirmModal
         visible={confirmingSignOut}
         icon="log-out-outline"
-        title="Sign out?"
-        message="You'll need to verify your phone number again to sign back in."
-        confirmLabel="Sign Out"
+        title={t("profile.signOutConfirmTitle")}
+        message={t("profile.signOutConfirmMessage")}
+        confirmLabel={t("profile.signOut")}
         danger
         onConfirm={() => {
           setConfirmingSignOut(false);
@@ -212,7 +218,7 @@ export default function RunnerProfileScreen() {
       <Modal visible={editingVehicle} transparent animationType="fade" onRequestClose={() => setEditingVehicle(false)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setEditingVehicle(false)}>
           <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
-            <Text style={styles.modalTitle}>What do you ride?</Text>
+            <Text style={[styles.modalTitle, { fontFamily: font("extrabold") }]}>{t("profile.whatDoYouRide")}</Text>
             <View style={styles.vehicleGrid}>
               {VEHICLES.map((v) => {
                 const isCurrent = runner?.vehicleType === v;
@@ -229,8 +235,14 @@ export default function RunnerProfileScreen() {
                     ) : (
                       <>
                         <Ionicons name={VEHICLE_ICONS[v]} size={26} color={isCurrent ? COLORS.amber : COLORS.slate} />
-                        <Text style={[styles.vehicleLabel, isCurrent && styles.vehicleLabelActive]}>
-                          {VEHICLE_LABELS[v]}
+                        <Text
+                          style={[
+                            styles.vehicleLabel,
+                            isCurrent && styles.vehicleLabelActive,
+                            { fontFamily: font(isCurrent ? "bold" : "semibold") },
+                          ]}
+                        >
+                          {t(VEHICLE_LABEL_KEYS[v])}
                         </Text>
                       </>
                     )}
@@ -240,7 +252,7 @@ export default function RunnerProfileScreen() {
             </View>
             {vehicleError && <Text style={styles.modalError}>{vehicleError}</Text>}
             <Pressable style={styles.modalCancel} onPress={() => setEditingVehicle(false)}>
-              <Text style={styles.modalCancelText}>Cancel</Text>
+              <Text style={[styles.modalCancelText, { fontFamily: font("semibold") }]}>{t("common.cancel")}</Text>
             </Pressable>
           </Pressable>
         </Pressable>
@@ -325,7 +337,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     ...SHADOW.card,
   },
-  menuItemPressed: { backgroundColor: COLORS.amberSoft },
   menuIconWrap: {
     width: 38,
     height: 38,
