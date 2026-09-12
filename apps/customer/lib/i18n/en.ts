@@ -178,6 +178,21 @@ export const en = {
     typeAMessage: "Type a message",
     sayHelloToYourEnvoy: "Say hello to your envoy.",
   },
+  notifications: {
+    title: "Notifications",
+    orderUpdates: "Order updates",
+    orderUpdatesHint: "Status changes on your requests",
+    promotions: "Promotions",
+    promotionsHint: "Occasional offers and news",
+    deniedNotice: "Notifications are turned off for Dai in your device settings — enable them there first.",
+  },
+  support: {
+    title: "Support",
+    heroTitle: "We're here to help",
+    subtitle: "Reach us through any of these channels.",
+    phone: "Phone",
+    email: "Email",
+  },
 } as const;
 
 // Same nested key shape as `en`, but widened to plain `string` values — `en`

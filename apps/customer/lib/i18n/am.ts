@@ -171,4 +171,19 @@ export const am: TranslationKeys = {
     typeAMessage: "መልእክት ይጻፉ",
     sayHelloToYourEnvoy: "ለመልእክተኛዎ ሰላም ይበሉ።",
   },
+  notifications: {
+    title: "ማሳወቂያዎች",
+    orderUpdates: "የትዕዛዝ ዝማኔዎች",
+    orderUpdatesHint: "በጥያቄዎችዎ ላይ የሁኔታ ለውጦች",
+    promotions: "ማስተዋወቂያዎች",
+    promotionsHint: "አልፎ አልፎ ቅናሾች እና ዜናዎች",
+    deniedNotice: "ለዳይ ማሳወቂያዎች በመሳሪያዎ ቅንብሮች ውስጥ ጠፍተዋል — መጀመሪያ እዚያ ያብሩት።",
+  },
+  support: {
+    title: "ድጋፍ",
+    heroTitle: "እርዳታ ለመስጠት እዚህ ነን",
+    subtitle: "በእነዚህ መንገዶች ያግኙን።",
+    phone: "ስልክ",
+    email: "ኢሜይል",
+  },
 };

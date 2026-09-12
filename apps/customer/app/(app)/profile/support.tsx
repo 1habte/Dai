@@ -1,11 +1,14 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { ScreenHeader } from "../../../components/ScreenHeader";
+import { useAppFont } from "../../../lib/useAppFont";
 
 const CHANNELS: {
   icon: keyof typeof Ionicons.glyphMap;
   tint: string;
+  labelKey: string | null;
   label: string;
   value: string;
   url: string;
@@ -13,6 +16,7 @@ const CHANNELS: {
   {
     icon: "paper-plane",
     tint: "#229ED9",
+    labelKey: null,
     label: "Telegram",
     value: "@QTechTeam",
     url: "https://t.me/QTechTeam",
@@ -20,6 +24,7 @@ const CHANNELS: {
   {
     icon: "logo-instagram",
     tint: "#E1306C",
+    labelKey: null,
     label: "Instagram",
     value: "@dangllorac",
     url: "https://instagram.com/dangllorac",
@@ -27,6 +32,7 @@ const CHANNELS: {
   {
     icon: "call",
     tint: COLORS.amber,
+    labelKey: "support.phone",
     label: "Phone",
     value: "0943 845 982",
     url: "tel:+251943845982",
@@ -34,6 +40,7 @@ const CHANNELS: {
   {
     icon: "mail",
     tint: COLORS.navy,
+    labelKey: "support.email",
     label: "Email",
     value: "support@qcuts.app",
     url: "mailto:support@qcuts.app?subject=Dai Support",
@@ -41,17 +48,19 @@ const CHANNELS: {
 ];
 
 export default function SupportScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   return (
     <View style={styles.container}>
-      <ScreenHeader title="Support" />
+      <ScreenHeader title={t("support.title")} />
 
       <View style={styles.body}>
         <View style={styles.hero}>
           <View style={styles.heroIconWrap}>
             <Ionicons name="help-buoy" size={26} color={COLORS.amber} />
           </View>
-          <Text style={styles.heroTitle}>We're here to help</Text>
-          <Text style={styles.heroSubtitle}>Reach us through any of these channels.</Text>
+          <Text style={[styles.heroTitle, { fontFamily: font("extrabold") }]}>{t("support.heroTitle")}</Text>
+          <Text style={[styles.heroSubtitle, { fontFamily: font("regular") }]}>{t("support.subtitle")}</Text>
         </View>
 
         <View style={styles.list}>
@@ -65,7 +74,9 @@ export default function SupportScreen() {
                 <Ionicons name={c.icon} size={20} color={c.tint} />
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.rowLabel}>{c.label}</Text>
+                <Text style={[styles.rowLabel, { fontFamily: font("semibold") }]}>
+                  {c.labelKey ? t(c.labelKey) : c.label}
+                </Text>
                 <Text style={styles.rowValue}>{c.value}</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color="#C7CDD3" />

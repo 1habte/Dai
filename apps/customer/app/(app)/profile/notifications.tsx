@@ -2,8 +2,10 @@ import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { useEffect, useState } from "react";
 import { StyleSheet, Switch, Text, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useTranslation } from "react-i18next";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { registerForPushNotifications, unregisterPushNotifications } from "../../../lib/pushNotifications";
+import { useAppFont } from "../../../lib/useAppFont";
 
 const STORAGE_KEY = "runnr:notification-prefs";
 
@@ -11,6 +13,8 @@ type Prefs = { orderUpdates: boolean; promotions: boolean };
 const DEFAULT_PREFS: Prefs = { orderUpdates: true, promotions: false };
 
 export default function NotificationsScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [loaded, setLoaded] = useState(false);
   const [working, setWorking] = useState(false);
@@ -49,14 +53,16 @@ export default function NotificationsScreen() {
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="Notifications" />
+      <ScreenHeader title={t("notifications.title")} />
 
       {loaded && (
         <View style={styles.body}>
           <View style={styles.row}>
             <View style={styles.rowText}>
-              <Text style={styles.rowLabel}>Order updates</Text>
-              <Text style={styles.rowHint}>Status changes on your requests</Text>
+              <Text style={[styles.rowLabel, { fontFamily: font("semibold") }]}>{t("notifications.orderUpdates")}</Text>
+              <Text style={[styles.rowHint, { fontFamily: font("regular") }]}>
+                {t("notifications.orderUpdatesHint")}
+              </Text>
             </View>
             <Switch
               value={prefs.orderUpdates}
@@ -66,14 +72,16 @@ export default function NotificationsScreen() {
             />
           </View>
           {deniedNotice && (
-            <Text style={styles.deniedText}>
-              Notifications are turned off for Dai in your device settings — enable them there first.
+            <Text style={[styles.deniedText, { fontFamily: font("regular") }]}>
+              {t("notifications.deniedNotice")}
             </Text>
           )}
           <View style={styles.row}>
             <View style={styles.rowText}>
-              <Text style={styles.rowLabel}>Promotions</Text>
-              <Text style={styles.rowHint}>Occasional offers and news</Text>
+              <Text style={[styles.rowLabel, { fontFamily: font("semibold") }]}>{t("notifications.promotions")}</Text>
+              <Text style={[styles.rowHint, { fontFamily: font("regular") }]}>
+                {t("notifications.promotionsHint")}
+              </Text>
             </View>
             <Switch
               value={prefs.promotions}
