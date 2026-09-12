@@ -53,6 +53,8 @@ const HERO_SLIDES: HeroSlide[] = [
 ];
 
 function PillarCard({ pillar, onPress }: { pillar: Pillar; onPress: () => void }) {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const scale = useRef(new Animated.Value(1)).current;
 
   function pressIn() {
@@ -81,11 +83,14 @@ function PillarCard({ pillar, onPress }: { pillar: Pillar; onPress: () => void }
         </View>
         <View style={styles.pillarContent}>
           <View style={styles.pillarTextCol}>
-            <Text style={styles.pillarBrandRow}>
-              Dai <Text style={styles.pillarWord}>{pillar.word}</Text>
+            <Text style={[styles.pillarBrandRow, { fontFamily: font("extrabold") }]}>
+              Dai{" "}
+              <Text style={[styles.pillarWord, { fontFamily: font("extrabold") }]}>
+                {t(`pillars.${pillar.key}.word`, pillar.word)}
+              </Text>
             </Text>
-            <Text style={styles.pillarTagline} numberOfLines={2}>
-              {pillar.tagline}
+            <Text style={[styles.pillarTagline, { fontFamily: font("regular") }]} numberOfLines={2}>
+              {t(`pillars.${pillar.key}.tagline`, pillar.tagline)}
             </Text>
           </View>
           <View style={styles.pillarArrow}>

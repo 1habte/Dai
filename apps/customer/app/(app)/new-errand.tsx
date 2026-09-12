@@ -16,6 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
 import { ErrandType, PILLARS, StopKind, createErrand } from "../../lib/errands";
 import { listAddresses, SavedAddress } from "../../lib/addresses";
 import { LocationSearchModal, PickedLocation } from "../../components/LocationSearchModal";
@@ -24,6 +25,38 @@ import { LoadingDots } from "../../components/LoadingDots";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { useFadeIn } from "../../hooks/useFadeIn";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
+import { useAppFont } from "../../lib/useAppFont";
+
+// PILLARS (lib/errands.ts) stores plain English text for word/tagline/label/
+// hint/prompt — that data structure isn't touched here (option.label is
+// still what selectedLabel state and React keys use for identity), so
+// translated display text is looked up by that same English text instead.
+// A miss (some future PILLARS option with no entry here) just falls back
+// to the English string itself, never a blank or a raw key.
+const OPTION_KEY: Record<string, string> = {
+  "Queue Holding": "queueHolding",
+  "Document Copy & Delivery": "documentService",
+  "Shoe Polishing": "shoePolishing",
+  "Other Task": "otherTask",
+  "Unlisted Market Item": "unlistedMarketItem",
+  "Informal Shop or Pharmacy": "informalShop",
+  "Buy Gifts & Deliver": "buyGifts",
+  Other: "otherFind",
+  "Send a Parcel": "sendParcel",
+  "Forgotten Item": "forgottenItem",
+};
+const PROMPT_KEY: Record<string, string> = {
+  "Where should we queue?": "queueWhere",
+  "Pick up documents from": "docPickup",
+  "Deliver copies to": "docDeliver",
+  "Pick up shoes from": "shoesPickup",
+  "Deliver back to": "shoesDeliver",
+  "Starting location": "otherTaskStart",
+  "Buy from (leave blank if you don't mind where)": "buyFrom",
+  "Deliver to": "deliverTo",
+  "Pick up from": "pickUpFrom",
+  "Item is at": "itemIsAt",
+};
 
 function SectionLabel({
   icon,
@@ -43,10 +76,10 @@ function SectionLabel({
 }
 
 type TripType = "one_way" | "round" | "multi_stop";
-const TRIP_TYPES: { key: TripType; label: string }[] = [
-  { key: "one_way", label: "One Way" },
-  { key: "round", label: "Round Trip" },
-  { key: "multi_stop", label: "Multi Stop" },
+const TRIP_TYPES: { key: TripType; labelKey: string }[] = [
+  { key: "one_way", labelKey: "newErrand.oneWay" },
+  { key: "round", labelKey: "newErrand.roundTrip" },
+  { key: "multi_stop", labelKey: "newErrand.multiStop" },
 ];
 
 interface StopState {
@@ -62,6 +95,8 @@ function emptyStop(kind: StopKind): StopState {
 }
 
 export default function NewErrandScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ pillar?: string; type?: ErrandType; query?: string }>();
 
@@ -118,7 +153,12 @@ export default function NewErrandScreen() {
       if (returnStop.lat === pickup.lat && returnStop.lng === pickup.lng) return prev;
       return prev.map((s, i) =>
         i === requiredCount
-          ? { ...s, lat: pickup.lat, lng: pickup.lng, label: pickup.label ? `Return to ${pickup.label}` : "" }
+          ? {
+              ...s,
+              lat: pickup.lat,
+              lng: pickup.lng,
+              label: pickup.label ? t("newErrand.returnToLabel", { label: pickup.label }) : "",
+            }
           : s,
       );
     });
@@ -137,7 +177,7 @@ export default function NewErrandScreen() {
             kind: "dropoff",
             lat: pickup?.lat ?? null,
             lng: pickup?.lng ?? null,
-            label: pickup?.label ? `Return to ${pickup.label}` : "",
+            label: pickup?.label ? t("newErrand.returnToLabel", { label: pickup.label }) : "",
             query: "",
           },
         ];
@@ -224,9 +264,24 @@ export default function NewErrandScreen() {
   // which trip type is selected for options that also offer that selector.
   const showAddStop = true;
 
+  const pillarWord = t(`pillars.${pillar.key}.word`, pillar.word);
+  const pillarTagline = t(`pillars.${pillar.key}.tagline`, pillar.tagline);
+  function translatedOptionLabel(label: string): string {
+    const key = OPTION_KEY[label];
+    return key ? t(`pillars.options.${key}.label`, label) : label;
+  }
+  function translatedOptionHint(hint: string, label: string): string {
+    const key = OPTION_KEY[label];
+    return key ? t(`pillars.options.${key}.hint`, hint) : hint;
+  }
+  function translatedPrompt(prompt: string): string {
+    const key = PROMPT_KEY[prompt];
+    return key ? t(`pillars.prompts.${key}`, prompt) : prompt;
+  }
+
   return (
     <View style={styles.container}>
-      <ScreenHeader title={`Dai ${pillar.word}`} fallbackHref="/" />
+      <ScreenHeader title={`Dai ${pillarWord}`} fallbackHref="/" />
 
       <KeyboardAvoidingView style={styles.scrollArea} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
@@ -247,8 +302,8 @@ export default function NewErrandScreen() {
               locations={[0, 0.5, 1]}
               style={styles.bannerOverlay}
             >
-              <Text style={styles.bannerWord}>Dai {pillar.word}</Text>
-              <Text style={styles.bannerTagline}>{pillar.tagline}</Text>
+              <Text style={[styles.bannerWord, { fontFamily: font("extrabold") }]}>Dai {pillarWord}</Text>
+              <Text style={[styles.bannerTagline, { fontFamily: font("semibold") }]}>{pillarTagline}</Text>
             </LinearGradient>
           </View>
         </Animated.View>
@@ -256,7 +311,9 @@ export default function NewErrandScreen() {
         <Animated.View style={bodyAnim}>
           {pillar.options.length > 1 && (
             <>
-              <SectionLabel icon="list-outline">What kind of {pillar.word.toLowerCase()}?</SectionLabel>
+              <SectionLabel icon="list-outline">
+                {t("newErrand.whatKindOf", { word: pillarWord.toLowerCase() })}
+              </SectionLabel>
               <View style={styles.optionList}>
                 {pillar.options.map((option, i) => {
                   const active = option.label === selectedOption.label;
@@ -290,11 +347,17 @@ export default function NewErrandScreen() {
                         </View>
                       )}
                       <View style={styles.optionTextCol}>
-                        <Text style={[styles.optionLabel, active && styles.optionLabelActive]}>
-                          {option.label}
+                        <Text
+                          style={[
+                            styles.optionLabel,
+                            active && styles.optionLabelActive,
+                            { fontFamily: font(active ? "bold" : "semibold") },
+                          ]}
+                        >
+                          {translatedOptionLabel(option.label)}
                         </Text>
-                        <Text style={styles.optionHint} numberOfLines={1}>
-                          {option.hint}
+                        <Text style={[styles.optionHint, { fontFamily: font("regular") }]} numberOfLines={1}>
+                          {translatedOptionHint(option.hint, option.label)}
                         </Text>
                       </View>
                       <Ionicons
@@ -310,9 +373,11 @@ export default function NewErrandScreen() {
             </>
           )}
 
-          <SectionLabel icon="chatbubble-ellipses-outline" size={17}>Tell us what you need</SectionLabel>
+          <SectionLabel icon="chatbubble-ellipses-outline" size={17}>
+            {t("newErrand.tellUsWhatYouNeed")}
+          </SectionLabel>
           <TextInput
-            style={[styles.textArea, descFocused && styles.inputFocused]}
+            style={[styles.textArea, descFocused && styles.inputFocused, { fontFamily: font("regular") }]}
             placeholderTextColor="#9AA6B2"
             multiline
             numberOfLines={4}
@@ -324,21 +389,29 @@ export default function NewErrandScreen() {
 
           {selectedOption.supportsTripTypes && (
             <>
-              <SectionLabel icon="swap-horizontal-outline">Trip type</SectionLabel>
+              <SectionLabel icon="swap-horizontal-outline">{t("newErrand.tripType")}</SectionLabel>
               <View style={styles.tripTypeRow}>
-                {TRIP_TYPES.map((t) => {
-                  const active = tripType === t.key;
+                {TRIP_TYPES.map((tripTypeOption) => {
+                  const active = tripType === tripTypeOption.key;
                   return (
                     <Pressable
-                      key={t.key}
+                      key={tripTypeOption.key}
                       style={({ pressed }) => [
                         styles.tripTypeButton,
                         active && styles.tripTypeButtonActive,
                         pressed && styles.pressedDim,
                       ]}
-                      onPress={() => handleTripTypeChange(t.key)}
+                      onPress={() => handleTripTypeChange(tripTypeOption.key)}
                     >
-                      <Text style={[styles.tripTypeText, active && styles.tripTypeTextActive]}>{t.label}</Text>
+                      <Text
+                        style={[
+                          styles.tripTypeText,
+                          active && styles.tripTypeTextActive,
+                          { fontFamily: font("bold") },
+                        ]}
+                      >
+                        {t(tripTypeOption.labelKey)}
+                      </Text>
                     </Pressable>
                   );
                 })}
@@ -347,7 +420,7 @@ export default function NewErrandScreen() {
           )}
 
           <SectionLabel icon="location-outline" size={17}>
-            {requiredCount > 1 || stops.length > requiredCount ? "Locations" : "Location"}
+            {requiredCount > 1 || stops.length > requiredCount ? t("newErrand.locations") : t("newErrand.location")}
           </SectionLabel>
           <View style={styles.stopList}>
           {(() => {
@@ -370,7 +443,11 @@ export default function NewErrandScreen() {
                   : !isRound && isLastStop && optionEndsInDropoff
                     ? selectedOption.stops[requiredCount - 1]
                     : undefined;
-              const prompt = spec?.prompt ?? (isAutoReturnStop ? "Return to pickup" : "Additional stop");
+              const prompt = spec?.prompt
+                ? translatedPrompt(spec.prompt)
+                : isAutoReturnStop
+                  ? t("newErrand.returnToPickup")
+                  : t("newErrand.additionalStop");
               const isPinnedTail = isLastStop && (optionEndsInDropoff || isRound);
               const removable = index >= leadingRequiredCount && !isPinnedTail;
               const isSet = stop.lat != null;
@@ -394,7 +471,7 @@ export default function NewErrandScreen() {
                       >
                         <Text style={styles.stopBadgeText}>{index + 1}</Text>
                       </View>
-                      <Text style={styles.stopPrompt}>{prompt}</Text>
+                      <Text style={[styles.stopPrompt, { fontFamily: font("bold") }]}>{prompt}</Text>
                       {removable && (
                         <Pressable onPress={() => removeStop(index)} hitSlop={8}>
                           <Ionicons name="close-circle" size={20} color="#C7CDD3" />
@@ -405,31 +482,37 @@ export default function NewErrandScreen() {
                     {isAutoReturnStop ? (
                       <View style={styles.resolvedRow}>
                         <Ionicons name="repeat" size={14} color={COLORS.amber} />
-                        <Text style={styles.resolvedText} numberOfLines={2}>
-                          {stop.label || "Set your pickup location above first"}
+                        <Text style={[styles.resolvedText, { fontFamily: font("semibold") }]} numberOfLines={2}>
+                          {stop.label || t("newErrand.setPickupFirst")}
                         </Text>
                       </View>
                     ) : isSet ? (
                       <>
                         <View style={styles.resolvedRow}>
                           <Ionicons name="location" size={14} color={COLORS.amber} />
-                          <Text style={styles.resolvedText} numberOfLines={2}>
+                          <Text style={[styles.resolvedText, { fontFamily: font("semibold") }]} numberOfLines={2}>
                             {stop.label}
                           </Text>
                         </View>
                         <View style={styles.stopActionsRow}>
                           <Pressable onPress={() => openSearchFor(index)}>
-                            <Text style={styles.stopActionText}>Change</Text>
+                            <Text style={[styles.stopActionText, { fontFamily: font("bold") }]}>
+                              {t("newErrand.change")}
+                            </Text>
                           </Pressable>
                           <Pressable onPress={() => openAdjustFor(index)}>
-                            <Text style={styles.stopActionText}>Adjust pin</Text>
+                            <Text style={[styles.stopActionText, { fontFamily: font("bold") }]}>
+                              {t("newErrand.adjustPin")}
+                            </Text>
                           </Pressable>
                         </View>
                       </>
                     ) : (
                       <Pressable style={styles.searchTrigger} onPress={() => openSearchFor(index)}>
                         <Ionicons name="search" size={16} color={COLORS.slate} />
-                        <Text style={styles.searchTriggerText}>Search an address</Text>
+                        <Text style={[styles.searchTriggerText, { fontFamily: font("regular") }]}>
+                          {t("newErrand.searchAnAddress")}
+                        </Text>
                       </Pressable>
                     )}
                   </View>
@@ -442,16 +525,18 @@ export default function NewErrandScreen() {
           {showAddStop && (
             <Pressable style={styles.addStopButton} onPress={addStop}>
               <Ionicons name="add-circle-outline" size={18} color={COLORS.amber} />
-              <Text style={styles.addStopButtonText}>Add another stop</Text>
+              <Text style={[styles.addStopButtonText, { fontFamily: font("bold") }]}>
+                {t("newErrand.addAnotherStop")}
+              </Text>
             </Pressable>
           )}
         </View>
 
           {pillar.key !== "send" && (
             <>
-              <SectionLabel icon="logo-usd">Max budget for the item (optional)</SectionLabel>
+              <SectionLabel icon="logo-usd">{t("newErrand.maxBudget")}</SectionLabel>
               <TextInput
-                style={[styles.input, budgetFocused && styles.inputFocused]}
+                style={[styles.input, budgetFocused && styles.inputFocused, { fontFamily: font("regular") }]}
                 placeholderTextColor="#9AA6B2"
                 keyboardType="number-pad"
                 value={maxBudgetEtb}
@@ -478,8 +563,14 @@ export default function NewErrandScreen() {
             {loading ? (
               <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
             ) : (
-              <Text style={[styles.submitButtonText, !canSubmit && styles.submitButtonTextDisabled]}>
-                Confirm & Request
+              <Text
+                style={[
+                  styles.submitButtonText,
+                  !canSubmit && styles.submitButtonTextDisabled,
+                  { fontFamily: font("bold") },
+                ]}
+              >
+                {t("newErrand.confirmAndRequest")}
               </Text>
             )}
           </LinearGradient>
@@ -488,7 +579,13 @@ export default function NewErrandScreen() {
 
       <LocationSearchModal
         visible={pickingIndex != null}
-        prompt={pickingIndex != null ? (selectedOption.stops[pickingIndex]?.prompt ?? "Additional stop") : ""}
+        prompt={
+          pickingIndex != null
+            ? selectedOption.stops[pickingIndex]
+              ? translatedPrompt(selectedOption.stops[pickingIndex]!.prompt)
+              : t("newErrand.additionalStop")
+            : ""
+        }
         initialCenter={pickingInitialCenter}
         savedAddresses={savedAddresses}
         onCancel={() => setPickingIndex(null)}
