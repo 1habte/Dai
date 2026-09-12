@@ -90,7 +90,10 @@ export default function RunnerProfileScreen() {
         <Pressable onPress={() => router.back()} hitSlop={10} style={styles.backButton}>
           <Ionicons name="chevron-back" size={22} color={COLORS.white} />
         </Pressable>
-        <Text style={styles.title}>Dai Pro</Text>
+        <View style={styles.titleLockup}>
+          <Image source={require("../../assets/dai_wordmark_white.png")} style={styles.titleMark} resizeMode="contain" />
+          <Text style={styles.title}>Pro</Text>
+        </View>
       </View>
 
       <ScrollView
@@ -257,7 +260,9 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 32,
   },
   backButton: { marginBottom: 12 },
-  title: { color: COLORS.white, fontSize: 22, fontFamily: FONT.extrabold },
+  titleLockup: { flexDirection: "row", alignItems: "flex-end", gap: 5 },
+  titleMark: { width: 78, height: 40 },
+  title: { color: COLORS.white, fontSize: 20, fontFamily: FONT.extrabold, marginBottom: 3 },
   scrollArea: { flex: 1 },
   body: { paddingHorizontal: 20, alignItems: "center", paddingBottom: 32 },
   avatarWrap: { marginTop: 20, marginBottom: 12 },
