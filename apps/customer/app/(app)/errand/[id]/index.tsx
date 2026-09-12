@@ -54,11 +54,11 @@ const TYPE_LABEL_KEY: Record<string, string> = {
   business_order: "typeBusinessOrder",
 };
 
-const VEHICLE_LABELS: Record<string, string> = {
-  motorbike: "Motorbike",
-  bicycle: "Bicycle",
-  on_foot: "On Foot",
-  car: "Car",
+const VEHICLE_LABEL_KEY: Record<string, string> = {
+  motorbike: "tracking.vehicleMotorbike",
+  bicycle: "tracking.vehicleBicycle",
+  on_foot: "tracking.vehicleOnFoot",
+  car: "tracking.vehicleCar",
 };
 
 // Four phases, each covering several backend statuses — matches every
@@ -134,7 +134,7 @@ export default function ErrandTrackingScreen() {
       const data = await getErrand(id);
       setErrand(data);
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not load this errand"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("tracking.loadErrorFallback")));
     } finally {
       setLoading(false);
     }
@@ -231,7 +231,7 @@ export default function ErrandTrackingScreen() {
       const updated = await action();
       setErrand(updated);
     } catch (err) {
-      setActionError(friendlyErrorMessage(err instanceof Error ? err.message : "Something went wrong"));
+      setActionError(friendlyErrorMessage(err instanceof Error ? err.message : t("tracking.genericErrorFallback")));
     } finally {
       setSubmitting(false);
     }
@@ -394,7 +394,7 @@ export default function ErrandTrackingScreen() {
                 <View style={styles.mapCaptionRow}>
                   {liveRunnerLocation && <View style={styles.liveDot} />}
                   <Text style={styles.mapCaption}>
-                    {liveRunnerLocation ? "Live" : "Runner's last known location — refresh to update"}
+                    {liveRunnerLocation ? t("tracking.liveLabel") : t("tracking.lastKnownLocation")}
                   </Text>
                 </View>
               )}
@@ -403,7 +403,7 @@ export default function ErrandTrackingScreen() {
 
           {errand.business && (
             <View style={styles.card}>
-              <Text style={styles.cardLabel}>Ordered from {errand.business.name}</Text>
+              <Text style={styles.cardLabel}>{t("tracking.orderedFrom", { name: errand.business.name })}</Text>
               {errand.orderItems.map((item) => (
                 <View key={item.id} style={styles.row}>
                   <Text style={styles.cardValue}>
@@ -424,7 +424,7 @@ export default function ErrandTrackingScreen() {
 
           {errand.runner && (
             <View style={styles.card}>
-              <Text style={styles.cardLabel}>Your Envoy</Text>
+              <Text style={styles.cardLabel}>{t("tracking.yourEnvoy")}</Text>
               <View style={styles.envoyRow}>
                 {errand.runner.user.photoUrl ? (
                   <Image source={{ uri: errand.runner.user.photoUrl }} style={styles.envoyAvatar} />
@@ -436,9 +436,12 @@ export default function ErrandTrackingScreen() {
                   </View>
                 )}
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.envoyName}>{errand.runner.user.fullName ?? "Your envoy"}</Text>
+                  <Text style={styles.envoyName}>{errand.runner.user.fullName ?? t("tracking.yourEnvoyFallback")}</Text>
                   <Text style={styles.envoyMeta}>
-                    {VEHICLE_LABELS[errand.runner.vehicleType] ?? errand.runner.vehicleType} · ★{" "}
+                    {VEHICLE_LABEL_KEY[errand.runner.vehicleType]
+                      ? t(VEHICLE_LABEL_KEY[errand.runner.vehicleType])
+                      : errand.runner.vehicleType}{" "}
+                    · ★{" "}
                     {errand.runner.rating.toFixed(1)}
                   </Text>
                   <Text style={styles.envoyPhone}>{errand.runner.user.phone}</Text>
@@ -469,48 +472,48 @@ export default function ErrandTrackingScreen() {
             <View style={styles.card}>
               <View style={styles.handoffHeader}>
                 <Ionicons name="lock-closed-outline" size={16} color={COLORS.amber} />
-                <Text style={styles.cardLabel}>Handoff Code</Text>
+                <Text style={styles.cardLabel}>{t("tracking.handoffCode")}</Text>
               </View>
               <Text style={styles.handoffCode}>{dropoff.handoffCode}</Text>
-              <Text style={styles.handoffHint}>
-                Share this code with your envoy when he arrives to confirm the handoff.
-              </Text>
+              <Text style={styles.handoffHint}>{t("tracking.handoffHint")}</Text>
             </View>
           )}
 
           <View style={styles.card}>
-            <Text style={styles.cardLabel}>Drop-off</Text>
+            <Text style={styles.cardLabel}>{t("tracking.dropoff")}</Text>
             <Text style={styles.cardValue}>{dropoff?.label ?? "—"}</Text>
           </View>
 
           <View style={styles.card}>
             {errand.business && (
               <View style={styles.row}>
-                <Text style={styles.cardLabel}>Items subtotal</Text>
+                <Text style={styles.cardLabel}>{t("tracking.itemsSubtotal")}</Text>
                 <Text style={styles.cardValue}>{itemsCost} ETB</Text>
               </View>
             )}
             <View style={styles.row}>
-              <Text style={styles.cardLabel}>{errand.business ? "Delivery fee" : "Base fee"}</Text>
+              <Text style={styles.cardLabel}>
+                {errand.business ? t("tracking.deliveryFee") : t("tracking.baseFee")}
+              </Text>
               <Text style={styles.cardValue}>{errand.baseSourcingFeeEtb} ETB</Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.cardLabel}>Distance fee</Text>
+              <Text style={styles.cardLabel}>{t("tracking.distanceFee")}</Text>
               <Text style={styles.cardValue}>{errand.distanceFeeEtb} ETB</Text>
             </View>
             <View style={styles.divider} />
             <View style={styles.row}>
-              <Text style={styles.totalLabel}>Total</Text>
+              <Text style={styles.totalLabel}>{t("tracking.total")}</Text>
               <Text style={styles.totalValue}>{total} ETB</Text>
             </View>
           </View>
 
           {errand.receipt && (
             <View style={styles.card}>
-              <Text style={styles.cardLabel}>Receipt</Text>
+              <Text style={styles.cardLabel}>{t("tracking.receipt")}</Text>
               <Text style={styles.cardValue}>{errand.receipt.declaredAmountEtb} ETB</Text>
               <Text style={styles.receiptStatus}>
-                {errand.receipt.approvedByCustomer ? "Approved" : "Awaiting your approval"}
+                {errand.receipt.approvedByCustomer ? t("tracking.approved") : t("tracking.awaitingApproval")}
               </Text>
               {!errand.receipt.approvedByCustomer && !isTerminalIssue && (
                 <View style={styles.receiptActionsRow}>
@@ -519,7 +522,7 @@ export default function ErrandTrackingScreen() {
                     onPress={() => setConfirmOpen("reject")}
                     disabled={submitting}
                   >
-                    <Text style={styles.receiptRejectText}>Reject</Text>
+                    <Text style={styles.receiptRejectText}>{t("tracking.reject")}</Text>
                   </Pressable>
                   <Pressable
                     style={styles.receiptApproveButton}
@@ -529,7 +532,7 @@ export default function ErrandTrackingScreen() {
                     {submitting ? (
                       <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
                     ) : (
-                      <Text style={styles.receiptApproveText}>Approve</Text>
+                      <Text style={styles.receiptApproveText}>{t("tracking.approve")}</Text>
                     )}
                   </Pressable>
                 </View>
@@ -539,7 +542,7 @@ export default function ErrandTrackingScreen() {
 
           {isCompleted && errand.runner && (
             <View style={styles.card}>
-              <Text style={styles.cardLabel}>Rate Your Envoy</Text>
+              <Text style={styles.cardLabel}>{t("tracking.rateYourEnvoy")}</Text>
               {errand.customerRating != null ? (
                 <View style={styles.starsRow}>
                   {[1, 2, 3, 4, 5].map((n) => (
@@ -572,7 +575,7 @@ export default function ErrandTrackingScreen() {
                     {submitting ? (
                       <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
                     ) : (
-                      <Text style={styles.submitRatingText}>Submit Rating</Text>
+                      <Text style={styles.submitRatingText}>{t("tracking.submitRating")}</Text>
                     )}
                   </Pressable>
                 </>
@@ -637,14 +640,12 @@ export default function ErrandTrackingScreen() {
         visible={confirmOpen != null}
         icon={confirmOpen === "cancel" ? "close-circle-outline" : "alert-circle-outline"}
         danger
-        title={confirmOpen === "cancel" ? "Cancel this request?" : "Reject this receipt?"}
+        title={confirmOpen === "cancel" ? t("tracking.cancelConfirmTitle") : t("tracking.rejectConfirmTitle")}
         message={
-          confirmOpen === "cancel"
-            ? "This can't be undone. Your envoy will be notified right away."
-            : "This sends the errand to our support team to review — it won't be approved automatically."
+          confirmOpen === "cancel" ? t("tracking.cancelConfirmMessage") : t("tracking.rejectConfirmMessage")
         }
-        confirmLabel={confirmOpen === "cancel" ? "Cancel Request" : "Reject"}
-        cancelLabel="Never mind"
+        confirmLabel={confirmOpen === "cancel" ? t("tracking.cancelRequest") : t("tracking.reject")}
+        cancelLabel={t("tracking.neverMind")}
         onCancel={() => setConfirmOpen(null)}
         onConfirm={() => {
           const action = confirmOpen;
@@ -664,8 +665,10 @@ export default function ErrandTrackingScreen() {
             <View style={styles.ratingIconWrap}>
               <Ionicons name="checkmark" size={30} color={COLORS.white} />
             </View>
-            <Text style={styles.ratingTitle}>Delivered!</Text>
-            <Text style={styles.ratingSubtitle}>How was {errand?.runner?.user.fullName ?? "your envoy"}?</Text>
+            <Text style={styles.ratingTitle}>{t("tracking.deliveredExclaim")}</Text>
+            <Text style={styles.ratingSubtitle}>
+              {t("tracking.howWasEnvoy", { name: errand?.runner?.user.fullName ?? t("tracking.yourEnvoyFallback") })}
+            </Text>
 
             <View style={[styles.starsRow, { marginTop: 20 }]}>
               {[1, 2, 3, 4, 5].map((n) => (
@@ -686,7 +689,7 @@ export default function ErrandTrackingScreen() {
               {submitting ? (
                 <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
               ) : (
-                <Text style={styles.submitRatingText}>Submit Rating</Text>
+                <Text style={styles.submitRatingText}>{t("tracking.submitRating")}</Text>
               )}
             </Pressable>
 
@@ -697,7 +700,7 @@ export default function ErrandTrackingScreen() {
                 setRatingModalDismissed(true);
               }}
             >
-              <Text style={styles.ratingDismissText}>Not Now</Text>
+              <Text style={styles.ratingDismissText}>{t("tracking.notNow")}</Text>
             </Pressable>
           </View>
         </View>

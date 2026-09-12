@@ -49,6 +49,7 @@ export const am: TranslationKeys = {
     earnings: "ገቢዎች",
     vehicle: "ተሽከርካሪ",
     accountSettings: "የመለያ ቅንብሮች",
+    language: "ቋንቋ",
     signOut: "ውጣ",
     signOutConfirmTitle: "ይውጡ?",
     signOutConfirmMessage: "ተመልሰው ለመግባት ስልክ ቁጥርዎን እንደገና ማረጋገጥ ያስፈልግዎታል።",

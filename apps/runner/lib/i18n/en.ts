@@ -51,6 +51,7 @@ export const en = {
     earnings: "Earnings",
     vehicle: "Vehicle",
     accountSettings: "Account Settings",
+    language: "Language",
     signOut: "Sign Out",
     signOutConfirmTitle: "Sign out?",
     signOutConfirmMessage: "You'll need to verify your phone number again to sign back in.",

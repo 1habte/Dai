@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
+import { useTranslation } from "react-i18next";
 import { ACTIVE_ERRAND_STATUSES, listMyErrands } from "../lib/errands";
 
 type Tab = "home" | "orders" | "profile";
@@ -17,6 +18,7 @@ const ROUTES = {
 const BADGE_POLL_MS = 20000;
 
 export function BottomNav({ active }: { active: Tab }) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   // Self-fetched rather than passed down — BottomNav is mounted fresh on
   // three separate screens (Home, Orders, Profile), and prop-drilling the
@@ -67,7 +69,7 @@ export function BottomNav({ active }: { active: Tab }) {
             color={active === "home" ? COLORS.amber : COLORS.muted}
           />
         </View>
-        <Text style={[styles.label, active === "home" && styles.labelActive]}>Home</Text>
+        <Text style={[styles.label, active === "home" && styles.labelActive]}>{t("nav.home")}</Text>
       </Pressable>
 
       <Pressable style={styles.item} onPress={() => go("orders")}>
@@ -83,7 +85,7 @@ export function BottomNav({ active }: { active: Tab }) {
             </View>
           )}
         </View>
-        <Text style={[styles.label, active === "orders" && styles.labelActive]}>Orders</Text>
+        <Text style={[styles.label, active === "orders" && styles.labelActive]}>{t("nav.orders")}</Text>
       </Pressable>
 
       <Pressable style={styles.item} onPress={() => go("profile")}>
@@ -94,7 +96,7 @@ export function BottomNav({ active }: { active: Tab }) {
             color={active === "profile" ? COLORS.amber : COLORS.muted}
           />
         </View>
-        <Text style={[styles.label, active === "profile" && styles.labelActive]}>Profile</Text>
+        <Text style={[styles.label, active === "profile" && styles.labelActive]}>{t("nav.profile")}</Text>
       </Pressable>
     </View>
   );

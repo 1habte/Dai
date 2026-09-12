@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import { useTranslation } from "react-i18next";
 import { useSession } from "../../context/session";
+import { useLanguage } from "../../context/language";
 import { useRunnerProfile } from "../../context/runnerProfile";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { LoadingDots } from "../../components/LoadingDots";
@@ -36,6 +37,7 @@ export default function RunnerProfileScreen() {
   const font = useAppFont();
   const insets = useSafeAreaInsets();
   const { profile, refreshProfile, signOut } = useSession();
+  const { language, setLanguage } = useLanguage();
   const { runner, refresh } = useRunnerProfile();
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState(false);
@@ -192,6 +194,24 @@ export default function RunnerProfileScreen() {
             </View>
             <Text style={[styles.menuLabel, { fontFamily: font("bold") }]}>{t("profile.accountSettings")}</Text>
             <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
+          </Pressable>
+
+          <Pressable
+            style={styles.menuItem}
+            onPress={() => setLanguage(language === "en" ? "am" : "en")}
+          >
+            <View style={styles.menuIconWrap}>
+              <Ionicons name="language-outline" size={18} color={COLORS.amber} />
+            </View>
+            <Text style={[styles.menuLabel, { fontFamily: font("bold") }]}>{t("profile.language")}</Text>
+            <Text
+              style={[
+                styles.menuValue,
+                { fontFamily: language === "en" ? "NotoSansEthiopic_600SemiBold" : font("semibold") },
+              ]}
+            >
+              {language === "en" ? "አማርኛ" : "English"}
+            </Text>
           </Pressable>
         </View>
 

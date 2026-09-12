@@ -33,13 +33,13 @@ function useFadeIn(delay: number) {
   };
 }
 
-const HERO_SLIDES: HeroSlide[] = [
+const HERO_SLIDES: { headlineKey: string; onPress: () => void }[] = [
   {
-    headline: "We find it.\nWe buy it.\nWe deliver it.",
+    headlineKey: "home.heroFindBuyDeliver",
     onPress: () => router.push({ pathname: "/new-errand", params: { pillar: "find" } }),
   },
   {
-    headline: "Shoes need polishing?\nWe'll handle it.",
+    headlineKey: "home.heroShoesPolishing",
     onPress: () =>
       router.push({
         pathname: "/new-errand",
@@ -47,7 +47,7 @@ const HERO_SLIDES: HeroSlide[] = [
       }),
   },
   {
-    headline: "Need groceries or\nmedicine fast?",
+    headlineKey: "home.heroGroceriesMedicine",
     onPress: () => router.push({ pathname: "/new-errand", params: { pillar: "find" } }),
   },
 ];
@@ -148,6 +148,11 @@ export default function HomeScreen() {
     router.push({ pathname: "/new-errand", params: { pillar: "find", query: query.trim() } });
   }
 
+  const heroSlides: HeroSlide[] = HERO_SLIDES.map((s) => ({
+    headline: t(s.headlineKey),
+    onPress: s.onPress,
+  }));
+
   if (!addressChecked) {
     return <HomeSkeleton />;
   }
@@ -187,7 +192,7 @@ export default function HomeScreen() {
 
       <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Animated.View style={heroAnim}>
-          <HeroCarousel slides={HERO_SLIDES} />
+          <HeroCarousel slides={heroSlides} />
         </Animated.View>
 
         {businesses.length > 0 && (
