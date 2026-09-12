@@ -2,6 +2,13 @@
   "name": "@runnr/runner",
   "version": "1.0.0",
   "main": "expo-router/entry",
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [".*"]
+      }
+    }
+  },
   "dependencies": {
     "@expo-google-fonts/noto-sans-ethiopic": "^0.4.2",
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
