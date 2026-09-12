@@ -2,7 +2,7 @@ import { COLORS, SHADOW } from "../lib/theme";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Camera, LineLayer, MapView, MarkerView, ShapeSource } from "@rnmapbox/maps";
+import { Camera, HeatmapLayer, LineLayer, MapView, MarkerView, ShapeSource } from "@rnmapbox/maps";
 import mutedStyle from "../assets/map-style-muted.json";
 
 // Used only until the runner's own GPS fix arrives — keeps the map from
@@ -30,13 +30,30 @@ export interface RunnerMapStop {
 export function RunnerMap({
   myLocation,
   stops = [],
+  demandPoints,
   height,
 }: {
   myLocation: { lat: number; lng: number } | null;
   stops?: RunnerMapStop[];
+  // Pickup/dropoff coordinates of currently-open errands — rendered as a
+  // heat layer so an idle runner can see where demand actually is right
+  // now instead of just waiting wherever they happen to be parked.
+  demandPoints?: { lat: number; lng: number }[];
   height?: number;
 }) {
   const nextStop = stops.find((s) => !s.completedAt) ?? null;
+
+  const demandGeoJSON = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point> | null>(() => {
+    if (!demandPoints || demandPoints.length === 0) return null;
+    return {
+      type: "FeatureCollection",
+      features: demandPoints.map((p) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [p.lng, p.lat] },
+        properties: {},
+      })),
+    };
+  }, [demandPoints]);
 
   const boundsPoints = useMemo(() => {
     const points: { lat: number; lng: number }[] = [];
@@ -131,6 +148,32 @@ export function RunnerMap({
           <Camera centerCoordinate={singleCenter} zoomLevel={15.5} animationDuration={500} />
         ) : (
           <Camera centerCoordinate={ADDIS_ABABA_CENTER} zoomLevel={11.5} />
+        )}
+
+        {demandGeoJSON && (
+          <ShapeSource id="runner-demand" shape={demandGeoJSON}>
+            <HeatmapLayer
+              id="runner-demand-heat"
+              sourceID="runner-demand"
+              style={{
+                heatmapColor: [
+                  "interpolate",
+                  ["linear"],
+                  ["heatmap-density"],
+                  0,
+                  "rgba(242,43,29,0)",
+                  0.3,
+                  "rgba(242,43,29,0.25)",
+                  0.6,
+                  "rgba(242,43,29,0.55)",
+                  1,
+                  "rgba(242,43,29,0.85)",
+                ],
+                heatmapRadius: 45,
+                heatmapOpacity: 0.8,
+              }}
+            />
+          </ShapeSource>
         )}
 
         {routeGeoJSON && (

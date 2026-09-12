@@ -198,6 +198,11 @@ export default function RunnerHomeScreen() {
 
   const featured = available.find((j) => !dismissedIds.has(j.id)) ?? null;
 
+  // Every open stop across every currently-available job — shown as a heat
+  // layer while idle so a runner with nothing incoming can see where demand
+  // actually is right now instead of just waiting wherever they're parked.
+  const demandPoints = available.flatMap((j) => j.stops.map((s) => ({ lat: s.lat, lng: s.lng })));
+
   async function accept() {
     if (!featured) return;
     setActing("accept");
@@ -248,7 +253,14 @@ export default function RunnerHomeScreen() {
         />
       ) : (
         <View style={styles.mapArea}>
-          <RunnerMap myLocation={myLocation} />
+          <RunnerMap myLocation={myLocation} demandPoints={demandPoints} />
+
+          {demandPoints.length > 0 && (
+            <View style={styles.demandLegend}>
+              <View style={styles.demandLegendDot} />
+              <Text style={styles.demandLegendText}>Demand</Text>
+            </View>
+          )}
 
           <View style={styles.bottomOverlay}>
             {toggleError && <Text style={styles.errorText}>{toggleError}</Text>}
@@ -365,6 +377,21 @@ const styles = StyleSheet.create({
   },
   errorText: { color: COLORS.red, fontSize: 13, textAlign: "center" },
   mapArea: { flex: 1 },
+  demandLegend: {
+    position: "absolute",
+    top: 16,
+    right: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.pill,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    ...SHADOW.card,
+  },
+  demandLegendDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.amber },
+  demandLegendText: { color: COLORS.navy, fontSize: 11.5, fontFamily: FONT.bold },
   bottomOverlay: {
     position: "absolute",
     left: 20,
