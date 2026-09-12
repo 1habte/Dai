@@ -4,12 +4,14 @@ import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, Vi
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
 import { BottomNav } from "../../components/BottomNav";
 import { HomeSkeleton } from "../../components/HomeSkeleton";
 import { HeroCarousel, type HeroSlide } from "../../components/HeroCarousel";
 import { PILLARS, type Pillar } from "../../lib/errands";
 import { Business, listBusinesses } from "../../lib/businesses";
 import { listAddresses } from "../../lib/addresses";
+import { useAppFont } from "../../lib/useAppFont";
 
 function useFadeIn(delay: number) {
   const value = useRef(new Animated.Value(0)).current;
@@ -96,6 +98,8 @@ function PillarCard({ pillar, onPress }: { pillar: Pillar; onPress: () => void }
 }
 
 export default function HomeScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const insets = useSafeAreaInsets();
   const headerAnim = useFadeIn(0);
   const heroAnim = useFadeIn(100);
@@ -149,9 +153,9 @@ export default function HomeScreen() {
         <Pressable style={styles.locationBar} onPress={() => router.push("/profile/address")}>
           <Ionicons name="location" size={18} color={COLORS.amber} />
           <View style={styles.locationTextCol}>
-            <Text style={styles.locationLabel}>DELIVER TO</Text>
-            <Text style={styles.locationValue} numberOfLines={1}>
-              {primaryAddress ?? "Add a delivery address"}
+            <Text style={[styles.locationLabel, { fontFamily: font("regular") }]}>{t("home.deliverTo")}</Text>
+            <Text style={[styles.locationValue, { fontFamily: font("bold") }]} numberOfLines={1}>
+              {primaryAddress ?? t("home.addDeliveryAddress")}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={COLORS.slate} />
@@ -160,8 +164,8 @@ export default function HomeScreen() {
         <View style={styles.searchBar}>
           <Ionicons name="search-outline" size={17} color={COLORS.slate} />
           <TextInput
-            style={styles.searchInput}
-            placeholder="What do you need?"
+            style={[styles.searchInput, { fontFamily: font("regular") }]}
+            placeholder={t("home.searchPlaceholder")}
             placeholderTextColor="#9AA6B2"
             value={query}
             onChangeText={setQuery}
@@ -184,7 +188,7 @@ export default function HomeScreen() {
         {businesses.length > 0 && (
           <Animated.View style={categoriesAnim}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Shops near you</Text>
+              <Text style={[styles.sectionTitle, { fontFamily: font("bold") }]}>{t("home.shopsNearYou")}</Text>
             </View>
             <ScrollView
               horizontal
@@ -211,7 +215,7 @@ export default function HomeScreen() {
 
         <View>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>What do you need done?</Text>
+            <Text style={[styles.sectionTitle, { fontFamily: font("bold") }]}>{t("home.whatDoYouNeedDone")}</Text>
           </View>
 
           <View style={styles.pillarList}>

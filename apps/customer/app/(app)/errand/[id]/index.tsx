@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFadeIn } from "../../../../hooks/useFadeIn";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useTranslation } from "react-i18next";
 import { SOCKET_EVENTS, type ErrandStatusUpdate, type RunnerLocationUpdate } from "@runnr/types";
 import {
   ErrandDetail,
@@ -22,6 +23,7 @@ import { LoadingDots } from "../../../../components/LoadingDots";
 import { ScreenHeader } from "../../../../components/ScreenHeader";
 import { ConfirmModal } from "../../../../components/ConfirmModal";
 import { friendlyErrorMessage } from "../../../../lib/errorMessage";
+import { useAppFont } from "../../../../lib/useAppFont";
 
 // Mirrors the backend's own cancellable-statuses check — only used to decide
 // whether to show the button at all; the backend still enforces this for real.
@@ -62,14 +64,15 @@ const VEHICLE_LABELS: Record<string, string> = {
 // Four phases, each covering several backend statuses — matches every
 // status onto the nearest visible step so ones that aren't their own step
 // (e.g. escrow_held, sourcing) still light up the tracker sensibly.
-const MAIN_STEPS: { label: string; matches: ErrandStatus[] }[] = [
-  { label: "Request Received", matches: ["requested", "escrow_held"] },
+const MAIN_STEPS: { key: string; labelKey: string; matches: ErrandStatus[] }[] = [
+  { key: "received", labelKey: "tracking.stepRequestReceived", matches: ["requested", "escrow_held"] },
   {
-    label: "Item Pickup",
+    key: "pickup",
+    labelKey: "tracking.stepItemPickup",
     matches: ["runner_assigned", "sourcing", "awaiting_customer_approval", "purchased"],
   },
-  { label: "On the Way", matches: ["en_route"] },
-  { label: "Delivered", matches: ["delivered", "completed"] },
+  { key: "onway", labelKey: "tracking.stepOnTheWay", matches: ["en_route"] },
+  { key: "delivered", labelKey: "tracking.stepDelivered", matches: ["delivered", "completed"] },
 ];
 
 const STATUS_ORDINAL: Record<ErrandStatus, number> = {
@@ -86,11 +89,11 @@ const STATUS_ORDINAL: Record<ErrandStatus, number> = {
   disputed: -1,
 };
 
-const PHASE_COPY: { headline: string; subtitle: string }[] = [
-  { headline: "Your request has been received", subtitle: "We're finding the best envoy for you." },
-  { headline: "Your request is being served", subtitle: "Our envoy is on the way to fetch your item." },
-  { headline: "Your item is on the way", subtitle: "Our envoy is delivering to you." },
-  { headline: "Delivered!", subtitle: "Enjoy your item." },
+const PHASE_COPY: { headlineKey: string; subtitleKey: string }[] = [
+  { headlineKey: "tracking.phase0Headline", subtitleKey: "tracking.phase0Subtitle" },
+  { headlineKey: "tracking.phase1Headline", subtitleKey: "tracking.phase1Subtitle" },
+  { headlineKey: "tracking.phase2Headline", subtitleKey: "tracking.phase2Subtitle" },
+  { headlineKey: "tracking.phase3Headline", subtitleKey: "tracking.phase3Subtitle" },
 ];
 
 const STEP_ICONS: (keyof typeof Ionicons.glyphMap)[] = [
@@ -101,6 +104,8 @@ const STEP_ICONS: (keyof typeof Ionicons.glyphMap)[] = [
 ];
 
 export default function ErrandTrackingScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [errand, setErrand] = useState<ErrandDetail | null>(null);
@@ -267,20 +272,20 @@ export default function ErrandTrackingScreen() {
   const pill = isTerminalIssue
     ? {
         icon: errand?.status === "cancelled" ? "close-circle" : "alert-circle",
-        label: errand?.status === "cancelled" ? "Cancelled" : "Disputed",
+        label: errand?.status === "cancelled" ? t("tracking.statusCancelled") : t("tracking.statusDisputed"),
         color: "#DC2626",
       }
     : ordinal === 3
-      ? { icon: "checkmark-circle", label: "Delivered", color: COLORS.green }
+      ? { icon: "checkmark-circle", label: t("tracking.statusDelivered"), color: COLORS.green }
       : ordinal === 2
-        ? { icon: "navigate", label: "On The Way", color: COLORS.amber }
+        ? { icon: "navigate", label: t("tracking.statusOnTheWay"), color: COLORS.amber }
         : ordinal === 1
-          ? { icon: "cube", label: "In Progress", color: COLORS.amber }
-          : { icon: "time", label: "Requested", color: COLORS.amber };
+          ? { icon: "cube", label: t("tracking.statusInProgress"), color: COLORS.amber }
+          : { icon: "time", label: t("tracking.statusRequested"), color: COLORS.amber };
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="Order Tracking" fallbackHref="/" />
+      <ScreenHeader title={t("tracking.headerTitle")} fallbackHref="/" />
 
       {loading ? (
         <View style={styles.centered}>
@@ -300,24 +305,26 @@ export default function ErrandTrackingScreen() {
           <View style={styles.card}>
             <View style={[styles.statusPill, { backgroundColor: pill.color }]}>
               <Ionicons name={pill.icon as keyof typeof Ionicons.glyphMap} size={14} color={COLORS.white} />
-              <Text style={styles.statusPillText}>{pill.label}</Text>
+              <Text style={[styles.statusPillText, { fontFamily: font("bold") }]}>{pill.label}</Text>
             </View>
 
             {isTerminalIssue ? (
               <>
-                <Text style={styles.headline}>
-                  {errand.status === "cancelled" ? "Request cancelled" : "Request under dispute"}
+                <Text style={[styles.headline, { fontFamily: font("extrabold") }]}>
+                  {errand.status === "cancelled" ? t("tracking.cancelledHeadline") : t("tracking.disputedHeadline")}
                 </Text>
-                <Text style={[styles.subtitle, { marginBottom: 0 }]}>
-                  {errand.status === "cancelled"
-                    ? "This request was cancelled."
-                    : "Our support team is reviewing this request."}
+                <Text style={[styles.subtitle, { marginBottom: 0, fontFamily: font("regular") }]}>
+                  {errand.status === "cancelled" ? t("tracking.cancelledSubtitle") : t("tracking.disputedSubtitle")}
                 </Text>
               </>
             ) : (
               <>
-                <Text style={styles.headline}>{PHASE_COPY[ordinal].headline}</Text>
-                <Text style={styles.subtitle}>{PHASE_COPY[ordinal].subtitle}</Text>
+                <Text style={[styles.headline, { fontFamily: font("extrabold") }]}>
+                  {t(PHASE_COPY[ordinal].headlineKey)}
+                </Text>
+                <Text style={[styles.subtitle, { fontFamily: font("regular") }]}>
+                  {t(PHASE_COPY[ordinal].subtitleKey)}
+                </Text>
 
                 <View style={styles.hStepperRow}>
                   {MAIN_STEPS.map((step, i) => {
@@ -332,7 +339,7 @@ export default function ErrandTrackingScreen() {
                     // "pickup confirmed" before it actually happened.
                     const done = reached && (!current || isLast);
                     return (
-                      <View key={step.label} style={styles.hStepperItem}>
+                      <View key={step.key} style={styles.hStepperItem}>
                         <View
                           style={[
                             styles.hStepDot,
@@ -353,8 +360,12 @@ export default function ErrandTrackingScreen() {
                 </View>
                 <View style={styles.hStepperLabelsRow}>
                   {MAIN_STEPS.map((step) => (
-                    <Text key={step.label} style={styles.hStepperLabel} numberOfLines={1}>
-                      {step.label}
+                    <Text
+                      key={step.key}
+                      style={[styles.hStepperLabel, { fontFamily: font("semibold") }]}
+                      numberOfLines={1}
+                    >
+                      {t(step.labelKey)}
                     </Text>
                   ))}
                 </View>
@@ -578,7 +589,7 @@ export default function ErrandTrackingScreen() {
               {cancelling ? (
                 <LoadingDots size={6} colors={["#DC2626", "#DC2626", "#DC2626"]} />
               ) : (
-                <Text style={styles.cancelRowText}>Cancel Request</Text>
+                <Text style={[styles.cancelRowText, { fontFamily: font("bold") }]}>{t("tracking.cancelRequest")}</Text>
               )}
             </Pressable>
           )}
@@ -593,8 +604,10 @@ export default function ErrandTrackingScreen() {
                 )}
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.supportTitle}>Share Trip</Text>
-                <Text style={styles.supportText}>Send a live tracking link — no login needed</Text>
+                <Text style={[styles.supportTitle, { fontFamily: font("bold") }]}>{t("tracking.shareTrip")}</Text>
+                <Text style={[styles.supportText, { fontFamily: font("regular") }]}>
+                  {t("tracking.shareTripSubtitle")}
+                </Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
             </Pressable>
@@ -606,8 +619,10 @@ export default function ErrandTrackingScreen() {
                 <Ionicons name="shield-checkmark" size={18} color={COLORS.amber} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.supportTitle}>Need Help?</Text>
-                <Text style={styles.supportText}>Contact our support team</Text>
+                <Text style={[styles.supportTitle, { fontFamily: font("bold") }]}>{t("tracking.needHelp")}</Text>
+                <Text style={[styles.supportText, { fontFamily: font("regular") }]}>
+                  {t("tracking.contactSupport")}
+                </Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
             </Pressable>

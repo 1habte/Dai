@@ -5,12 +5,14 @@ import Svg, { Circle, Line, Rect } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { useAppFont } from "../lib/useAppFont";
 
-const FEATURES: { icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
-  { icon: "flash-outline", label: "Fast\nDelivery" },
-  { icon: "shield-checkmark-outline", label: "Safe &\nReliable" },
-  { icon: "location-outline", label: "Anywhere\nin Your City" },
-  { icon: "heart-outline", label: "Trusted\nEnvoys" },
+const FEATURES: { icon: keyof typeof Ionicons.glyphMap; labelKey: string }[] = [
+  { icon: "flash-outline", labelKey: "welcome.featureFastDelivery" },
+  { icon: "shield-checkmark-outline", labelKey: "welcome.featureSafeReliable" },
+  { icon: "location-outline", labelKey: "welcome.featureAnywhere" },
+  { icon: "heart-outline", labelKey: "welcome.featureTrustedEnvoys" },
 ];
 
 const SKY_HEIGHT = 130;
@@ -69,6 +71,8 @@ function AddisSkyline() {
 }
 
 export default function WelcomeScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const fade = useRef(new Animated.Value(0)).current;
   const rise = useRef(new Animated.Value(16)).current;
 
@@ -92,14 +96,14 @@ export default function WelcomeScreen() {
           resizeMode="contain"
         />
 
-        <Text style={styles.headline}>Request Anything.</Text>
-        <Text style={styles.headline}>We&apos;ll Get It.</Text>
+        <Text style={[styles.headline, { fontFamily: font("extrabold") }]}>{t("welcome.headline1")}</Text>
+        <Text style={[styles.headline, { fontFamily: font("extrabold") }]}>{t("welcome.headline2")}</Text>
 
         <View style={styles.featureBar}>
           {FEATURES.map((f, i) => (
-            <View key={f.label} style={[styles.featureItem, i > 0 && styles.featureDivider]}>
+            <View key={f.labelKey} style={[styles.featureItem, i > 0 && styles.featureDivider]}>
               <Ionicons name={f.icon} size={20} color={COLORS.amber} />
-              <Text style={styles.featureLabel}>{f.label}</Text>
+              <Text style={[styles.featureLabel, { fontFamily: font("semibold") }]}>{t(f.labelKey)}</Text>
             </View>
           ))}
         </View>
@@ -107,11 +111,11 @@ export default function WelcomeScreen() {
 
       <View style={styles.actions}>
         <Pressable style={styles.primaryButton} onPress={() => router.push("/phone")}>
-          <Text style={styles.primaryButtonText}>Get Started</Text>
+          <Text style={[styles.primaryButtonText, { fontFamily: font("bold") }]}>{t("welcome.getStarted")}</Text>
           <Ionicons name="arrow-forward" size={18} color={COLORS.white} />
         </Pressable>
         <Pressable style={styles.secondaryButton} onPress={() => router.push("/phone")}>
-          <Text style={styles.secondaryButtonText}>Login</Text>
+          <Text style={[styles.secondaryButtonText, { fontFamily: font("bold") }]}>{t("welcome.login")}</Text>
         </Pressable>
       </View>
 

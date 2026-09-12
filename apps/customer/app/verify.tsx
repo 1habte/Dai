@@ -11,11 +11,15 @@ import {
   View,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import { useTranslation } from "react-i18next";
 import { supabase } from "../lib/supabase";
 import { LoadingDots } from "../components/LoadingDots";
 import { friendlyErrorMessage } from "../lib/errorMessage";
+import { useAppFont } from "../lib/useAppFont";
 
 export default function VerifyScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const { phone } = useLocalSearchParams<{ phone: string }>();
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
@@ -43,8 +47,8 @@ export default function VerifyScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <Image source={require("../assets/dai_mark_red_on_dark.png")} style={styles.mark} resizeMode="contain" />
-      <Text style={styles.title}>Enter the code</Text>
-      <Text style={styles.subtitle}>We sent a 6-digit code to {phone}.</Text>
+      <Text style={[styles.title, { fontFamily: font("bold") }]}>{t("verify.title")}</Text>
+      <Text style={[styles.subtitle, { fontFamily: font("regular") }]}>{t("verify.subtitle", { phone })}</Text>
 
       <TextInput
         style={styles.input}
@@ -65,12 +69,12 @@ export default function VerifyScreen() {
         {loading ? (
           <LoadingDots colors={[COLORS.navy, COLORS.navy, COLORS.navy]} />
         ) : (
-          <Text style={styles.buttonText}>Verify</Text>
+          <Text style={[styles.buttonText, { fontFamily: font("bold") }]}>{t("verify.verify")}</Text>
         )}
       </Pressable>
 
       <Pressable style={styles.backLink} onPress={() => router.back()}>
-        <Text style={styles.backLinkText}>Use a different number</Text>
+        <Text style={[styles.backLinkText, { fontFamily: font("regular") }]}>{t("verify.useDifferentNumber")}</Text>
       </Pressable>
     </KeyboardAvoidingView>
   );

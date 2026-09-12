@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
+import { useTranslation } from "react-i18next";
 import { BottomNav } from "../../components/BottomNav";
 import { TabHeader } from "../../components/TabHeader";
 import { EmptyState } from "../../components/EmptyState";
@@ -21,19 +22,24 @@ import { ConfirmModal } from "../../components/ConfirmModal";
 import { useFadeIn } from "../../hooks/useFadeIn";
 import { ErrandSummary, ErrandStatus, listMyErrands, removeErrand } from "../../lib/errands";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
+import { useAppFont } from "../../lib/useAppFont";
 
-const STATUS_LABELS: Record<string, string> = {
-  requested: "Requested",
-  escrow_held: "Payment Held",
-  runner_assigned: "Envoy Assigned",
-  sourcing: "Sourcing",
-  awaiting_customer_approval: "Awaiting Approval",
-  purchased: "Purchased",
-  en_route: "On The Way",
-  delivered: "Delivered",
-  completed: "Completed",
-  cancelled: "Cancelled",
-  disputed: "Disputed",
+// Maps a status to its i18n key suffix (orders.ts) — computed via a
+// function of `t`, not a module-level Record, so it re-renders correctly
+// when the language changes instead of freezing at whatever was active on
+// first import.
+const STATUS_KEY: Record<string, string> = {
+  requested: "statusRequested",
+  escrow_held: "statusEscrowHeld",
+  runner_assigned: "statusRunnerAssigned",
+  sourcing: "statusSourcing",
+  awaiting_customer_approval: "statusAwaitingApproval",
+  purchased: "statusPurchased",
+  en_route: "statusEnRoute",
+  delivered: "statusDelivered",
+  completed: "statusCompleted",
+  cancelled: "statusCancelled",
+  disputed: "statusDisputed",
 };
 
 // Same three-way grouping the tracking screen uses for its status pill —
@@ -83,6 +89,8 @@ const TYPE_IMAGES: Partial<Record<string, ImageSourcePropType>> = {
 };
 
 export default function OrdersScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const [errands, setErrands] = useState<ErrandSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -143,7 +151,7 @@ export default function OrdersScreen() {
 
   return (
     <View style={styles.container}>
-      <TabHeader title="Orders" />
+      <TabHeader title={t("orders.title")} />
 
       {loading ? (
         <View style={styles.centered}>
@@ -158,9 +166,9 @@ export default function OrdersScreen() {
         <View style={styles.emptyFill}>
           <EmptyState
             icon="receipt-outline"
-            title="No orders yet"
-            subtitle="Everything you request shows up here."
-            ctaLabel="Make a Request"
+            title={t("orders.noOrdersYet")}
+            subtitle={t("orders.noOrdersSubtitle")}
+            ctaLabel={t("orders.makeARequest")}
             onPressCta={() => router.replace("/")}
           />
         </View>
@@ -202,7 +210,9 @@ export default function OrdersScreen() {
                 ) : (
                   <>
                     <View style={[styles.statusBadge, { backgroundColor: statusColor(item.status) }]}>
-                      <Text style={styles.statusBadgeText}>{STATUS_LABELS[item.status] ?? item.status}</Text>
+                      <Text style={[styles.statusBadgeText, { fontFamily: font("bold") }]}>
+                        {STATUS_KEY[item.status] ? t(`orders.${STATUS_KEY[item.status]}`) : item.status}
+                      </Text>
                     </View>
                     {item.status === "cancelled" ? (
                       <Pressable

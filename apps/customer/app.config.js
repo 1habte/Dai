@@ -33,6 +33,7 @@ module.exports = {
     plugins: [
       "expo-font",
       "expo-notifications",
+      "expo-localization",
       [
         "expo-image-picker",
         {
