@@ -78,6 +78,11 @@ export class ErrandsController {
     return this.errandsService.cancel(id, user.id);
   }
 
+  @Post(":id/share")
+  share(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
+    return this.errandsService.share(id, user.id);
+  }
+
   @Delete(":id")
   remove(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
     return this.errandsService.removeFromHistory(id, user.id);

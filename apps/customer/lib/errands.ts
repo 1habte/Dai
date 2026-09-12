@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from "react-native";
-import { apiDelete, apiGet, apiPatch, apiPost, apiUpload } from "./api";
+import { API_URL, apiDelete, apiGet, apiPatch, apiPost, apiUpload } from "./api";
 
 // Hand-declared to match the Prisma `ErrandType` enum exactly — @runnr/types'
 // version has drifted (see the ErrandStatus note below) and is missing
@@ -361,4 +361,11 @@ export async function rejectReceipt(id: string) {
 
 export async function rateRunner(id: string, rating: number) {
   return normalizeErrand(await apiPost<ErrandDetail>(`/errands/${id}/rating`, { rating }));
+}
+
+// Idempotent on the backend — reuses the same token (and so the same URL)
+// on repeat taps rather than minting a fresh link every time.
+export async function shareErrand(id: string): Promise<string> {
+  const { shareToken } = await apiPost<{ shareToken: string }>(`/errands/${id}/share`, {});
+  return `${API_URL}/track/${shareToken}`;
 }

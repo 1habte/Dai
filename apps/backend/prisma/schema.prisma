@@ -225,6 +225,11 @@ model Errand {
   // without touching the underlying record — admin/runner views are
   // unaffected. See ErrandsService.removeFromHistory.
   removed            Boolean      @default(false)
+  // Generated on first "Share Trip" tap, not on creation — most errands are
+  // never shared, so this stays null for them. Opaque and unguessable (a
+  // fresh uuid, unrelated to the errand's own id) since anyone holding it
+  // gets unauthenticated read access to this errand's live status.
+  shareToken         String?      @unique
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
 

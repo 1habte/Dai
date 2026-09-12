@@ -1,7 +1,7 @@
 import { File, UploadType } from "expo-file-system";
 import { supabase } from "./supabase";
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
+export const API_URL = process.env.EXPO_PUBLIC_API_URL;
 // The deployed backend is on Render's free tier, which spins down after 15
 // minutes idle — the first request after a pause can take 30-60s to wake it
 // back up. This used to be 25s, still short enough to abort a slow-but-

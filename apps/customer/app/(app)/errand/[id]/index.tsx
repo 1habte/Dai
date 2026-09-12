@@ -1,6 +1,6 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../../../lib/theme";
 import { useCallback, useEffect, useState } from "react";
-import { Animated, Image, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, Linking, Modal, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFadeIn } from "../../../../hooks/useFadeIn";
 import { Ionicons } from "@expo/vector-icons";
@@ -14,6 +14,7 @@ import {
   getErrand,
   rateRunner,
   rejectReceipt,
+  shareErrand,
 } from "../../../../lib/errands";
 import { getSocket } from "../../../../lib/socket";
 import { LocationPickerMap } from "../../../../components/LocationPickerMap";
@@ -113,6 +114,7 @@ export default function ErrandTrackingScreen() {
   const [ratingModalVisible, setRatingModalVisible] = useState(false);
   const [ratingModalDismissed, setRatingModalDismissed] = useState(false);
   const [liveRunnerLocation, setLiveRunnerLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [sharing, setSharing] = useState(false);
   // A native Android ScrollView intercepts touches for its children based on
   // vertical drag distance — including a second finger mid-pinch on the
   // embedded map — which is what made the whole screen pan/zoom instead of
@@ -227,6 +229,23 @@ export default function ErrandTrackingScreen() {
       setActionError(friendlyErrorMessage(err instanceof Error ? err.message : "Something went wrong"));
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  // Opens the OS share sheet with a link anyone can open in a plain browser
+  // — no Dai account, no login — to watch this same order live. A failed
+  // share (the user backing out of the sheet included) isn't worth a hard
+  // error; the button just stops spinning.
+  async function shareTrip() {
+    if (!errand) return;
+    setSharing(true);
+    try {
+      const url = await shareErrand(errand.id);
+      await Share.share({ message: `Track my Dai order live: ${url}` });
+    } catch {
+      // Best-effort.
+    } finally {
+      setSharing(false);
     }
   }
 
@@ -564,6 +583,23 @@ export default function ErrandTrackingScreen() {
             </Pressable>
           )}
 
+          {!isCompleted && !isTerminalIssue && (
+            <Pressable style={styles.supportRow} onPress={shareTrip} disabled={sharing}>
+              <View style={styles.supportIconWrap}>
+                {sharing ? (
+                  <LoadingDots size={5} colors={[COLORS.amber, COLORS.amber, COLORS.amber]} />
+                ) : (
+                  <Ionicons name="share-social" size={18} color={COLORS.amber} />
+                )}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.supportTitle}>Share Trip</Text>
+                <Text style={styles.supportText}>Send a live tracking link — no login needed</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color="#C7CDD3" />
+            </Pressable>
+          )}
+
           {!isCompleted && (
             <Pressable style={styles.supportRow} onPress={() => router.push("/profile/support")}>
               <View style={styles.supportIconWrap}>
@@ -759,6 +795,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
     borderRadius: RADIUS.lg,
     padding: 16,
+    marginBottom: 12,
     ...SHADOW.card,
   },
   supportIconWrap: {

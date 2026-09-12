@@ -152,6 +152,59 @@ export class ErrandsService {
   }
 
   /**
+   * Generates (or returns the existing) share token for this errand's
+   * "Share Trip" link — idempotent, so tapping Share again just hands back
+   * the same URL instead of invalidating the last one someone already sent.
+   */
+  async share(errandId: string, customerId: string) {
+    const errand = await this.findOne(errandId);
+    if (errand.customerId !== customerId) {
+      throw new ForbiddenException("You can only share your own errands");
+    }
+    if (errand.shareToken) return { shareToken: errand.shareToken };
+    const { shareToken } = await this.prisma.errand.update({
+      where: { id: errandId },
+      data: { shareToken: randomUUID() },
+      select: { shareToken: true },
+    });
+    return { shareToken: shareToken! };
+  }
+
+  /**
+   * Backs the public, unauthenticated "Share Trip" link — deliberately a
+   * much narrower payload than findOne/DETAIL_INCLUDE: no customer identity,
+   * no stop contact name/phone, no handoff code (that's what actually
+   * confirms delivery — leaking it would let a link-holder complete the
+   * handoff themselves), no chat/receipt/escrow. Just enough to render a
+   * live status + map for whoever the link was sent to.
+   */
+  async getPublicTracking(shareToken: string) {
+    const errand = await this.prisma.errand.findUnique({
+      where: { shareToken },
+      select: {
+        status: true,
+        type: true,
+        createdAt: true,
+        stops: {
+          select: { order: true, type: true, lat: true, lng: true, label: true, completedAt: true },
+          orderBy: { order: "asc" },
+        },
+        runner: {
+          select: {
+            vehicleType: true,
+            rating: true,
+            currentLat: true,
+            currentLng: true,
+            user: { select: { fullName: true, photoUrl: true } },
+          },
+        },
+      },
+    });
+    if (!errand) throw new NotFoundException("This tracking link isn't valid — it may have expired.");
+    return errand;
+  }
+
+  /**
    * Places an order against a registered business's catalog. Reuses the same
    * Errand fulfillment backbone as custom_procurement — status events, runner
    * assignment, handoff codes, tracking — so nothing downstream needs to know
