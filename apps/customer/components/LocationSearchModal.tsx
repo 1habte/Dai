@@ -97,6 +97,15 @@ export function LocationSearchModal({
   // the current position and overwrite it, showing an address for
   // somewhere the pin isn't on anymore.
   const geocodeRequestRef = useRef(0);
+  // Mapbox's onRegionDidChange can fire several times in quick succession
+  // during one continuous pan (each intermediate settle, not just the
+  // final one) — firing a reverse-geocode call and flipping `resolving`
+  // true/false for every single one made the bottom bar's address text and
+  // spinner visibly flicker while panning. Debouncing the actual geocode
+  // call to the last event in a burst keeps the pin's raw lat/lng tracking
+  // the pan live, while the address lookup (and its loading state) only
+  // fires once panning actually pauses.
+  const geocodeDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // A plain `[cameraCenter.lng, cameraCenter.lat]` literal is a brand-new
   // array on every render — Mapbox's Camera doesn't do a value-equality
@@ -167,18 +176,25 @@ export function LocationSearchModal({
   // reference as a prop change on every render was a second, independent
   // source of the map re-settling/flickering, on top of the Camera-array
   // issue fixed above.
-  const onMapSettled = useCallback(async (lat: number, lng: number) => {
+  const onMapSettled = useCallback((lat: number, lng: number) => {
     if (isBogusOrigin(lat, lng)) return;
-    const requestId = ++geocodeRequestRef.current;
+    // The pin's own position (and thus the map) tracks every settle event
+    // immediately — only the network geocode + its loading state are
+    // debounced below.
     setCenter((prev) => (prev ? { ...prev, lat, lng } : { lat, lng, label: "" }));
-    setResolving(true);
-    try {
-      const loc = await reverseGeocode(lat, lng);
-      if (geocodeRequestRef.current !== requestId) return;
-      setCenter({ lat, lng, label: loc.label });
-    } finally {
-      if (geocodeRequestRef.current === requestId) setResolving(false);
-    }
+
+    if (geocodeDebounceRef.current) clearTimeout(geocodeDebounceRef.current);
+    geocodeDebounceRef.current = setTimeout(async () => {
+      const requestId = ++geocodeRequestRef.current;
+      setResolving(true);
+      try {
+        const loc = await reverseGeocode(lat, lng);
+        if (geocodeRequestRef.current !== requestId) return;
+        setCenter({ lat, lng, label: loc.label });
+      } finally {
+        if (geocodeRequestRef.current === requestId) setResolving(false);
+      }
+    }, 250);
   }, []);
 
   const onRegionDidChange = useCallback(

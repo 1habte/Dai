@@ -99,12 +99,20 @@ export default function JobDetailScreen() {
                 </Text>
                 <Text style={styles.customerPhone}>{errand.customer.phone}</Text>
               </View>
-              <Pressable
-                style={styles.callButton}
-                onPress={() => Linking.openURL(`tel:${errand.customer.phone}`)}
-              >
-                <Ionicons name="call" size={15} color={COLORS.white} />
-              </Pressable>
+              <View style={styles.contactButtons}>
+                <Pressable
+                  style={styles.chatButton}
+                  onPress={() => router.push({ pathname: "/chat" as never, params: { id: errand.id } })}
+                >
+                  <Ionicons name="chatbubble" size={15} color={COLORS.navy} />
+                </Pressable>
+                <Pressable
+                  style={styles.callButton}
+                  onPress={() => Linking.openURL(`tel:${errand.customer.phone}`)}
+                >
+                  <Ionicons name="call" size={15} color={COLORS.white} />
+                </Pressable>
+              </View>
             </View>
           </View>
 
@@ -142,26 +150,26 @@ export default function JobDetailScreen() {
 
           <View style={styles.card}>
             <View style={styles.row}>
-              <Text style={[styles.cardLabel, { fontFamily: font("semibold") }]}>{t("tracking.baseFee")}</Text>
+              <Text style={[styles.cardLabel, { fontFamily: font("semibold") }]}>{t("jobDetail.baseFee")}</Text>
               <Text style={styles.rowValue}>{errand.baseSourcingFeeEtb} ETB</Text>
             </View>
             <View style={styles.row}>
-              <Text style={[styles.cardLabel, { fontFamily: font("semibold") }]}>{t("tracking.distanceFee")}</Text>
+              <Text style={[styles.cardLabel, { fontFamily: font("semibold") }]}>{t("jobDetail.distanceFee")}</Text>
               <Text style={styles.rowValue}>{errand.distanceFeeEtb} ETB</Text>
             </View>
             <View style={styles.divider} />
             <View style={styles.row}>
-              <Text style={[styles.totalLabel, { fontFamily: font("extrabold") }]}>{t("tracking.total")}</Text>
+              <Text style={[styles.totalLabel, { fontFamily: font("extrabold") }]}>{t("jobDetail.total")}</Text>
               <Text style={[styles.totalValue, { fontFamily: font("extrabold") }]}>{fee(errand)} ETB</Text>
             </View>
           </View>
 
           {errand.receipt && (
             <View style={styles.card}>
-              <Text style={[styles.cardLabel, { fontFamily: font("semibold") }]}>{t("tracking.receipt")}</Text>
+              <Text style={[styles.cardLabel, { fontFamily: font("semibold") }]}>{t("jobDetail.receipt")}</Text>
               <Text style={styles.rowValue}>{errand.receipt.declaredAmountEtb} ETB</Text>
               <Text style={styles.receiptStatus}>
-                {errand.receipt.approvedByCustomer ? t("tracking.approved") : t("tracking.awaitingApproval")}
+                {errand.receipt.approvedByCustomer ? t("jobDetail.approved") : t("jobDetail.awaitingApproval")}
               </Text>
             </View>
           )}
@@ -231,6 +239,15 @@ const styles = StyleSheet.create({
   customerTextCol: { flex: 1, minWidth: 0 },
   customerName: { color: COLORS.navy, fontSize: 14.5 },
   customerPhone: { color: COLORS.slate, fontSize: 12, marginTop: 2 },
+  contactButtons: { flexDirection: "row", gap: 8, flexShrink: 0 },
+  chatButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.amberSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   callButton: {
     width: 36,
     height: 36,

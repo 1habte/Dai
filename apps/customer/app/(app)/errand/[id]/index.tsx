@@ -319,14 +319,29 @@ export default function ErrandTrackingScreen() {
               </>
             ) : (
               <>
-                <Text style={[styles.headline, { fontFamily: font("extrabold") }]}>
+                <Text
+                  style={[
+                    styles.headline,
+                    { fontFamily: font("extrabold") },
+                    ordinal === MAIN_STEPS.length - 1 && styles.headlineNoSubtitle,
+                  ]}
+                >
                   {t(PHASE_COPY[ordinal].headlineKey)}
                 </Text>
-                <Text style={[styles.subtitle, { fontFamily: font("regular") }]}>
-                  {t(PHASE_COPY[ordinal].subtitleKey)}
-                </Text>
+                {ordinal !== MAIN_STEPS.length - 1 && (
+                  <Text style={[styles.subtitle, { fontFamily: font("regular") }]}>
+                    {t(PHASE_COPY[ordinal].subtitleKey)}
+                  </Text>
+                )}
 
                 <View style={styles.hStepperRow}>
+                  <View style={styles.hStepperTrack} />
+                  <View
+                    style={[
+                      styles.hStepperFill,
+                      { width: `${(ordinal / (MAIN_STEPS.length - 1)) * 100}%` },
+                    ]}
+                  />
                   {MAIN_STEPS.map((step, i) => {
                     const reached = ordinal >= i;
                     const isLast = i === MAIN_STEPS.length - 1;
@@ -353,7 +368,6 @@ export default function ErrandTrackingScreen() {
                             color={done || (current && !isLast) ? COLORS.white : COLORS.muted}
                           />
                         </View>
-                        {!isLast && <View style={[styles.hStepLine, ordinal > i && styles.hStepLineDone]} />}
                       </View>
                     );
                   })}
@@ -726,9 +740,31 @@ const styles = StyleSheet.create({
   },
   statusPillText: { color: COLORS.white, fontSize: 13, fontFamily: FONT.bold },
   headline: { color: "#111827", fontSize: 21, fontFamily: FONT.extrabold, marginBottom: 6, lineHeight: 27 },
+  headlineNoSubtitle: { marginBottom: 20 },
   subtitle: { color: COLORS.slate, fontSize: 13.5, marginBottom: 20, lineHeight: 19 },
-  hStepperRow: { flexDirection: "row", alignItems: "center" },
-  hStepperItem: { flexDirection: "row", alignItems: "center", flex: 1 },
+  hStepperRow: { flexDirection: "row", alignItems: "center", height: 26 },
+  hStepperItem: { flex: 1, alignItems: "center", justifyContent: "center" },
+  // The connecting line is one continuous bar spanning dot-center to
+  // dot-center (inset by half a column width on each side) instead of a
+  // separate segment nested inside each step's own flex box — nesting it
+  // there left every dot sitting at the LEFT edge of its column instead of
+  // centered under its label, since the trailing line (not the dot) was
+  // what actually filled the rest of that box's width.
+  hStepperTrack: {
+    position: "absolute",
+    left: `${100 / (MAIN_STEPS.length * 2)}%`,
+    right: `${100 / (MAIN_STEPS.length * 2)}%`,
+    top: 12,
+    height: 2,
+    backgroundColor: "#E4E9EF",
+  },
+  hStepperFill: {
+    position: "absolute",
+    left: `${100 / (MAIN_STEPS.length * 2)}%`,
+    top: 12,
+    height: 2,
+    backgroundColor: COLORS.amber,
+  },
   hStepDot: {
     width: 26,
     height: 26,
@@ -742,8 +778,6 @@ const styles = StyleSheet.create({
   },
   hStepDotDone: { backgroundColor: COLORS.amber, borderColor: COLORS.amber },
   hStepDotCurrent: { backgroundColor: COLORS.navy, borderColor: COLORS.navy },
-  hStepLine: { flex: 1, height: 2, backgroundColor: "#E4E9EF" },
-  hStepLineDone: { backgroundColor: COLORS.amber },
   hStepperLabelsRow: { flexDirection: "row", marginTop: 6 },
   hStepperLabel: { flex: 1, color: COLORS.slate, fontSize: 9.5, fontFamily: FONT.semibold, textAlign: "center" },
   card: {

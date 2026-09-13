@@ -190,6 +190,12 @@ export const en = {
     notFound: "Job not found",
     stopNotCompleted: "Not completed",
     customerRating: "Customer Rating",
+    baseFee: "Base fee",
+    distanceFee: "Distance fee",
+    total: "Total",
+    receipt: "Receipt",
+    approved: "Approved",
+    awaitingApproval: "Awaiting approval",
   },
 } as const;
 

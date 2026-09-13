@@ -99,7 +99,7 @@ export const am: TranslationKeys = {
   activeJob: {
     startSourcing: "ማፈላለግ ጀምር",
     headingBack: "እቃውን ይዞ በመመለስ ላይ",
-    pickup: "መውሰጃ",
+    pickup: "መነሻ",
     dropoff: "ማድረሻ",
     serviceLocation: "የአገልግሎት ቦታ",
     customer: "ደንበኛ",
@@ -188,5 +188,11 @@ export const am: TranslationKeys = {
     notFound: "ስራው አልተገኘም",
     stopNotCompleted: "አልተጠናቀቀም",
     customerRating: "የደንበኛ ግምገማ",
+    baseFee: "መሰረታዊ ክፍያ",
+    distanceFee: "የርቀት ክፍያ",
+    total: "ጠቅላላ",
+    receipt: "ደረሰኝ",
+    approved: "ጸድቋል",
+    awaitingApproval: "ማረጋገጫ በመጠባበቅ ላይ",
   },
 };
