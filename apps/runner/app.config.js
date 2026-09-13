@@ -18,6 +18,7 @@ module.exports = {
       },
       predictiveBackGestureEnabled: false,
       package: "com.habcciko.dairunner",
+      googleServicesFile: "./google-services.json",
     },
     web: {
       favicon: "./assets/favicon.png",

@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1046335617494",
+    "project_id": "dai-on-demand-errand-delivery",
+    "storage_bucket": "dai-on-demand-errand-delivery.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1046335617494:android:39a4f5e5fd31d5ad84cc77",
+        "android_client_info": {
+          "package_name": "com.habcciko.daicustomer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBx-VLHODQWrZTHStJPFKo9aU3T6Le1OUE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1046335617494:android:6532c0b6411fc1be84cc77",
+        "android_client_info": {
+          "package_name": "com.habcciko.dairunner"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBx-VLHODQWrZTHStJPFKo9aU3T6Le1OUE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
