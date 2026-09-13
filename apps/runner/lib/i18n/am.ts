@@ -146,6 +146,15 @@ export const am: TranslationKeys = {
     onlineToday: "ዛሬ በመስመር ላይ",
     deliveriesCompleted: "የተጠናቀቁ ማድረሻዎች",
     earningsToday: "የዛሬ ገቢ",
+    rangeToday: "ዛሬ",
+    range7d: "7 ቀናት",
+    range30d: "30 ቀናት",
+    range6m: "6 ወራት",
+    rangeAll: "ሁሉም ጊዜ",
+    dailyBreakdown: "የቀን በቀን ዝርዝር",
+    deliveriesCount: "{{count}} ማድረሻዎች",
+    emptyTitle: "እስካሁን ገቢ የለም",
+    emptySubtitle: "በዚህ ጊዜ ውስጥ የተጠናቀቁ ማድረሻዎች እዚህ ይታያሉ።",
   },
   accountSettings: {
     title: "የመለያ ቅንብሮች",
@@ -172,5 +181,12 @@ export const am: TranslationKeys = {
   connectionError: {
     title: "መገናኘት አልተቻለም",
     subtitle: "አገልጋያችን አሁንም ገና እየነቃ ሊሆን ይችላል — ይህ ትንሽ ጊዜ ሊወስድ ይችላል። ግንኙነትዎን ያረጋግጡ እና እንደገና ይሞክሩ።",
+  },
+  jobDetail: {
+    title: "የስራ ዝርዝሮች",
+    loadErrorFallback: "ይህን ስራ መጫን አልተቻለም",
+    notFound: "ስራው አልተገኘም",
+    stopNotCompleted: "አልተጠናቀቀም",
+    customerRating: "የደንበኛ ግምገማ",
   },
 };

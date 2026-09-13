@@ -1,6 +1,6 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import * as Notifications from "expo-notifications";
 import { router, useFocusEffect } from "expo-router";
@@ -194,7 +194,15 @@ export default function RunnerHomeScreen() {
   // Every open stop across every currently-available job — shown as a heat
   // layer while idle so a runner with nothing incoming can see where demand
   // actually is right now instead of just waiting wherever they're parked.
-  const demandPoints = available.flatMap((j) => j.stops.map((s) => ({ lat: s.lat, lng: s.lng })));
+  // Memoized on `available` itself: this component re-renders on every live
+  // location tick (every few seconds), and a fresh array here on each of
+  // those renders defeated RunnerMap's own memoization downstream, causing
+  // the heatmap layer to flicker continuously instead of only updating when
+  // the job list actually changes.
+  const demandPoints = useMemo(
+    () => available.flatMap((j) => j.stops.map((s) => ({ lat: s.lat, lng: s.lng }))),
+    [available],
+  );
 
   async function accept() {
     if (!featured) return;
@@ -231,14 +239,16 @@ export default function RunnerHomeScreen() {
           {isOnline ? t("home.connected") : t("home.offline")}
         </Text>
         <Pressable onPress={handleRefresh} disabled={manualRefreshing} hitSlop={10} style={styles.refreshButton}>
-          {manualRefreshing ? (
-            <LoadingDots size={4} colors={[COLORS.amber, COLORS.amber, COLORS.amber]} />
-          ) : (
-            <Ionicons name="sync" size={20} color={COLORS.navy} />
-          )}
+          <Ionicons name="sync" size={20} color={COLORS.navy} />
         </Pressable>
         <ToggleSwitch value={isOnline} onValueChange={toggle} />
       </View>
+
+      {manualRefreshing && (
+        <View style={styles.refreshOverlay} pointerEvents="none">
+          <LoadingDots colors={[COLORS.amber, COLORS.amber, COLORS.amber]} />
+        </View>
+      )}
 
       {activeErrand ? (
         <ActiveJobView
@@ -358,6 +368,16 @@ const styles = StyleSheet.create({
   },
   title: { flex: 1, color: COLORS.navy, fontSize: 17, fontFamily: FONT.extrabold },
   refreshButton: { width: 20, height: 20, alignItems: "center", justifyContent: "center" },
+  refreshOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 10,
+  },
   switchTrack: {
     width: 46,
     height: 26,

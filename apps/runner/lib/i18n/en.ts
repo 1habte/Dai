@@ -148,6 +148,15 @@ export const en = {
     onlineToday: "Online Today",
     deliveriesCompleted: "Deliveries completed",
     earningsToday: "Earnings today",
+    rangeToday: "Today",
+    range7d: "7 Days",
+    range30d: "30 Days",
+    range6m: "6 Months",
+    rangeAll: "All Time",
+    dailyBreakdown: "Daily Breakdown",
+    deliveriesCount: "{{count}} deliveries",
+    emptyTitle: "No earnings yet",
+    emptySubtitle: "Completed deliveries in this period will show up here.",
   },
   accountSettings: {
     title: "Account Settings",
@@ -174,6 +183,13 @@ export const en = {
   connectionError: {
     title: "Couldn't connect",
     subtitle: "Our server may still be waking up — this can take a little while. Check your connection and try again.",
+  },
+  jobDetail: {
+    title: "Job Details",
+    loadErrorFallback: "Could not load this job",
+    notFound: "Job not found",
+    stopNotCompleted: "Not completed",
+    customerRating: "Customer Rating",
   },
 } as const;
 

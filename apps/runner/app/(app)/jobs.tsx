@@ -156,7 +156,11 @@ export default function JobsScreen() {
                 {history.map((item) => {
                   const dropoff = item.stops.find((s) => s.type === "dropoff") ?? item.stops[item.stops.length - 1];
                   return (
-                    <View key={item.id} style={styles.historyCard}>
+                    <Pressable
+                      key={item.id}
+                      style={styles.historyCard}
+                      onPress={() => router.push({ pathname: "/job-detail" as never, params: { id: item.id } })}
+                    >
                       <View style={styles.jobCardHeader}>
                         <Text style={[styles.jobType, { fontFamily: font("bold") }]}>
                           {TYPE_LABEL_KEY[item.type] ? t(TYPE_LABEL_KEY[item.type]) : item.type}
@@ -190,7 +194,7 @@ export default function JobsScreen() {
                         <Text style={styles.historyDate}>{new Date(item.createdAt).toLocaleDateString()}</Text>
                         <Text style={[styles.jobFee, { fontFamily: font("extrabold") }]}>{fee(item)} ETB</Text>
                       </View>
-                    </View>
+                    </Pressable>
                   );
                 })}
               </View>

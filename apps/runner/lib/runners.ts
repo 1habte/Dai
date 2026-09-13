@@ -47,3 +47,21 @@ export interface RunnerTodayStats {
 export function getMyTodayStats() {
   return apiGet<RunnerTodayStats>("/runners/me/stats/today");
 }
+
+export interface RunnerEarningsDay {
+  date: string;
+  earningsEtb: number;
+  deliveries: number;
+}
+
+export interface RunnerEarningsReport {
+  totalEarningsEtb: number;
+  deliveries: number;
+  byDay: RunnerEarningsDay[];
+}
+
+export function getMyEarningsReport(from: Date, to: Date) {
+  return apiGet<RunnerEarningsReport>(
+    `/runners/me/stats/report?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
+  );
+}

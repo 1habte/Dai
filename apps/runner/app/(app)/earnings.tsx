@@ -1,13 +1,54 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
 import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
-import { getMyTodayStats, type RunnerTodayStats } from "../../lib/runners";
+import {
+  getMyEarningsReport,
+  getMyTodayStats,
+  type RunnerEarningsDay,
+  type RunnerEarningsReport,
+  type RunnerTodayStats,
+} from "../../lib/runners";
 import { LoadingDots } from "../../components/LoadingDots";
+import { EmptyState } from "../../components/EmptyState";
 import { useAppFont } from "../../lib/useAppFont";
+
+type RangeKey = "today" | "7d" | "30d" | "6m" | "all";
+
+const RANGES: { key: RangeKey; labelKey: string }[] = [
+  { key: "today", labelKey: "earnings.rangeToday" },
+  { key: "7d", labelKey: "earnings.range7d" },
+  { key: "30d", labelKey: "earnings.range30d" },
+  { key: "6m", labelKey: "earnings.range6m" },
+  { key: "all", labelKey: "earnings.rangeAll" },
+];
+
+// A fixed, far-past floor rather than an actual "since account creation"
+// lookup — simplest way to express "everything" as a concrete date range
+// the same report endpoint can serve.
+const ALL_TIME_START = new Date("2020-01-01T00:00:00.000Z");
+
+function rangeStart(key: RangeKey): Date {
+  const now = new Date();
+  switch (key) {
+    case "7d":
+      return new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    case "30d":
+      return new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    case "6m": {
+      const d = new Date(now);
+      d.setMonth(d.getMonth() - 6);
+      return d;
+    }
+    case "all":
+      return ALL_TIME_START;
+    default:
+      return now;
+  }
+}
 
 function formatHours(hours: number) {
   const h = Math.floor(hours);
@@ -19,20 +60,33 @@ export default function EarningsScreen() {
   const { t } = useTranslation();
   const font = useAppFont();
   const insets = useSafeAreaInsets();
-  const [stats, setStats] = useState<RunnerTodayStats | null>(null);
+  const [range, setRange] = useState<RangeKey>("today");
+  const [todayStats, setTodayStats] = useState<RunnerTodayStats | null>(null);
+  const [report, setReport] = useState<RunnerEarningsReport | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const load = useCallback(() => {
+    setLoading(true);
+    if (range === "today") {
+      getMyTodayStats()
+        .then(setTodayStats)
+        .catch(() => setTodayStats(null))
+        .finally(() => setLoading(false));
+    } else {
+      getMyEarningsReport(rangeStart(range), new Date())
+        .then(setReport)
+        .catch(() => setReport(null))
+        .finally(() => setLoading(false));
+    }
+  }, [range]);
 
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
-      getMyTodayStats()
-        .then(setStats)
-        .catch(() => setStats(null))
-        .finally(() => setLoading(false));
-    }, []),
+      load();
+    }, [load]),
   );
 
-  const perHour = stats && stats.onlineHours > 0 ? stats.earningsEtb / stats.onlineHours : 0;
+  const perHour = todayStats && todayStats.onlineHours > 0 ? todayStats.earningsEtb / todayStats.onlineHours : 0;
 
   return (
     <View style={styles.container}>
@@ -44,14 +98,40 @@ export default function EarningsScreen() {
         <View style={{ width: 22 }} />
       </View>
 
+      <View style={styles.rangeRow}>
+        <FlatList
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          data={RANGES}
+          keyExtractor={(item) => item.key}
+          contentContainerStyle={styles.rangeList}
+          renderItem={({ item }) => (
+            <Pressable
+              style={[styles.rangeChip, range === item.key && styles.rangeChipActive]}
+              onPress={() => setRange(item.key)}
+            >
+              <Text
+                style={[
+                  styles.rangeChipText,
+                  { fontFamily: font(range === item.key ? "bold" : "semibold") },
+                  range === item.key && styles.rangeChipTextActive,
+                ]}
+              >
+                {t(item.labelKey)}
+              </Text>
+            </Pressable>
+          )}
+        />
+      </View>
+
       {loading ? (
         <View style={styles.centered}>
           <LoadingDots />
         </View>
-      ) : (
+      ) : range === "today" ? (
         <View style={styles.body}>
           <Text style={[styles.dayLabel, { fontFamily: font("semibold") }]}>{t("earnings.today")}</Text>
-          <Text style={styles.totalValue}>{stats ? Math.round(stats.earningsEtb).toLocaleString() : 0} ETB</Text>
+          <Text style={styles.totalValue}>{todayStats ? Math.round(todayStats.earningsEtb).toLocaleString() : 0} ETB</Text>
           <Text style={[styles.totalLabel, { fontFamily: font("semibold") }]}>{t("earnings.totalEarnings")}</Text>
 
           <View style={styles.statRow}>
@@ -66,7 +146,7 @@ export default function EarningsScreen() {
               <View style={styles.statIconWrap}>
                 <Ionicons name="time-outline" size={16} color={COLORS.amber} />
               </View>
-              <Text style={styles.statValue}>{formatHours(stats?.onlineHours ?? 0)}</Text>
+              <Text style={styles.statValue}>{formatHours(todayStats?.onlineHours ?? 0)}</Text>
               <Text style={[styles.statLabel, { fontFamily: font("semibold") }]}>{t("earnings.onlineToday")}</Text>
             </View>
           </View>
@@ -76,15 +156,58 @@ export default function EarningsScreen() {
               <Text style={[styles.breakdownLabel, { fontFamily: font("semibold") }]}>
                 {t("earnings.deliveriesCompleted")}
               </Text>
-              <Text style={styles.breakdownValue}>{stats?.deliveries ?? 0}</Text>
+              <Text style={styles.breakdownValue}>{todayStats?.deliveries ?? 0}</Text>
             </View>
             <View style={styles.divider} />
             <View style={styles.breakdownRow}>
               <Text style={[styles.breakdownLabel, { fontFamily: font("semibold") }]}>{t("earnings.earningsToday")}</Text>
-              <Text style={styles.breakdownValue}>{Math.round(stats?.earningsEtb ?? 0).toLocaleString()} ETB</Text>
+              <Text style={styles.breakdownValue}>{Math.round(todayStats?.earningsEtb ?? 0).toLocaleString()} ETB</Text>
             </View>
           </View>
         </View>
+      ) : (
+        <FlatList
+          data={report?.byDay.slice().reverse() ?? []}
+          keyExtractor={(item) => item.date}
+          contentContainerStyle={styles.body}
+          ListHeaderComponent={
+            <>
+              <Text style={styles.totalValue}>{Math.round(report?.totalEarningsEtb ?? 0).toLocaleString()} ETB</Text>
+              <Text style={[styles.totalLabel, { fontFamily: font("semibold") }]}>{t("earnings.totalEarnings")}</Text>
+              <View style={[styles.breakdownCard, styles.summaryCard]}>
+                <View style={styles.breakdownRow}>
+                  <Text style={[styles.breakdownLabel, { fontFamily: font("semibold") }]}>
+                    {t("earnings.deliveriesCompleted")}
+                  </Text>
+                  <Text style={styles.breakdownValue}>{report?.deliveries ?? 0}</Text>
+                </View>
+              </View>
+              {(report?.byDay.length ?? 0) > 0 && (
+                <Text style={[styles.dailyLabel, { fontFamily: font("bold") }]}>{t("earnings.dailyBreakdown")}</Text>
+              )}
+            </>
+          }
+          ListEmptyComponent={
+            <EmptyState
+              icon="cash-outline"
+              title={t("earnings.emptyTitle")}
+              subtitle={t("earnings.emptySubtitle")}
+            />
+          }
+          renderItem={({ item }: { item: RunnerEarningsDay }) => (
+            <View style={styles.dayRow}>
+              <Text style={[styles.dayRowDate, { fontFamily: font("semibold") }]}>
+                {new Date(item.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+              </Text>
+              <Text style={styles.dayRowDeliveries}>
+                {t("earnings.deliveriesCount", { count: item.deliveries })}
+              </Text>
+              <Text style={[styles.dayRowValue, { fontFamily: font("extrabold") }]}>
+                {Math.round(item.earningsEtb).toLocaleString()} ETB
+              </Text>
+            </View>
+          )}
+        />
       )}
     </View>
   );
@@ -104,6 +227,19 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
   },
   headerTitle: { color: COLORS.navy, fontSize: 16, fontFamily: FONT.bold },
+  rangeRow: { backgroundColor: COLORS.white, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  rangeList: { paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
+  rangeChip: {
+    borderRadius: RADIUS.pill,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  rangeChipActive: { backgroundColor: COLORS.navy, borderColor: COLORS.navy },
+  rangeChipText: { color: COLORS.slate, fontSize: 12.5 },
+  rangeChipTextActive: { color: COLORS.white },
   body: { padding: 20 },
   dayLabel: { color: COLORS.slate, fontSize: 12.5, fontFamily: FONT.semibold, marginBottom: 6 },
   totalValue: { color: COLORS.navy, fontSize: 36, fontFamily: FONT.extrabold },
@@ -134,8 +270,30 @@ const styles = StyleSheet.create({
     padding: 4,
     ...SHADOW.heavy,
   },
+  summaryCard: { marginBottom: 20 },
   breakdownRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 14 },
   breakdownLabel: { color: COLORS.slate, fontSize: 13.5, fontFamily: FONT.semibold },
   breakdownValue: { color: COLORS.navy, fontSize: 14, fontFamily: FONT.extrabold },
   divider: { height: 1, backgroundColor: COLORS.border, marginHorizontal: 14 },
+  dailyLabel: {
+    color: COLORS.slate,
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 10,
+  },
+  dayRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.md,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    marginBottom: 8,
+    ...SHADOW.card,
+  },
+  dayRowDate: { color: COLORS.navy, fontSize: 13, width: 64 },
+  dayRowDeliveries: { flex: 1, color: COLORS.slate, fontSize: 11.5 },
+  dayRowValue: { color: COLORS.amber, fontSize: 13.5 },
 });

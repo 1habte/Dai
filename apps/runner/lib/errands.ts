@@ -70,9 +70,17 @@ export interface ChatMessageRecord {
   readAt: string | null;
 }
 
+export interface ReceiptRecord {
+  photoUrl: string;
+  declaredAmountEtb: string;
+  approvedByCustomer: boolean;
+}
+
 export interface ActiveErrand extends AvailableErrand {
   customer: { fullName: string | null; phone: string; photoUrl: string | null };
   chatMessages: ChatMessageRecord[];
+  receipt?: ReceiptRecord | null;
+  customerRating?: number | null;
 }
 
 export function listAvailableErrands() {

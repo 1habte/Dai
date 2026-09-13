@@ -28,6 +28,15 @@ export class RunnersController {
     return this.runnersService.getTodayStats(user.id);
   }
 
+  @Get("me/stats/report")
+  earningsReport(
+    @CurrentUser() user: SupabaseUser,
+    @Query("from") from: string,
+    @Query("to") to: string,
+  ) {
+    return this.runnersService.getEarningsReport(user.id, new Date(from), new Date(to));
+  }
+
   @Patch("me/vehicle")
   updateVehicle(@CurrentUser() user: SupabaseUser, @Body("vehicleType") vehicleType: VehicleType) {
     return this.runnersService.updateVehicleType(user.id, vehicleType);

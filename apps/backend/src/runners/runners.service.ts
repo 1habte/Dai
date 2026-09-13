@@ -170,4 +170,39 @@ export class RunnersService {
 
     return { earningsEtb, deliveries, onlineHours: onlineMs / (60 * 60 * 1000) };
   }
+
+  /**
+   * The runner app's own earnings report — same RunnerPayout source as
+   * getTodayStats, but over an arbitrary [from, to] range instead of a
+   * fixed "today," with a day-by-day breakdown for charting. Grouped in JS
+   * rather than a DB-level date-truncation groupBy, since that's not
+   * portable across the sqlite (dev) / postgres (prod) split this project
+   * already juggles elsewhere.
+   */
+  async getEarningsReport(userId: string, from: Date, to: Date) {
+    const profile = await this.prisma.runnerProfile.findUnique({ where: { userId } });
+    if (!profile) throw new NotFoundException("No runner profile — apply first");
+
+    const payouts = await this.prisma.runnerPayout.findMany({
+      where: { runnerId: profile.id, createdAt: { gte: from, lte: to } },
+      select: { amountEtb: true, createdAt: true },
+      orderBy: { createdAt: "asc" },
+    });
+
+    const byDayMap = new Map<string, { earningsEtb: number; deliveries: number }>();
+    for (const p of payouts) {
+      const day = p.createdAt.toISOString().slice(0, 10);
+      const entry = byDayMap.get(day) ?? { earningsEtb: 0, deliveries: 0 };
+      entry.earningsEtb += Number(p.amountEtb);
+      entry.deliveries += 1;
+      byDayMap.set(day, entry);
+    }
+    const byDay = Array.from(byDayMap.entries())
+      .map(([date, stats]) => ({ date, ...stats }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    const totalEarningsEtb = payouts.reduce((sum, p) => sum + Number(p.amountEtb), 0);
+
+    return { totalEarningsEtb, deliveries: payouts.length, byDay };
+  }
 }
