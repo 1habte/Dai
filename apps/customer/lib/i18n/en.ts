@@ -56,6 +56,9 @@ export const en = {
     orders: "Orders",
     profile: "Profile",
   },
+  language: {
+    title: "Language",
+  },
   orders: {
     title: "Orders",
     noOrdersYet: "No orders yet",

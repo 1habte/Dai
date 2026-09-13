@@ -83,6 +83,12 @@ export function getMyActiveErrand() {
   return apiGet<ActiveErrand | null>("/errands/mine/active");
 }
 
+// Every non-active errand this runner has ever been assigned — the Jobs
+// screen's history list, newest first.
+export function listMyJobHistory() {
+  return apiGet<AvailableErrand[]>("/errands/mine/history");
+}
+
 export function getErrand(id: string) {
   return apiGet<ActiveErrand>(`/errands/${id}`);
 }

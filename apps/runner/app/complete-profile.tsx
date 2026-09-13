@@ -10,12 +10,16 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useTranslation } from "react-i18next";
 import { apiPatch } from "../lib/api";
 import { useSession } from "../context/session";
 import { LoadingDots } from "../components/LoadingDots";
 import { friendlyErrorMessage } from "../lib/errorMessage";
+import { useAppFont } from "../lib/useAppFont";
 
 export default function CompleteProfileScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const { refreshProfile } = useSession();
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
@@ -41,7 +45,7 @@ export default function CompleteProfileScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <Image source={require("../assets/dai_mark_red_on_dark.png")} style={styles.mark} resizeMode="contain" />
-      <Text style={styles.title}>Who should we call you?</Text>
+      <Text style={[styles.title, { fontFamily: font("bold") }]}>{t("completeProfile.title")}</Text>
 
       <TextInput
         style={styles.input}
@@ -62,7 +66,7 @@ export default function CompleteProfileScreen() {
         {loading ? (
           <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
         ) : (
-          <Text style={styles.buttonText}>Continue</Text>
+          <Text style={[styles.buttonText, { fontFamily: font("bold") }]}>{t("completeProfile.continue")}</Text>
         )}
       </Pressable>
     </KeyboardAvoidingView>

@@ -82,11 +82,25 @@ function VoiceBubble({
   const totalSeconds = status.duration || durationMs / 1000;
   const progress = totalSeconds ? Math.min(1, status.currentTime / totalSeconds) : 0;
 
+  async function togglePlayback() {
+    if (status.playing) {
+      player.pause();
+      return;
+    }
+    // Once playback reaches the end, the player's position sticks at the
+    // end — calling play() again is a no-op until it's explicitly seeked
+    // back to the start, or a second tap never resumes anything.
+    if (status.didJustFinish || (totalSeconds > 0 && status.currentTime >= totalSeconds - 0.05)) {
+      await player.seekTo(0);
+    }
+    player.play();
+  }
+
   return (
     <Pressable
       style={styles.voiceRow}
       disabled={!uri}
-      onPress={() => (status.playing ? player.pause() : player.play())}
+      onPress={togglePlayback}
     >
       <View style={[styles.voicePlayBtn, mine && styles.voicePlayBtnMine]}>
         <Ionicons name={status.playing ? "pause" : "play"} size={13} color={mine ? COLORS.white : COLORS.navy} />

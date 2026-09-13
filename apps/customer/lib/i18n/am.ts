@@ -55,6 +55,9 @@ export const am: TranslationKeys = {
     orders: "ትዕዛዞች",
     profile: "መገለጫ",
   },
+  language: {
+    title: "ቋንቋ",
+  },
   orders: {
     title: "ትዕዛዞች",
     noOrdersYet: "እስካሁን ትዕዛዞች የሉም",

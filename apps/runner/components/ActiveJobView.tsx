@@ -4,6 +4,7 @@ import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, 
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
+import { useTranslation } from "react-i18next";
 import {
   isFindPillar,
   markStopComplete,
@@ -16,37 +17,38 @@ import { LoadingDots } from "./LoadingDots";
 import { RunnerMap } from "./RunnerMap";
 import { useRunnerProfile } from "../context/runnerProfile";
 import { friendlyErrorMessage } from "../lib/errorMessage";
+import { useAppFont } from "../lib/useAppFont";
 
 const ACTIVE_MAP_HEIGHT = 280;
 
-export const TYPE_LABELS: Record<string, string> = {
-  custom_procurement: "Find & Buy",
-  forgotten_essentials: "Forgotten Item",
-  parcel_transport: "Parcel",
-  document_service: "Print / Copy",
-  queue_holding: "Queue Holding",
-  service_dropoff: "Service Drop-off",
-  multi_stop: "Multi-Stop",
-  business_order: "Shop Order",
+export const TYPE_LABEL_KEY: Record<string, string> = {
+  custom_procurement: "errandTypes.customProcurement",
+  forgotten_essentials: "errandTypes.forgottenEssentials",
+  parcel_transport: "errandTypes.parcelTransport",
+  document_service: "errandTypes.documentService",
+  queue_holding: "errandTypes.queueHolding",
+  service_dropoff: "errandTypes.serviceDropoff",
+  multi_stop: "errandTypes.multiStop",
+  business_order: "errandTypes.businessOrder",
 };
 
-const STATUS_LABELS: Record<ErrandStatus, string> = {
-  requested: "Requested",
-  escrow_held: "Payment Held",
-  runner_assigned: "Accepted",
-  sourcing: "Sourcing",
-  awaiting_customer_approval: "Awaiting Approval",
-  purchased: "Purchased",
-  en_route: "On The Way",
-  delivered: "Delivered",
-  completed: "Completed",
-  cancelled: "Cancelled",
-  disputed: "Disputed",
+export const STATUS_LABEL_KEY: Record<ErrandStatus, string> = {
+  requested: "jobStatus.requested",
+  escrow_held: "jobStatus.escrowHeld",
+  runner_assigned: "jobStatus.accepted",
+  sourcing: "jobStatus.sourcing",
+  awaiting_customer_approval: "jobStatus.awaitingApproval",
+  purchased: "jobStatus.purchased",
+  en_route: "jobStatus.enRoute",
+  delivered: "jobStatus.delivered",
+  completed: "jobStatus.completed",
+  cancelled: "jobStatus.cancelled",
+  disputed: "jobStatus.disputed",
 };
 
 interface NextOption {
   status: ErrandStatus;
-  label: string;
+  labelKey: string;
   icon: keyof typeof Ionicons.glyphMap;
 }
 
@@ -61,9 +63,9 @@ function nextOptionsFor(errand: ActiveErrand): NextOption[] {
   if (!isFindPillar(errand.type)) return [];
   switch (errand.status) {
     case "runner_assigned":
-      return [{ status: "sourcing", label: "Start Sourcing", icon: "search-outline" }];
+      return [{ status: "sourcing", labelKey: "activeJob.startSourcing", icon: "search-outline" }];
     case "sourcing":
-      return [{ status: "en_route", label: "Heading Back With the Item", icon: "navigate-outline" }];
+      return [{ status: "en_route", labelKey: "activeJob.headingBack", icon: "navigate-outline" }];
     default:
       return [];
   }
@@ -73,12 +75,18 @@ function nextOptionsFor(errand: ActiveErrand): NextOption[] {
 // on its own. This gives each one the label a runner actually needs: which
 // one is the pickup, and which numbered drop-off it is when there's more
 // than one (skips the number entirely when there's only one of a kind).
-function stopKindLabel(stops: ActiveErrand["stops"], stop: ActiveErrand["stops"][number]) {
-  const base = stop.type === "pickup" ? "Pickup" : stop.type === "dropoff" ? "Drop-off" : "Service Location";
+function stopKindLabelKey(stop: ActiveErrand["stops"][number]) {
+  return stop.type === "pickup"
+    ? "activeJob.pickup"
+    : stop.type === "dropoff"
+      ? "activeJob.dropoff"
+      : "activeJob.serviceLocation";
+}
+
+function stopKindIndex(stops: ActiveErrand["stops"], stop: ActiveErrand["stops"][number]): number | null {
   const sameType = stops.filter((s) => s.type === stop.type);
-  if (sameType.length <= 1) return base;
-  const idx = sameType.findIndex((s) => s.id === stop.id) + 1;
-  return `${base} ${idx}`;
+  if (sameType.length <= 1) return null;
+  return sameType.findIndex((s) => s.id === stop.id) + 1;
 }
 
 // Opens the device's own maps app for turn-by-turn directions — the
@@ -102,6 +110,8 @@ export function ActiveJobView({
   error: string | null;
   onFinish: () => void;
 }) {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const { myLocation } = useRunnerProfile();
   const insets = useSafeAreaInsets();
   // The specific status being applied, not just a boolean — with two
@@ -125,7 +135,7 @@ export function ActiveJobView({
     try {
       onChange(await updateErrandStatus(errand.id, status));
     } catch (err) {
-      onError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not update status"));
+      onError(friendlyErrorMessage(err instanceof Error ? err.message : t("activeJob.updateStatusErrorFallback")));
     } finally {
       setAdvancingStatus(null);
     }
@@ -144,12 +154,14 @@ export function ActiveJobView({
       >
       <View style={styles.activeCard}>
         <View style={styles.activeCardTop}>
-          <Text style={styles.jobType}>{TYPE_LABELS[errand.type] ?? errand.type}</Text>
+          <Text style={[styles.jobType, { fontFamily: font("bold") }]}>
+            {TYPE_LABEL_KEY[errand.type] ? t(TYPE_LABEL_KEY[errand.type]) : errand.type}
+          </Text>
           <View style={[styles.statusBadge, errand.status === "runner_assigned" && styles.statusBadgeAccepted]}>
             <Text
               style={[styles.statusBadgeText, errand.status === "runner_assigned" && styles.statusBadgeTextAccepted]}
             >
-              {STATUS_LABELS[errand.status]}
+              {t(STATUS_LABEL_KEY[errand.status])}
             </Text>
           </View>
         </View>
@@ -166,10 +178,10 @@ export function ActiveJobView({
             </View>
           )}
           <View style={styles.customerTextCol}>
-            <Text style={styles.customerName} numberOfLines={1}>
+            <Text style={[styles.customerName, { fontFamily: font("extrabold") }]} numberOfLines={1}>
               {errand.customer.fullName ?? errand.customer.phone}
             </Text>
-            <Text style={styles.customerSubtext}>Customer</Text>
+            <Text style={[styles.customerSubtext, { fontFamily: font("regular") }]}>{t("activeJob.customer")}</Text>
           </View>
           <View style={styles.contactButtons}>
             <Pressable
@@ -188,12 +200,13 @@ export function ActiveJobView({
         </View>
       </View>
 
-      <Text style={styles.sectionLabel}>Stops</Text>
+      <Text style={[styles.sectionLabel, { fontFamily: font("bold") }]}>{t("activeJob.stops")}</Text>
       {sortedStops.map((stop) => (
         <StopCard
           key={stop.id}
           stop={stop}
-          kindLabel={stopKindLabel(sortedStops, stop)}
+          kindLabelKey={stopKindLabelKey(stop)}
+          kindIndex={stopKindIndex(sortedStops, stop)}
           errandId={errand.id}
           isNext={stop.id === nextStop?.id}
           onVerified={onChange}
@@ -216,7 +229,7 @@ export function ActiveJobView({
               ) : (
                 <>
                   <Ionicons name={opt.icon} size={16} color={COLORS.white} />
-                  <Text style={styles.advanceButtonText}>{opt.label}</Text>
+                  <Text style={[styles.advanceButtonText, { fontFamily: font("bold") }]}>{t(opt.labelKey)}</Text>
                 </>
               )}
             </Pressable>
@@ -227,7 +240,7 @@ export function ActiveJobView({
       {(errand.status === "delivered" || errand.status === "completed") && (
         <Pressable style={styles.finishButton} onPress={onFinish}>
           <Ionicons name="checkmark-circle" size={20} color={COLORS.white} />
-          <Text style={styles.finishButtonText}>Finish</Text>
+          <Text style={[styles.finishButtonText, { fontFamily: font("extrabold") }]}>{t("activeJob.finish")}</Text>
         </Pressable>
       )}
       </ScrollView>
@@ -237,17 +250,21 @@ export function ActiveJobView({
 
 function StopCard({
   stop,
-  kindLabel,
+  kindLabelKey,
+  kindIndex,
   errandId,
   isNext,
   onVerified,
 }: {
   stop: ActiveErrand["stops"][number];
-  kindLabel: string;
+  kindLabelKey: string;
+  kindIndex: number | null;
   errandId: string;
   isNext: boolean;
   onVerified: (e: ActiveErrand) => void;
 }) {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -260,7 +277,7 @@ function StopCard({
     try {
       onVerified(await verifyHandoff(errandId, stop.id, code.trim()));
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Incorrect code"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("activeJob.incorrectCode")));
     } finally {
       setBusy(false);
     }
@@ -272,11 +289,13 @@ function StopCard({
     try {
       onVerified(await markStopComplete(errandId, stop.id));
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not confirm this stop"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("activeJob.confirmErrorFallback")));
     } finally {
       setBusy(false);
     }
   }
+
+  const kindLabel = kindIndex != null ? `${t(kindLabelKey)} ${kindIndex}` : t(kindLabelKey);
 
   return (
     <View style={[styles.stopCard, isNext && styles.stopCardNext]}>
@@ -292,15 +311,15 @@ function StopCard({
       <View style={styles.stopTextCol}>
         <View style={styles.stopLabelRow}>
           <View style={styles.stopLabelTextCol}>
-            <Text style={styles.stopKindLabel}>{kindLabel}</Text>
-            <Text style={styles.stopLabel} numberOfLines={2}>
-              {stop.label ?? "Location"}
+            <Text style={[styles.stopKindLabel, { fontFamily: font("extrabold") }]}>{kindLabel}</Text>
+            <Text style={[styles.stopLabel, { fontFamily: font("semibold") }]} numberOfLines={2}>
+              {stop.label ?? t("activeJob.location")}
             </Text>
           </View>
           {!done && (
             <Pressable style={styles.navigateButton} onPress={() => navigateTo(stop.lat, stop.lng)} hitSlop={6}>
               <Ionicons name="navigate" size={13} color={COLORS.amber} />
-              <Text style={styles.navigateButtonText}>Navigate</Text>
+              <Text style={[styles.navigateButtonText, { fontFamily: font("bold") }]}>{t("activeJob.navigate")}</Text>
             </Pressable>
           )}
         </View>
@@ -308,13 +327,13 @@ function StopCard({
         {done ? (
           <View style={styles.stopDoneRow}>
             <Ionicons name="checkmark-circle" size={14} color={COLORS.green} />
-            <Text style={styles.stopDoneText}>Confirmed</Text>
+            <Text style={[styles.stopDoneText, { fontFamily: font("semibold") }]}>{t("activeJob.confirmed")}</Text>
           </View>
         ) : needsCode ? (
           <View style={styles.codeRow}>
             <TextInput
               style={styles.codeInput}
-              placeholder="6-digit code"
+              placeholder={t("activeJob.codePlaceholder")}
               placeholderTextColor="#9AA6B2"
               keyboardType="number-pad"
               maxLength={6}
@@ -326,7 +345,11 @@ function StopCard({
               onPress={verify}
               disabled={code.length < 6 || busy}
             >
-              {busy ? <LoadingDots size={5} colors={[COLORS.white, COLORS.white, COLORS.white]} /> : <Text style={styles.codeButtonText}>Verify</Text>}
+              {busy ? (
+                <LoadingDots size={5} colors={[COLORS.white, COLORS.white, COLORS.white]} />
+              ) : (
+                <Text style={[styles.codeButtonText, { fontFamily: font("bold") }]}>{t("activeJob.verify")}</Text>
+              )}
             </Pressable>
           </View>
         ) : (
@@ -336,8 +359,8 @@ function StopCard({
             ) : (
               <>
                 <Ionicons name="checkmark-circle-outline" size={15} color={COLORS.navy} />
-                <Text style={styles.confirmButtonText}>
-                  {stop.type === "pickup" ? "Confirm Pickup" : "Confirm Arrival"}
+                <Text style={[styles.confirmButtonText, { fontFamily: font("bold") }]}>
+                  {stop.type === "pickup" ? t("activeJob.confirmPickup") : t("activeJob.confirmArrival")}
                 </Text>
               </>
             )}

@@ -10,6 +10,7 @@ import { useSession } from "../../context/session";
 import { useLanguage } from "../../context/language";
 import { useRunnerProfile } from "../../context/runnerProfile";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import { LanguagePickerModal } from "../../components/LanguagePickerModal";
 import { LoadingDots } from "../../components/LoadingDots";
 import { updateVehicleType, type VehicleType } from "../../lib/runners";
 import { uploadProfilePhoto } from "../../lib/profile";
@@ -37,9 +38,10 @@ export default function RunnerProfileScreen() {
   const font = useAppFont();
   const insets = useSafeAreaInsets();
   const { profile, refreshProfile, signOut } = useSession();
-  const { language, setLanguage } = useLanguage();
+  const { language } = useLanguage();
   const { runner, refresh } = useRunnerProfile();
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState(false);
   const [savingVehicle, setSavingVehicle] = useState<VehicleType | null>(null);
   const [vehicleError, setVehicleError] = useState<string | null>(null);
@@ -198,7 +200,7 @@ export default function RunnerProfileScreen() {
 
           <Pressable
             style={styles.menuItem}
-            onPress={() => setLanguage(language === "en" ? "am" : "en")}
+            onPress={() => setLanguagePickerVisible(true)}
           >
             <View style={styles.menuIconWrap}>
               <Ionicons name="language-outline" size={18} color={COLORS.amber} />
@@ -234,6 +236,8 @@ export default function RunnerProfileScreen() {
         }}
         onCancel={() => setConfirmingSignOut(false)}
       />
+
+      <LanguagePickerModal visible={languagePickerVisible} onClose={() => setLanguagePickerVisible(false)} />
 
       <Modal visible={editingVehicle} transparent animationType="fade" onRequestClose={() => setEditingVehicle(false)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setEditingVehicle(false)}>

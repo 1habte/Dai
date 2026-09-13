@@ -2,13 +2,17 @@ import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { LoadingDots } from "./LoadingDots";
+import { useAppFont } from "../lib/useAppFont";
 
 // Shown when we have a real, signed-in session but couldn't confirm the
 // profile behind it after retrying — deliberately never falls through to
 // complete-profile in this state, since that would be guessing "no name"
 // when the honest answer is "we don't know yet."
 export function ConnectionErrorScreen({ onRetry }: { onRetry: () => Promise<void> }) {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const [retrying, setRetrying] = useState(false);
 
   async function retry() {
@@ -22,14 +26,13 @@ export function ConnectionErrorScreen({ onRetry }: { onRetry: () => Promise<void
       <View style={styles.iconWrap}>
         <Ionicons name="cloud-offline-outline" size={32} color={COLORS.amber} />
       </View>
-      <Text style={styles.title}>Couldn't connect</Text>
-      <Text style={styles.subtitle}>
-        Our server may still be waking up — this can take a little while. Check your connection
-        and try again.
-      </Text>
+      <Text style={[styles.title, { fontFamily: font("extrabold") }]}>{t("connectionError.title")}</Text>
+      <Text style={[styles.subtitle, { fontFamily: font("regular") }]}>{t("connectionError.subtitle")}</Text>
       <Pressable style={styles.button} onPress={retry} disabled={retrying}>
-        {retrying ? <LoadingDots colors={[COLORS.navy, COLORS.navy, COLORS.navy]} /> : (
-          <Text style={styles.buttonText}>Try Again</Text>
+        {retrying ? (
+          <LoadingDots colors={[COLORS.navy, COLORS.navy, COLORS.navy]} />
+        ) : (
+          <Text style={[styles.buttonText, { fontFamily: font("bold") }]}>{t("common.retry")}</Text>
         )}
       </Pressable>
     </View>

@@ -1,5 +1,5 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Line, Rect } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppFont } from "../lib/useAppFont";
 import { useLanguage } from "../context/language";
+import { LanguagePickerModal } from "../components/LanguagePickerModal";
 
 const FEATURES: { icon: keyof typeof Ionicons.glyphMap; labelKey: string }[] = [
   { icon: "flash-outline", labelKey: "welcome.featureFastDelivery" },
@@ -76,7 +77,8 @@ export default function WelcomeScreen() {
   const { t } = useTranslation();
   const font = useAppFont();
   const insets = useSafeAreaInsets();
-  const { language, setLanguage } = useLanguage();
+  const { language } = useLanguage();
+  const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
   const fade = useRef(new Animated.Value(0)).current;
   const rise = useRef(new Animated.Value(16)).current;
 
@@ -93,7 +95,7 @@ export default function WelcomeScreen() {
 
       <Pressable
         style={[styles.languageSwitcher, { top: 16 + insets.top }]}
-        onPress={() => setLanguage(language === "en" ? "am" : "en")}
+        onPress={() => setLanguagePickerVisible(true)}
         hitSlop={8}
       >
         <Ionicons name="language" size={15} color={COLORS.navy} />
@@ -109,6 +111,8 @@ export default function WelcomeScreen() {
           {language === "en" ? "አማርኛ" : "English"}
         </Text>
       </Pressable>
+
+      <LanguagePickerModal visible={languagePickerVisible} onClose={() => setLanguagePickerVisible(false)} />
 
       <Animated.View
         style={[styles.content, { opacity: fade, transform: [{ translateY: rise }] }]}

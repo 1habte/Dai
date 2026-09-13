@@ -1,4 +1,5 @@
 import { COLORS, FONT } from "../lib/theme";
+import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -6,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppFont } from "../lib/useAppFont";
 import { useLanguage } from "../context/language";
+import { LanguagePickerModal } from "../components/LanguagePickerModal";
 
 const FEATURES: { icon: keyof typeof Ionicons.glyphMap; labelKey: string }[] = [
   { icon: "cash-outline", labelKey: "welcome.featureEarn" },
@@ -17,13 +19,14 @@ export default function WelcomeScreen() {
   const { t } = useTranslation();
   const font = useAppFont();
   const insets = useSafeAreaInsets();
-  const { language, setLanguage } = useLanguage();
+  const { language } = useLanguage();
+  const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
 
   return (
     <View style={styles.container}>
       <Pressable
         style={[styles.languageSwitcher, { top: 16 + insets.top }]}
-        onPress={() => setLanguage(language === "en" ? "am" : "en")}
+        onPress={() => setLanguagePickerVisible(true)}
         hitSlop={8}
       >
         <Ionicons name="language" size={15} color={COLORS.navy} />
@@ -36,6 +39,8 @@ export default function WelcomeScreen() {
           {language === "en" ? "አማርኛ" : "English"}
         </Text>
       </Pressable>
+
+      <LanguagePickerModal visible={languagePickerVisible} onClose={() => setLanguagePickerVisible(false)} />
 
       <View style={styles.content}>
         <View style={styles.lockup}>

@@ -4,15 +4,19 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
 import { supabase } from "../../lib/supabase";
 import { useSession } from "../../context/session";
 import { LoadingDots } from "../../components/LoadingDots";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
+import { useAppFont } from "../../lib/useAppFont";
 
 const COUNTRY_CODE = "+251";
 const LOCAL_NUMBER_LENGTH = 9;
 
 export default function ChangePhoneScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const insets = useSafeAreaInsets();
   const { refreshProfile } = useSession();
   const [step, setStep] = useState<"phone" | "code">("phone");
@@ -65,14 +69,14 @@ export default function ChangePhoneScreen() {
         <Pressable onPress={() => router.back()} hitSlop={10}>
           <Ionicons name="chevron-back" size={22} color={COLORS.navy} />
         </Pressable>
-        <Text style={styles.headerTitle}>Change Phone Number</Text>
+        <Text style={[styles.headerTitle, { fontFamily: font("bold") }]}>{t("changePhone.title")}</Text>
         <View style={{ width: 22 }} />
       </View>
 
       <View style={styles.body}>
         {step === "phone" ? (
           <>
-            <Text style={styles.label}>New phone number</Text>
+            <Text style={[styles.label, { fontFamily: font("semibold") }]}>{t("changePhone.newPhoneLabel")}</Text>
             <View style={styles.inputRow}>
               <Text style={styles.prefix}>{COUNTRY_CODE}</Text>
               <View style={styles.prefixDivider} />
@@ -80,7 +84,7 @@ export default function ChangePhoneScreen() {
                 style={styles.inputFlex}
                 keyboardType="phone-pad"
                 value={localNumber}
-                onChangeText={(t) => setLocalNumber(t.replace(/\D/g, "").slice(0, LOCAL_NUMBER_LENGTH))}
+                onChangeText={(v) => setLocalNumber(v.replace(/\D/g, "").slice(0, LOCAL_NUMBER_LENGTH))}
                 maxLength={LOCAL_NUMBER_LENGTH}
               />
             </View>
@@ -93,13 +97,15 @@ export default function ChangePhoneScreen() {
               {loading ? (
                 <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
               ) : (
-                <Text style={styles.buttonText}>Send Code</Text>
+                <Text style={[styles.buttonText, { fontFamily: font("bold") }]}>{t("changePhone.sendCode")}</Text>
               )}
             </Pressable>
           </>
         ) : (
           <>
-            <Text style={styles.label}>Enter the code sent to {phone}</Text>
+            <Text style={[styles.label, { fontFamily: font("semibold") }]}>
+              {t("changePhone.enterCodeSentTo", { phone })}
+            </Text>
             <TextInput
               style={styles.codeInput}
               keyboardType="number-pad"
@@ -116,7 +122,7 @@ export default function ChangePhoneScreen() {
               {loading ? (
                 <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
               ) : (
-                <Text style={styles.buttonText}>Verify</Text>
+                <Text style={[styles.buttonText, { fontFamily: font("bold") }]}>{t("changePhone.verify")}</Text>
               )}
             </Pressable>
           </>

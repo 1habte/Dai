@@ -4,12 +4,16 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
 import { apiPatch } from "../../lib/api";
 import { useSession } from "../../context/session";
 import { LoadingDots } from "../../components/LoadingDots";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
+import { useAppFont } from "../../lib/useAppFont";
 
 export default function ChangeNameScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const insets = useSafeAreaInsets();
   const { profile, refreshProfile } = useSession();
   const [name, setName] = useState(profile?.fullName ?? "");
@@ -26,7 +30,7 @@ export default function ChangeNameScreen() {
       await refreshProfile();
       router.back();
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not save your name"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("changeName.errorFallback")));
     } finally {
       setLoading(false);
     }
@@ -38,12 +42,12 @@ export default function ChangeNameScreen() {
         <Pressable onPress={() => router.back()} hitSlop={10}>
           <Ionicons name="chevron-back" size={22} color={COLORS.navy} />
         </Pressable>
-        <Text style={styles.headerTitle}>Change Name</Text>
+        <Text style={[styles.headerTitle, { fontFamily: font("bold") }]}>{t("changeName.title")}</Text>
         <View style={{ width: 22 }} />
       </View>
 
       <View style={styles.body}>
-        <Text style={styles.label}>Full name</Text>
+        <Text style={[styles.label, { fontFamily: font("semibold") }]}>{t("changeName.label")}</Text>
         <TextInput
           style={styles.input}
           value={name}
@@ -58,7 +62,11 @@ export default function ChangeNameScreen() {
           onPress={save}
           disabled={loading || name.trim().length < 2}
         >
-          {loading ? <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} /> : <Text style={styles.buttonText}>Save</Text>}
+          {loading ? (
+            <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
+          ) : (
+            <Text style={[styles.buttonText, { fontFamily: font("bold") }]}>{t("changeName.save")}</Text>
+          )}
         </Pressable>
       </View>
     </View>

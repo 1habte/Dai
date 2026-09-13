@@ -26,10 +26,12 @@ import {
   useAudioRecorderState,
 } from "expo-audio";
 import { SOCKET_EVENTS, type ChatMessage, type ChatReadUpdate } from "@runnr/types";
+import { useTranslation } from "react-i18next";
 import { getErrand, uploadChatMedia } from "../../lib/errands";
 import { getSocket } from "../../lib/socket";
 import { LoadingDots } from "../../components/LoadingDots";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
+import { useAppFont } from "../../lib/useAppFont";
 
 interface Message {
   id: string;
@@ -79,11 +81,25 @@ function VoiceBubble({
   const totalSeconds = status.duration || durationMs / 1000;
   const progress = totalSeconds ? Math.min(1, status.currentTime / totalSeconds) : 0;
 
+  async function togglePlayback() {
+    if (status.playing) {
+      player.pause();
+      return;
+    }
+    // Once playback reaches the end, the player's position sticks at the
+    // end — calling play() again is a no-op until it's explicitly seeked
+    // back to the start, or a second tap never resumes anything.
+    if (status.didJustFinish || (totalSeconds > 0 && status.currentTime >= totalSeconds - 0.05)) {
+      await player.seekTo(0);
+    }
+    player.play();
+  }
+
   return (
     <Pressable
       style={styles.voiceRow}
       disabled={!uri}
-      onPress={() => (status.playing ? player.pause() : player.play())}
+      onPress={togglePlayback}
     >
       <View style={[styles.voicePlayBtn, mine && styles.voicePlayBtnMine]}>
         <Ionicons name={status.playing ? "pause" : "play"} size={13} color={mine ? COLORS.white : COLORS.navy} />
@@ -99,6 +115,8 @@ function VoiceBubble({
 }
 
 export default function RunnerChatScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [customerName, setCustomerName] = useState<string | null>(null);
@@ -135,7 +153,7 @@ export default function RunnerChatScreen() {
           })),
       );
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not load this chat"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("chat.loadErrorFallback")));
     } finally {
       setLoading(false);
     }
@@ -276,7 +294,7 @@ export default function RunnerChatScreen() {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        setError("Allow photo access in Settings to send images.");
+        setError(t("chat.photoPermissionError"));
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 });
@@ -304,7 +322,7 @@ export default function RunnerChatScreen() {
         "image",
       );
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not pick an image"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("chat.pickImageErrorFallback")));
     }
   }
 
@@ -312,14 +330,14 @@ export default function RunnerChatScreen() {
     try {
       const status = await requestRecordingPermissionsAsync();
       if (!status.granted) {
-        setError("Allow microphone access in Settings to send voice messages.");
+        setError(t("chat.microphonePermissionError"));
         return;
       }
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
       await recorder.prepareToRecordAsync();
       recorder.record();
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not start recording"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("chat.startRecordingErrorFallback")));
     }
   }
 
@@ -347,7 +365,7 @@ export default function RunnerChatScreen() {
       ]);
       await sendAttachment(tempId, () => uploadChatMedia(id, uri, "audio/m4a"), "voice", durationMs);
     } catch (err) {
-      setError(friendlyErrorMessage(err instanceof Error ? err.message : "Could not send this recording"));
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("chat.sendRecordingErrorFallback")));
     }
   }
 
@@ -379,15 +397,13 @@ export default function RunnerChatScreen() {
       {loading ? (
         <View style={styles.centered}>
           <LoadingDots />
-          {showColdStartHint && (
-            <Text style={styles.coldStartHint}>Waking up the server — this can take up to a minute.</Text>
-          )}
+          {showColdStartHint && <Text style={styles.coldStartHint}>{t("chat.coldStartHint")}</Text>}
         </View>
       ) : error ? (
         <View style={styles.centered}>
           <Text style={styles.error}>{error}</Text>
           <Pressable style={styles.retryButton} onPress={loadChat}>
-            <Text style={styles.retryButtonText}>Try Again</Text>
+            <Text style={[styles.retryButtonText, { fontFamily: font("bold") }]}>{t("common.retry")}</Text>
           </Pressable>
         </View>
       ) : (
@@ -397,7 +413,7 @@ export default function RunnerChatScreen() {
           keyExtractor={(m) => m.id}
           contentContainerStyle={styles.list}
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
-          ListEmptyComponent={<Text style={styles.emptyText}>Say hello to your customer.</Text>}
+          ListEmptyComponent={<Text style={styles.emptyText}>{t("chat.emptyText")}</Text>}
           renderItem={({ item }) => {
             const mine = item.senderRole === "runner";
             return (
@@ -430,7 +446,7 @@ export default function RunnerChatScreen() {
                   )}
                 </View>
                 <View style={styles.bubbleMetaRow}>
-                  {item.failed && <Text style={styles.failedText}>Failed to send</Text>}
+                  {item.failed && <Text style={styles.failedText}>{t("chat.failedToSend")}</Text>}
                   <Text style={styles.bubbleTime}>{formatTime(item.sentAt)}</Text>
                   {mine && (
                     <Ionicons
@@ -450,7 +466,9 @@ export default function RunnerChatScreen() {
         <View style={[styles.inputRow, { paddingBottom: 14 + insets.bottom }]}>
           <View style={styles.recordingRow}>
             <View style={styles.recordingDot} />
-            <Text style={styles.recordingText}>Recording… {formatDuration((recorderState.durationMillis ?? 0) / 1000)}</Text>
+            <Text style={styles.recordingText}>
+              {t("chat.recording", { time: formatDuration((recorderState.durationMillis ?? 0) / 1000) })}
+            </Text>
           </View>
           <Pressable style={styles.recordingCancel} onPress={cancelRecording} hitSlop={10}>
             <Ionicons name="trash-outline" size={18} color={COLORS.slate} />
@@ -463,7 +481,7 @@ export default function RunnerChatScreen() {
         <View style={[styles.inputRow, { paddingBottom: 14 + insets.bottom }]}>
           <TextInput
             style={styles.input}
-            placeholder="Type a message"
+            placeholder={t("chat.typeAMessage")}
             placeholderTextColor="#9AA6B2"
             value={draft}
             onChangeText={setDraft}

@@ -4,8 +4,10 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
 import { getMyTodayStats, type RunnerTodayStats } from "../../lib/runners";
 import { LoadingDots } from "../../components/LoadingDots";
+import { useAppFont } from "../../lib/useAppFont";
 
 function formatHours(hours: number) {
   const h = Math.floor(hours);
@@ -14,6 +16,8 @@ function formatHours(hours: number) {
 }
 
 export default function EarningsScreen() {
+  const { t } = useTranslation();
+  const font = useAppFont();
   const insets = useSafeAreaInsets();
   const [stats, setStats] = useState<RunnerTodayStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -36,7 +40,7 @@ export default function EarningsScreen() {
         <Pressable onPress={() => router.back()} hitSlop={10}>
           <Ionicons name="chevron-back" size={22} color={COLORS.navy} />
         </Pressable>
-        <Text style={styles.headerTitle}>Earnings</Text>
+        <Text style={[styles.headerTitle, { fontFamily: font("bold") }]}>{t("profile.earnings")}</Text>
         <View style={{ width: 22 }} />
       </View>
 
@@ -46,9 +50,9 @@ export default function EarningsScreen() {
         </View>
       ) : (
         <View style={styles.body}>
-          <Text style={styles.dayLabel}>Today</Text>
+          <Text style={[styles.dayLabel, { fontFamily: font("semibold") }]}>{t("earnings.today")}</Text>
           <Text style={styles.totalValue}>{stats ? Math.round(stats.earningsEtb).toLocaleString() : 0} ETB</Text>
-          <Text style={styles.totalLabel}>Total Earnings</Text>
+          <Text style={[styles.totalLabel, { fontFamily: font("semibold") }]}>{t("earnings.totalEarnings")}</Text>
 
           <View style={styles.statRow}>
             <View style={styles.statCard}>
@@ -56,25 +60,27 @@ export default function EarningsScreen() {
                 <Ionicons name="trending-up" size={16} color={COLORS.amber} />
               </View>
               <Text style={styles.statValue}>{Math.round(perHour).toLocaleString()} ETB</Text>
-              <Text style={styles.statLabel}>Per Hour</Text>
+              <Text style={[styles.statLabel, { fontFamily: font("semibold") }]}>{t("earnings.perHour")}</Text>
             </View>
             <View style={styles.statCard}>
               <View style={styles.statIconWrap}>
                 <Ionicons name="time-outline" size={16} color={COLORS.amber} />
               </View>
               <Text style={styles.statValue}>{formatHours(stats?.onlineHours ?? 0)}</Text>
-              <Text style={styles.statLabel}>Online Today</Text>
+              <Text style={[styles.statLabel, { fontFamily: font("semibold") }]}>{t("earnings.onlineToday")}</Text>
             </View>
           </View>
 
           <View style={styles.breakdownCard}>
             <View style={styles.breakdownRow}>
-              <Text style={styles.breakdownLabel}>Deliveries completed</Text>
+              <Text style={[styles.breakdownLabel, { fontFamily: font("semibold") }]}>
+                {t("earnings.deliveriesCompleted")}
+              </Text>
               <Text style={styles.breakdownValue}>{stats?.deliveries ?? 0}</Text>
             </View>
             <View style={styles.divider} />
             <View style={styles.breakdownRow}>
-              <Text style={styles.breakdownLabel}>Earnings today</Text>
+              <Text style={[styles.breakdownLabel, { fontFamily: font("semibold") }]}>{t("earnings.earningsToday")}</Text>
               <Text style={styles.breakdownValue}>{Math.round(stats?.earningsEtb ?? 0).toLocaleString()} ETB</Text>
             </View>
           </View>

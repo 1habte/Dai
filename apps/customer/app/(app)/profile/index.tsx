@@ -11,19 +11,25 @@ import { TabHeader } from "../../../components/TabHeader";
 import { ConfirmModal } from "../../../components/ConfirmModal";
 import { LoadingDots } from "../../../components/LoadingDots";
 import { useSession } from "../../../context/session";
+import { useLanguage } from "../../../context/language";
 import { uploadProfilePhoto } from "../../../lib/profile";
 import { friendlyErrorMessage } from "../../../lib/errorMessage";
 import { useAppFont } from "../../../lib/useAppFont";
+import { LanguagePickerModal } from "../../../components/LanguagePickerModal";
 
 const BUSINESS_APP_URL = process.env.EXPO_PUBLIC_BUSINESS_APP_URL ?? "http://localhost:3002";
 
 function MenuItem({
   icon,
   label,
+  value,
+  valueFontFamily,
   onPress,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
+  value?: string;
+  valueFontFamily?: string;
   onPress: () => void;
 }) {
   const font = useAppFont();
@@ -33,6 +39,9 @@ function MenuItem({
         <Ionicons name={icon} size={18} color={COLORS.amber} />
       </View>
       <Text style={[styles.menuLabel, { fontFamily: font("bold") }]}>{label}</Text>
+      {value && (
+        <Text style={[styles.menuValue, { fontFamily: valueFontFamily ?? font("semibold") }]}>{value}</Text>
+      )}
       <Ionicons name="chevron-forward" size={18} color="#C7CDD3" />
     </Pressable>
   );
@@ -42,9 +51,11 @@ export default function ProfileScreen() {
   const { t } = useTranslation();
   const font = useAppFont();
   const { profile, refreshProfile, signOut } = useSession();
+  const { language } = useLanguage();
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
 
   async function changePhoto() {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -127,6 +138,13 @@ export default function ProfileScreen() {
             label={t("profileMenu.support")}
             onPress={() => router.push("/profile/support")}
           />
+          <MenuItem
+            icon="language-outline"
+            label={t("language.title")}
+            value={language === "en" ? "English" : "አማርኛ"}
+            valueFontFamily={language === "am" ? "NotoSansEthiopic_600SemiBold" : undefined}
+            onPress={() => setLanguagePickerVisible(true)}
+          />
         </View>
 
         <Pressable style={styles.signOutButton} onPress={() => setConfirmingSignOut(true)}>
@@ -150,6 +168,8 @@ export default function ProfileScreen() {
         }}
         onCancel={() => setConfirmingSignOut(false)}
       />
+
+      <LanguagePickerModal visible={languagePickerVisible} onClose={() => setLanguagePickerVisible(false)} />
     </View>
   );
 }
@@ -205,6 +225,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   menuLabel: { flex: 1, color: COLORS.navy, fontSize: 14.5, fontFamily: FONT.bold },
+  menuValue: { color: COLORS.slate, fontSize: 13, marginRight: 4 },
   signOutButton: {
     flexDirection: "row",
     alignItems: "center",
