@@ -2,7 +2,6 @@ import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import * as Notifications from "expo-notifications";
 import { router, useFocusEffect } from "expo-router";
 import { useRunnerProfile } from "../../context/runnerProfile";
 import { setOnlineStatus } from "../../lib/runners";
@@ -101,10 +100,6 @@ export default function RunnerHomeScreen() {
   const [acting, setActing] = useState<"accept" | "reject" | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
   const [activeError, setActiveError] = useState<string | null>(null);
-  // Tracks what's already been seen so a fresh poll only alerts on genuinely
-  // NEW jobs, not the same ones still sitting there — null until the first
-  // poll resolves, so that first read never itself counts as "new".
-  const knownJobIds = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     if (runner) setIsOnline(runner.isOnline);
@@ -118,12 +113,13 @@ export default function RunnerHomeScreen() {
     }, []),
   );
 
-  // The incoming-job screen itself, showing up right on Home with full
-  // details and Accept/Reject, IS the alert — a sound plays alongside it,
-  // but there's no separate push notification you'd have to go dig up.
+  // A new job now triggers a real push notification from the backend (with
+  // sound, even in the foreground per this app's own notification handler —
+  // see app/_layout.tsx), so this no longer also schedules its own local
+  // one on top of it; that used to mean a runner with the app open got two
+  // separate "new job" alerts for the same job.
   useEffect(() => {
     if (!isOnline || activeErrand) {
-      knownJobIds.current = null;
       setAvailable([]);
       return;
     }
@@ -134,21 +130,6 @@ export default function RunnerHomeScreen() {
       try {
         const jobs = await listAvailableErrands();
         if (cancelled) return;
-        const ids = new Set(jobs.map((j) => j.id));
-        if (knownJobIds.current) {
-          const hasNew = jobs.some((j) => !knownJobIds.current!.has(j.id));
-          if (hasNew) {
-            const { status } = await Notifications.getPermissionsAsync();
-            const granted = status === "granted" ? true : (await Notifications.requestPermissionsAsync()).status === "granted";
-            if (granted) {
-              Notifications.scheduleNotificationAsync({
-                content: { title: "New errand nearby", body: "A new job just became available.", sound: true },
-                trigger: null,
-              });
-            }
-          }
-        }
-        knownJobIds.current = ids;
         setAvailable(jobs);
       } catch {
         // A failed poll just tries again next tick — no need to surface this.

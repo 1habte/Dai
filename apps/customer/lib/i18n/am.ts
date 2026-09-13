@@ -173,6 +173,7 @@ export const am: TranslationKeys = {
     searchAnAddress: "አድራሻ ይፈልጉ",
     addAnotherStop: "ሌላ ማቆሚያ ጨምር",
     maxBudget: "ከፍተኛ በጀት ለእቃው (አማራጭ)",
+    currencySuffix: "ብር",
     confirmAndRequest: "አረጋግጥ እና ይጠይቁ",
   },
   pillars: {

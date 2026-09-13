@@ -175,6 +175,7 @@ export const en = {
     searchAnAddress: "Search an address",
     addAnotherStop: "Add another stop",
     maxBudget: "Max budget for the item (optional)",
+    currencySuffix: "ETB",
     confirmAndRequest: "Confirm & Request",
   },
   // Content for the Do/Find/Send pillar cards and their New Errand options
