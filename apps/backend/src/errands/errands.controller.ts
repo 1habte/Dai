@@ -58,6 +58,12 @@ export class ErrandsController {
     return this.errandsService.findMyActiveForRunner(user.id);
   }
 
+  // The runner app's own Jobs history list — must also come before ":id".
+  @Get("mine/history")
+  findMyHistory(@CurrentUser() user: SupabaseUser) {
+    return this.errandsService.findMyHistoryForRunner(user.id);
+  }
+
   @Get(":id")
   findOne(@Param("id") id: string) {
     return this.errandsService.findOne(id);

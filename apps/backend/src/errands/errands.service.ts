@@ -299,6 +299,22 @@ export class ErrandsService {
     });
   }
 
+  /**
+   * The Jobs screen's history list — every errand this runner has ever been
+   * assigned, newest first. Same lighter include as findAvailable (no chat/
+   * receipt/escrow payload); the active job itself is excluded since it's
+   * already shown in full via findMyActiveForRunner above.
+   */
+  async findMyHistoryForRunner(supabaseUserId: string) {
+    const profile = await this.prisma.runnerProfile.findUnique({ where: { userId: supabaseUserId } });
+    if (!profile) return [];
+    return this.prisma.errand.findMany({
+      where: { runnerId: profile.id, status: { notIn: RUNNER_ACTIVE_STATUSES } },
+      include: { inputs: true, stops: true, customer: { select: { fullName: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
   /** Assigns the calling Supabase user's OWN approved runner profile — never a client-supplied id. */
   async assignSelfAsRunner(errandId: string, supabaseUserId: string) {
     const runnerProfile = await this.prisma.runnerProfile.findUnique({
