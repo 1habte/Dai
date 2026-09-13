@@ -25,6 +25,11 @@ module.exports = {
     experiments: {
       typedRoutes: true,
     },
+    extra: {
+      eas: {
+        projectId: "9a2be6e9-9c78-4e02-9af4-e53fa3ed143d",
+      },
+    },
     plugins: [
       "expo-font",
       "expo-notifications",

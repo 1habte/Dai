@@ -111,7 +111,7 @@ export class ErrandsService {
     const rates = ratesForType(pricing, dto.type);
     const distanceFeeEtb = this.estimateDistanceFee(dto.stops, rates.feePerKmEtb);
 
-    return this.prisma.errand.create({
+    const errand = await this.prisma.errand.create({
       data: {
         customerId,
         type: dto.type,
@@ -129,6 +129,8 @@ export class ErrandsService {
       },
       include: DETAIL_INCLUDE,
     });
+    this.notifyRunnersOfNewJob();
+    return errand;
   }
 
   findAll(customerId?: string) {
@@ -242,7 +244,7 @@ export class ErrandsService {
       rates.feePerKmEtb,
     );
 
-    return this.prisma.errand.create({
+    const errand = await this.prisma.errand.create({
       data: {
         customerId,
         businessId,
@@ -272,6 +274,36 @@ export class ErrandsService {
       },
       include: DETAIL_INCLUDE,
     });
+    this.notifyRunnersOfNewJob();
+    return errand;
+  }
+
+  /**
+   * Fire-and-forget, same as notifyStatus — every currently-online, approved
+   * runner gets pinged that a new job is available. There was previously no
+   * push trigger for this at all: a runner only ever found out by having
+   * Jobs open and polling, so a new request went unnoticed the moment the
+   * app was backgrounded.
+   */
+  private async notifyRunnersOfNewJob() {
+    try {
+      const runners = await this.prisma.runnerProfile.findMany({
+        where: { isOnline: true, applicationStatus: "approved" },
+        select: { userId: true },
+      });
+      await Promise.all(
+        runners.map((r) =>
+          this.notificationsService.sendToUser(r.userId, {
+            title: "Dai Pro",
+            body: "A new job is available nearby.",
+          }),
+        ),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Failed to notify runners of a new job: ${error instanceof Error ? error.message : error}`,
+      );
+    }
   }
 
   findAvailable() {
