@@ -328,7 +328,14 @@ export function LocationSearchModal({
             <View style={[styles.mapBottomBar, { paddingBottom: 16 + insets.bottom }]}>
               <View style={styles.resolvedRow}>
                 <Ionicons name="location" size={15} color={COLORS.amber} />
-                {resolving ? (
+                {resolving && !center?.label ? (
+                  // Only the very first lookup (nothing resolved yet at all)
+                  // shows the spinner in place of text — every re-lookup
+                  // after that (re-panning to adjust the pin) keeps showing
+                  // the last known address in place and just swaps it for
+                  // the new one once ready, instead of blanking it out to a
+                  // spinner and back on every single settle, which is what
+                  // actually read as the bottom bar "flickering".
                   <LoadingDots size={5} />
                 ) : (
                   <Text style={styles.resolvedText} numberOfLines={2}>

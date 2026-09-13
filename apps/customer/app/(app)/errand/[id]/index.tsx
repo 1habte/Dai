@@ -278,7 +278,7 @@ export default function ErrandTrackingScreen() {
     : ordinal === 3
       ? { icon: "checkmark-circle", label: t("tracking.statusDelivered"), color: COLORS.green }
       : ordinal === 2
-        ? { icon: "navigate", label: t("tracking.statusOnTheWay"), color: COLORS.amber }
+        ? { icon: "bicycle", label: t("tracking.statusOnTheWay"), color: COLORS.amber }
         : ordinal === 1
           ? { icon: "cube", label: t("tracking.statusInProgress"), color: COLORS.amber }
           : { icon: "time", label: t("tracking.statusRequested"), color: COLORS.amber };
@@ -568,7 +568,11 @@ export default function ErrandTrackingScreen() {
                     />
                   ))}
                 </View>
-              ) : (
+              ) : ratingModalDismissed ? (
+                // The congratulations modal already covers rating right after
+                // delivery — this editable picker only exists as a fallback
+                // for someone who dismissed that modal with "Not Now" and
+                // wants to rate later from here instead.
                 <>
                   <View style={styles.starsRow}>
                     {[1, 2, 3, 4, 5].map((n) => (
@@ -593,6 +597,15 @@ export default function ErrandTrackingScreen() {
                     )}
                   </Pressable>
                 </>
+              ) : (
+                // The rating modal is still up (or about to appear) — this
+                // card just waits with plain, non-interactive stars instead
+                // of showing a second, duplicate star picker underneath it.
+                <View style={styles.starsRow}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Ionicons key={n} name="star-outline" size={26} color={COLORS.border} />
+                  ))}
+                </View>
               )}
             </View>
           )}
