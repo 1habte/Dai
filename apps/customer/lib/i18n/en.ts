@@ -50,6 +50,17 @@ export const en = {
     heroFindBuyDeliver: "We find it.\nWe buy it.\nWe deliver it.",
     heroShoesPolishing: "Shoes need polishing?\nWe'll handle it.",
     heroGroceriesMedicine: "Need groceries or\nmedicine fast?",
+    envoyFound: "Envoy Found!",
+    envoyIsOnIt: "{{name}} is on it.",
+    trackOrder: "Track Order",
+    continueBrowsing: "Continue Browsing",
+    findingYouAnEnvoy: "Finding You an Envoy",
+    matchingWithNearbyEnvoy: "Matching you with a nearby envoy…",
+    stillLooking:
+      "Still looking — this can happen when envoys are scarce nearby. We'll let you know the moment someone accepts.",
+    cancelConfirmTitle: "Cancel this request?",
+    cancelConfirmMessage: "We'll stop looking for an envoy and refund anything held.",
+    cancelErrorFallback: "Could not cancel this request",
   },
   nav: {
     home: "Home",
