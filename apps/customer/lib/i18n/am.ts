@@ -41,7 +41,7 @@ export const am: TranslationKeys = {
     resendCode: "ኮድ እንደገና ላክ",
   },
   home: {
-    deliverTo: "የማድረሻ አድራሻ",
+    deliverTo: "የመቀበያ አድራሻ",
     addDeliveryAddress: "የመላኪያ አድራሻ ያክሉ",
     searchPlaceholder: "ምን ይፈልጋሉ?",
     shopsNearYou: "በአቅራቢያዎ ያሉ ሱቆች",

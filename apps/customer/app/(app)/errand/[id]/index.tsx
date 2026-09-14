@@ -297,7 +297,7 @@ export default function ErrandTrackingScreen() {
         </View>
       ) : (
         <ScrollView
-          contentContainerStyle={[styles.scroll, { paddingBottom: 32 + insets.bottom }]}
+          contentContainerStyle={[styles.scroll, { paddingBottom: 56 + insets.bottom }]}
           refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
           scrollEnabled={!mapInteracting}
         >
@@ -339,7 +339,13 @@ export default function ErrandTrackingScreen() {
                   <View
                     style={[
                       styles.hStepperFill,
-                      { width: `${(ordinal / (MAIN_STEPS.length - 1)) * 100}%` },
+                      // The fill's `left` is already inset by one column-half
+                      // (matching the track), so its width has to scale
+                      // within the REMAINING span (100% minus both insets),
+                      // not the full row — using the full 100% here is what
+                      // let the fill run past the last dot off the right
+                      // edge once ordinal reached its max value.
+                      { width: `${(ordinal / (MAIN_STEPS.length - 1)) * (100 - 200 / (MAIN_STEPS.length * 2))}%` },
                     ]}
                   />
                   {MAIN_STEPS.map((step, i) => {
