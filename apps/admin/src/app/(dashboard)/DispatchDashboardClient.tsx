@@ -57,7 +57,7 @@ export function DispatchDashboardClient({
   errands: Errand[];
   onlineRunners: number;
 }) {
-  const [range, setRange] = useState<RangeKey>("all");
+  const [range, setRange] = useState<RangeKey>("today");
   // Applied only once "Apply" is clicked — the two date inputs get their own
   // draft state below so typing/picking a date doesn't re-filter the page
   // (and the dashboard doesn't briefly show a nonsense range) until the

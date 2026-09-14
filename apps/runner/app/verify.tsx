@@ -30,7 +30,7 @@ export default function VerifyScreen() {
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [resendSeconds, setResendSeconds] = useState(120);
+  const [resendSeconds, setResendSeconds] = useState(60);
   const [resending, setResending] = useState(false);
 
   useEffect(() => {
@@ -48,7 +48,7 @@ export default function VerifyScreen() {
       setError(friendlyErrorMessage(otpError.message));
       return;
     }
-    setResendSeconds(120);
+    setResendSeconds(60);
   }
 
   async function verify() {
