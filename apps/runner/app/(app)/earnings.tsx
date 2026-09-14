@@ -129,7 +129,7 @@ export default function EarningsScreen() {
           <LoadingDots />
         </View>
       ) : range === "today" ? (
-        <View style={styles.body}>
+        <View style={[styles.body, { paddingBottom: 20 + insets.bottom }]}>
           <Text style={[styles.dayLabel, { fontFamily: font("semibold") }]}>{t("earnings.today")}</Text>
           <Text style={styles.totalValue}>{todayStats ? Math.round(todayStats.earningsEtb).toLocaleString() : 0} ETB</Text>
           <Text style={[styles.totalLabel, { fontFamily: font("semibold") }]}>{t("earnings.totalEarnings")}</Text>
@@ -169,7 +169,7 @@ export default function EarningsScreen() {
         <FlatList
           data={report?.byDay.slice().reverse() ?? []}
           keyExtractor={(item) => item.date}
-          contentContainerStyle={styles.body}
+          contentContainerStyle={[styles.body, { paddingBottom: 20 + insets.bottom }]}
           ListHeaderComponent={
             <>
               <Text style={styles.totalValue}>{Math.round(report?.totalEarningsEtb ?? 0).toLocaleString()} ETB</Text>

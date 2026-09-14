@@ -260,6 +260,7 @@ export const en = {
     deleteConfirmTitle: "Delete this message?",
     deleteConfirmMessage: "This removes it for both of you.",
     delete: "Delete",
+    copy: "Copy",
   },
   notifications: {
     title: "Notifications",

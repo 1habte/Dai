@@ -252,6 +252,7 @@ export const am: TranslationKeys = {
     deleteConfirmTitle: "ይህን መልእክት ይሰርዙ?",
     deleteConfirmMessage: "ይህ ለሁለታችሁም ያስወግደዋል።",
     delete: "ሰርዝ",
+    copy: "ቅዳ",
   },
   notifications: {
     title: "ማሳወቂያዎች",

@@ -1,7 +1,8 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
 import { useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { useSession } from "../../context/session";
 import { useRunnerProfile } from "../../context/runnerProfile";
@@ -45,6 +46,7 @@ function VehicleForm({
 }) {
   const { t } = useTranslation();
   const font = useAppFont();
+  const insets = useSafeAreaInsets();
   const [vehicle, setVehicle] = useState<VehicleType | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +65,10 @@ function VehicleForm({
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.scrollArea}
+      contentContainerStyle={[styles.container, { paddingBottom: 24 + insets.bottom }]}
+    >
       {/* This screen's background is light (COLORS.bg), unlike the other
           auth screens — the red mark, not the white one, so it's actually
           visible here. */}
@@ -128,7 +133,7 @@ function VehicleForm({
       <Pressable style={styles.signOutLink} onPress={onSignOut}>
         <Text style={[styles.signOutLinkText, { fontFamily: font("semibold") }]}>{t("apply.signOut")}</Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -141,6 +146,7 @@ function PendingScreen({
 }) {
   const { t } = useTranslation();
   const font = useAppFont();
+  const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
 
   async function handleRefresh() {
@@ -153,7 +159,7 @@ function PendingScreen({
   }
 
   return (
-    <View style={styles.centered}>
+    <View style={[styles.centered, { paddingBottom: 32 + insets.bottom }]}>
       <View style={styles.pendingIconWrap}>
         <Ionicons name="time-outline" size={32} color={COLORS.amber} />
       </View>
@@ -177,7 +183,8 @@ function PendingScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg, padding: 24, paddingTop: 70 },
+  scrollArea: { flex: 1, backgroundColor: COLORS.bg },
+  container: { backgroundColor: COLORS.bg, padding: 24, paddingTop: 70, flexGrow: 1 },
   centered: {
     flex: 1,
     backgroundColor: COLORS.bg,

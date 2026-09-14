@@ -1,6 +1,6 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../lib/theme";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Mapbox, { MapView } from "@rnmapbox/maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -258,36 +258,41 @@ export function LocationSearchModal({
               )}
             </Pressable>
 
-            {query.trim().length === 0 && savedAddresses.length > 0 && (
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: 20 + insets.bottom }}
+            >
+              {query.trim().length === 0 && savedAddresses.length > 0 && (
+                <View style={styles.suggestionList}>
+                  {savedAddresses.map((a) => (
+                    <Pressable
+                      key={a.id}
+                      style={styles.suggestionRow}
+                      onPress={() => pickSuggestion({ id: a.id, lat: a.lat, lng: a.lng, label: a.fullLabel })}
+                    >
+                      <Ionicons name={iconForLabel(a.label)} size={16} color={COLORS.amber} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.savedLabel}>{a.label}</Text>
+                        <Text style={styles.suggestionText} numberOfLines={1}>
+                          {a.fullLabel}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+
               <View style={styles.suggestionList}>
-                {savedAddresses.map((a) => (
-                  <Pressable
-                    key={a.id}
-                    style={styles.suggestionRow}
-                    onPress={() => pickSuggestion({ id: a.id, lat: a.lat, lng: a.lng, label: a.fullLabel })}
-                  >
-                    <Ionicons name={iconForLabel(a.label)} size={16} color={COLORS.amber} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.savedLabel}>{a.label}</Text>
-                      <Text style={styles.suggestionText} numberOfLines={1}>
-                        {a.fullLabel}
-                      </Text>
-                    </View>
+                {suggestions.map((s) => (
+                  <Pressable key={s.id} style={styles.suggestionRow} onPress={() => pickSuggestion(s)}>
+                    <Ionicons name="location-outline" size={16} color={COLORS.slate} />
+                    <Text style={styles.suggestionText} numberOfLines={2}>
+                      {s.label}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
-            )}
-
-            <View style={styles.suggestionList}>
-              {suggestions.map((s) => (
-                <Pressable key={s.id} style={styles.suggestionRow} onPress={() => pickSuggestion(s)}>
-                  <Ionicons name="location-outline" size={16} color={COLORS.slate} />
-                  <Text style={styles.suggestionText} numberOfLines={2}>
-                    {s.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+            </ScrollView>
           </>
         ) : (
           <>

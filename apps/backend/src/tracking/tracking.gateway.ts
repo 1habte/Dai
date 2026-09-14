@@ -133,7 +133,11 @@ export class TrackingGateway implements OnGatewayInit {
     const senderName = (isCustomer ? errand.customer.fullName : errand.runner?.user.fullName) ?? "Dai";
     if (recipientUserId) {
       const body = text || (saved.attachmentType === "voice" ? "Sent a voice message" : "Sent a photo");
-      void this.notificationsService.sendToUser(recipientUserId, { title: senderName, body });
+      void this.notificationsService.sendToUser(recipientUserId, {
+        title: senderName,
+        body,
+        data: { type: "chat", errandId: message.errandId },
+      });
     }
   }
 

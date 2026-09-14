@@ -16,6 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
+import * as Clipboard from "expo-clipboard";
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
@@ -32,6 +33,7 @@ import { getErrand, uploadChatMedia } from "../../../../lib/errands";
 import { getSocket } from "../../../../lib/socket";
 import { LoadingDots } from "../../../../components/LoadingDots";
 import { ConfirmModal } from "../../../../components/ConfirmModal";
+import { MessageActionsModal } from "../../../../components/MessageActionsModal";
 import { friendlyErrorMessage } from "../../../../lib/errorMessage";
 import { useAppFont } from "../../../../lib/useAppFont";
 
@@ -72,13 +74,13 @@ function VoiceBubble({
   durationMs,
   mine,
   uploading,
-  onLongPress,
+  onRequestDelete,
 }: {
   uri: string | null;
   durationMs: number;
   mine: boolean;
   uploading?: boolean;
-  onLongPress?: () => void;
+  onRequestDelete?: () => void;
 }) {
   const player = useAudioPlayer(uri ?? undefined);
   const status = useAudioPlayerStatus(player);
@@ -100,15 +102,20 @@ function VoiceBubble({
   }
 
   return (
-    <Pressable
-      style={styles.voiceRow}
-      disabled={!uri}
-      onPress={togglePlayback}
-      onLongPress={onLongPress}
-    >
-      <View style={[styles.voicePlayBtn, mine && styles.voicePlayBtnMine]}>
+    // Tapping anywhere on the row EXCEPT the play button itself brings up
+    // delete — a single tap, not a long-press, per how this actually reads
+    // as "holding" being unresponsive on a phone. The play button is its
+    // own nested Pressable, which captures taps landing on it before they
+    // reach this outer one.
+    <Pressable style={styles.voiceRow} onPress={onRequestDelete} disabled={!onRequestDelete}>
+      <Pressable
+        style={[styles.voicePlayBtn, mine && styles.voicePlayBtnMine]}
+        disabled={!uri}
+        onPress={togglePlayback}
+        hitSlop={8}
+      >
         <Ionicons name={status.playing ? "pause" : "play"} size={13} color={mine ? COLORS.white : COLORS.navy} />
-      </View>
+      </Pressable>
       <View style={styles.voiceBarTrack}>
         <View style={[styles.voiceBarFill, mine && styles.voiceBarFillMine, { width: `${progress * 100}%` }]} />
       </View>
@@ -133,6 +140,7 @@ export default function ChatScreen() {
   const [draft, setDraft] = useState("");
   const [previewUri, setPreviewUri] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [actionsTarget, setActionsTarget] = useState<{ id: string; text: string; canDelete: boolean } | null>(null);
   const listRef = useRef<FlatList>(null);
 
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -488,10 +496,10 @@ export default function ChatScreen() {
                       durationMs={item.durationMs ?? 0}
                       mine={mine}
                       uploading={item.uploading}
-                      onLongPress={requestDelete}
+                      onRequestDelete={canDelete ? requestDelete : undefined}
                     />
                   ) : (
-                    <Pressable onLongPress={requestDelete}>
+                    <Pressable onPress={() => setActionsTarget({ id: item.id, text: item.text, canDelete })}>
                       <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{item.text}</Text>
                     </Pressable>
                   )}
@@ -560,6 +568,23 @@ export default function ChatScreen() {
           {previewUri && <Image source={{ uri: previewUri }} style={styles.previewImage} resizeMode="contain" />}
         </Pressable>
       </Modal>
+
+      <MessageActionsModal
+        visible={actionsTarget != null}
+        canCopy={!!actionsTarget?.text}
+        canDelete={!!actionsTarget?.canDelete}
+        copyLabel={t("chat.copy")}
+        deleteLabel={t("chat.delete")}
+        onCopy={() => {
+          if (actionsTarget) Clipboard.setStringAsync(actionsTarget.text);
+          setActionsTarget(null);
+        }}
+        onDelete={() => {
+          if (actionsTarget) setConfirmDeleteId(actionsTarget.id);
+          setActionsTarget(null);
+        }}
+        onClose={() => setActionsTarget(null)}
+      />
 
       <ConfirmModal
         visible={confirmDeleteId != null}

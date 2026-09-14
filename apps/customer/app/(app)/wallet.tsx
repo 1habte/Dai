@@ -10,10 +10,12 @@ import { ConfirmModal } from "../../components/ConfirmModal";
 import { useFadeIn } from "../../hooks/useFadeIn";
 import { useSession } from "../../context/session";
 import { useAppFont } from "../../lib/useAppFont";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function WalletScreen() {
   const { t } = useTranslation();
   const font = useAppFont();
+  const insets = useSafeAreaInsets();
   const { profile } = useSession();
   const [showTopUp, setShowTopUp] = useState(false);
   const bodyAnim = useFadeIn(80);
@@ -22,7 +24,10 @@ export default function WalletScreen() {
     <View style={styles.container}>
       <ScreenHeader title={t("wallet.title")} fallbackHref="/profile" />
 
-      <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll}>
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={[styles.scroll, { paddingBottom: 20 + insets.bottom }]}
+      >
         <Animated.View style={bodyAnim}>
           <LinearGradient
             colors={[COLORS.navy, COLORS.navyLight]}

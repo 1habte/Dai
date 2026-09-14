@@ -101,7 +101,7 @@ export default function JobsScreen() {
         <FlatList
           data={available}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, { paddingBottom: 20 + insets.bottom }]}
           refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
           ListEmptyComponent={
             error ? (

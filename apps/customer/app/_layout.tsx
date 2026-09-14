@@ -138,6 +138,26 @@ function RootNavigator() {
     }
   }, [session]);
 
+  // Tapping a push notification should land directly on the thing it's
+  // about (the order's tracking screen, or the chat it's a message from) —
+  // not just open the app to whatever screen it was last on. The backend
+  // attaches this `data` payload to every push it sends (see
+  // NotificationsService.sendToUser call sites).
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const data = response.notification.request.content.data as
+        | { type?: string; errandId?: string }
+        | undefined;
+      if (!data?.errandId) return;
+      if (data.type === "chat") {
+        router.push({ pathname: "/errand/[id]/chat" as never, params: { id: data.errandId } });
+      } else if (data.type === "tracking") {
+        router.push({ pathname: "/errand/[id]", params: { id: data.errandId } });
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
   // Real back-stack semantics everywhere (BottomNav now pushes tabs instead
   // of replacing) means the only thing left to handle explicitly is the true
   // root: once there's nothing left to pop, exit instead of silently

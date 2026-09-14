@@ -3,10 +3,7 @@ import { AppState, type AppStateStatus } from "react-native";
 import * as Notifications from "expo-notifications";
 import * as Location from "expo-location";
 import { router } from "expo-router";
-import { SOCKET_EVENTS, type ChatMessage } from "@runnr/types";
 import { getMyRunnerProfile, updateMyLocation, type RunnerProfile } from "../lib/runners";
-import { getMyActiveErrand } from "../lib/errands";
-import { getSocket } from "../lib/socket";
 
 const RunnerProfileContext = createContext<{
   // null distinctly means "never applied" — not "still loading".
@@ -27,7 +24,6 @@ export function useRunnerProfile() {
   return value;
 }
 
-const ACTIVE_ERRAND_POLL_MS = 15000;
 const RESUME_AS_FRESH_AFTER_MS = 5 * 60 * 1000;
 
 // Fetched once here (rather than separately by Home/Jobs/Profile) so every
@@ -73,14 +69,7 @@ export function RunnerProfileProvider({ children }: PropsWithChildren) {
     return () => sub.remove();
   }, [refresh]);
 
-  // A message notification used to only ever reach the runner while the
-  // chat screen itself happened to be open (its socket listener is
-  // unmounted the moment you navigate away) — this keeps one lightweight
-  // listener alive for the whole app instead, joined to whatever errand is
-  // currently active, so a text lands even while sitting on Home or Jobs.
   const approved = runner?.applicationStatus === "approved";
-  const joinedErrandId = useRef<string | null>(null);
-  const activeCustomerName = useRef<string | null>(null);
 
   // The map is always showing a pin for the runner's own position (Home)
   // regardless of online status — the GPS watch runs whenever the app is
@@ -128,61 +117,23 @@ export function RunnerProfileProvider({ children }: PropsWithChildren) {
     });
   }, [myLocation, runner?.isOnline]);
 
-  useEffect(() => {
-    if (!approved) return;
-
-    let cancelled = false;
-    const socket = getSocket();
-
-    function onMessage(message: ChatMessage) {
-      if (message.senderRole !== "customer" || message.errandId !== joinedErrandId.current) return;
-      const errandId = message.errandId;
-      Notifications.getPermissionsAsync().then(async ({ status }) => {
-        const granted = status === "granted" ? true : (await Notifications.requestPermissionsAsync()).status === "granted";
-        if (!granted) return;
-        Notifications.scheduleNotificationAsync({
-          content: {
-            // The customer's own name, not a generic "New message" — the
-            // whole point is knowing who's texting before opening the app.
-            title: activeCustomerName.current ?? "New message",
-            body: message.text ?? "Sent a message",
-            sound: true,
-            data: { errandId },
-          },
-          trigger: null,
-        });
-      });
-    }
-    socket.on(SOCKET_EVENTS.CHAT_MESSAGE, onMessage);
-
-    async function trackActiveErrand() {
-      try {
-        const active = await getMyActiveErrand();
-        if (cancelled) return;
-        joinedErrandId.current = active?.id ?? null;
-        activeCustomerName.current = active?.customer.fullName ?? active?.customer.phone ?? null;
-        if (active) socket.emit("errand:join", active.id);
-      } catch {
-        // Try again next tick.
-      }
-    }
-
-    trackActiveErrand();
-    const timer = setInterval(trackActiveErrand, ACTIVE_ERRAND_POLL_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-      socket.off(SOCKET_EVENTS.CHAT_MESSAGE, onMessage);
-    };
-  }, [approved]);
-
-  // Tapping the notification should land directly in that conversation,
-  // not just open the app to whatever screen it was last on.
+  // Tapping a push notification should land directly on the thing it's
+  // about — the conversation it's a message from, or the Jobs list for a
+  // new-job alert — not just open the app to whatever screen it was last
+  // on. The backend attaches this `data` payload to every push it sends
+  // (see NotificationsService.sendToUser call sites). A real push (rather
+  // than a locally-scheduled one) is what delivers this even while the app
+  // is fully backgrounded or killed, so there's no separate app-alive-only
+  // notification path to keep in sync with this.
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-      const errandId = response.notification.request.content.data?.errandId;
-      if (typeof errandId === "string") {
-        router.push({ pathname: "/chat" as never, params: { id: errandId } });
+      const data = response.notification.request.content.data as
+        | { type?: string; errandId?: string }
+        | undefined;
+      if (data?.type === "chat" && data.errandId) {
+        router.push({ pathname: "/chat" as never, params: { id: data.errandId } });
+      } else if (data?.type === "new_job") {
+        router.push("/jobs" as never);
       }
     });
     return () => sub.remove();

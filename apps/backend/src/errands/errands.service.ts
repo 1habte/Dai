@@ -296,6 +296,7 @@ export class ErrandsService {
           this.notificationsService.sendToUser(r.userId, {
             title: "Dai Pro",
             body: "A new job is available nearby.",
+            data: { type: "new_job" },
           }),
         ),
       );
@@ -432,7 +433,11 @@ export class ErrandsService {
         ? `Done! Your order arrived in ${Math.max(1, Math.round((Date.now() - requestedAt.getTime()) / 60000))} minutes. Enjoy!`
         : STATUS_NOTIFICATION_TEXT[status];
     if (!body) return;
-    void this.notificationsService.sendToUser(customerId, { title: "Dai", body });
+    void this.notificationsService.sendToUser(customerId, {
+      title: "Dai",
+      body,
+      data: { type: "tracking", errandId },
+    });
   }
 
   // "Pickup" if it's the only one, otherwise "pickup 1"/"pickup 2" etc — same
@@ -450,6 +455,7 @@ export class ErrandsService {
   // overall status ones, since "your envoy reached drop-off 2 of 3" isn't
   // information any single ErrandStatus carries on its own.
   private notifyStopProgress(
+    errandId: string,
     customerId: string,
     stops: { id: string; type: string; order: number }[],
     stop: { id: string; type: string },
@@ -461,7 +467,11 @@ export class ErrandsService {
         : stop.type === "dropoff"
           ? `Your envoy arrived at ${label}.`
           : `Your envoy completed the ${label}.`;
-    void this.notificationsService.sendToUser(customerId, { title: "Dai", body });
+    void this.notificationsService.sendToUser(customerId, {
+      title: "Dai",
+      body,
+      data: { type: "tracking", errandId },
+    });
   }
 
   private readonly CANCELLABLE_STATUSES: ErrandStatus[] = [
@@ -602,7 +612,7 @@ export class ErrandsService {
       // notification for the same event.
       return this.updateStatus(errandId, "delivered");
     }
-    this.notifyStopProgress(errand.customerId, errand.stops, stop);
+    this.notifyStopProgress(errandId, errand.customerId, errand.stops, stop);
     return this.findOne(errandId);
   }
 
@@ -641,7 +651,7 @@ export class ErrandsService {
       // exact moment, so skip the separate stop-progress push here.
       return this.updateStatus(errandId, "delivered");
     }
-    this.notifyStopProgress(errand.customerId, errand.stops, stop);
+    this.notifyStopProgress(errandId, errand.customerId, errand.stops, stop);
     if (stop.type === "pickup" && refreshed.status === "runner_assigned") {
       return this.updateStatus(errandId, "en_route");
     }

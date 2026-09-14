@@ -34,7 +34,10 @@ export class NotificationsService {
    * affect the actual state change that triggered it. Errors are logged,
    * not thrown.
    */
-  async sendToUser(userId: string, notification: { title: string; body: string }): Promise<void> {
+  async sendToUser(
+    userId: string,
+    notification: { title: string; body: string; data?: Record<string, string> },
+  ): Promise<void> {
     try {
       const tokens = await this.prisma.pushToken.findMany({ where: { userId } });
       if (tokens.length === 0) return;
@@ -43,6 +46,7 @@ export class NotificationsService {
         to: t.token,
         title: notification.title,
         body: notification.body,
+        data: notification.data,
       }));
 
       const res = await fetch("https://exp.host/--/api/v2/push/send", {

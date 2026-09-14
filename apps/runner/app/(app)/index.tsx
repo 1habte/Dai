@@ -250,7 +250,7 @@ export default function RunnerHomeScreen() {
             </View>
           )}
 
-          <View style={styles.bottomOverlay}>
+          <View style={[styles.bottomOverlay, { bottom: 20 + insets.bottom }]}>
             {toggleError && <Text style={styles.errorText}>{toggleError}</Text>}
             {locationPermissionDenied && (
               <Text style={[styles.errorText, { fontFamily: font("semibold") }]}>

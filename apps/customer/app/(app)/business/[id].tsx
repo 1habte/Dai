@@ -103,7 +103,7 @@ export default function BusinessDetailScreen() {
       ) : (
         <ScrollView
           style={styles.scrollArea}
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={[styles.scroll, items.length === 0 && { paddingBottom: 32 + insets.bottom }]}
           refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
         >
           {business?.description && <Text style={styles.description}>{business.description}</Text>}
