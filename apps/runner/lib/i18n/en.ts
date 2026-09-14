@@ -140,6 +140,9 @@ export const en = {
     microphonePermissionError: "Allow microphone access in Settings to send voice messages.",
     startRecordingErrorFallback: "Could not start recording",
     sendRecordingErrorFallback: "Could not send this recording",
+    deleteConfirmTitle: "Delete this message?",
+    deleteConfirmMessage: "This removes it for both of you.",
+    delete: "Delete",
   },
   earnings: {
     today: "Today",

@@ -247,6 +247,11 @@ export const am: TranslationKeys = {
     microphonePermissionError: "የድምጽ መልእክት ለመላክ በቅንብሮች ውስጥ የማይክራፎን መዳረሻን ይፍቀዱ።",
     startRecordingErrorFallback: "ቅጂ መጀመር አልተቻለም",
     sendRecordingErrorFallback: "ይህን ቅጂ መላክ አልተቻለም",
+    coldStartHint: "አገልጋዩን በማንቃት ላይ — እስከ አንድ ደቂቃ ሊወስድ ይችላል።",
+    recording: "በመቅዳት ላይ… {{time}}",
+    deleteConfirmTitle: "ይህን መልእክት ይሰርዙ?",
+    deleteConfirmMessage: "ይህ ለሁለታችሁም ያስወግደዋል።",
+    delete: "ሰርዝ",
   },
   notifications: {
     title: "ማሳወቂያዎች",

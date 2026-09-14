@@ -25,11 +25,12 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from "expo-audio";
-import { SOCKET_EVENTS, type ChatMessage, type ChatReadUpdate } from "@runnr/types";
+import { SOCKET_EVENTS, type ChatDeletedUpdate, type ChatMessage, type ChatReadUpdate } from "@runnr/types";
 import { useTranslation } from "react-i18next";
 import { getErrand, uploadChatMedia } from "../../lib/errands";
 import { getSocket } from "../../lib/socket";
 import { LoadingDots } from "../../components/LoadingDots";
+import { ConfirmModal } from "../../components/ConfirmModal";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 import { useAppFont } from "../../lib/useAppFont";
 
@@ -70,11 +71,13 @@ function VoiceBubble({
   durationMs,
   mine,
   uploading,
+  onLongPress,
 }: {
   uri: string | null;
   durationMs: number;
   mine: boolean;
   uploading?: boolean;
+  onLongPress?: () => void;
 }) {
   const player = useAudioPlayer(uri ?? undefined);
   const status = useAudioPlayerStatus(player);
@@ -100,6 +103,7 @@ function VoiceBubble({
       style={styles.voiceRow}
       disabled={!uri}
       onPress={togglePlayback}
+      onLongPress={onLongPress}
     >
       <View style={[styles.voicePlayBtn, mine && styles.voicePlayBtnMine]}>
         <Ionicons name={status.playing ? "pause" : "play"} size={13} color={mine ? COLORS.white : COLORS.navy} />
@@ -126,6 +130,7 @@ export default function RunnerChatScreen() {
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [previewUri, setPreviewUri] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const listRef = useRef<FlatList>(null);
 
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -230,11 +235,23 @@ export default function RunnerChatScreen() {
     }
     socket.on(SOCKET_EVENTS.CHAT_READ, onRead);
 
+    function onDeleted(update: ChatDeletedUpdate) {
+      if (update.errandId !== id) return;
+      setMessages((prev) => prev.filter((m) => m.id !== update.messageId));
+    }
+    socket.on(SOCKET_EVENTS.CHAT_DELETED, onDeleted);
+
     return () => {
       socket.off(SOCKET_EVENTS.CHAT_MESSAGE, onMessage);
       socket.off(SOCKET_EVENTS.CHAT_READ, onRead);
+      socket.off(SOCKET_EVENTS.CHAT_DELETED, onDeleted);
     };
   }, [id]);
+
+  function deleteMessage(messageId: string) {
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    getSocket().emit(SOCKET_EVENTS.CHAT_DELETE, { errandId: id, messageId });
+  }
 
   function newTempId() {
     return `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -416,6 +433,8 @@ export default function RunnerChatScreen() {
           ListEmptyComponent={<Text style={styles.emptyText}>{t("chat.emptyText")}</Text>}
           renderItem={({ item }) => {
             const mine = item.senderRole === "runner";
+            const canDelete = mine && !item.pending;
+            const requestDelete = () => canDelete && setConfirmDeleteId(item.id);
             return (
               <View style={[styles.bubbleRow, mine && styles.bubbleRowMine]}>
                 <View
@@ -426,7 +445,10 @@ export default function RunnerChatScreen() {
                   ]}
                 >
                   {item.attachmentType === "image" ? (
-                    <Pressable onPress={() => setPreviewUri(item.localUri ?? item.attachmentUrl ?? null)}>
+                    <Pressable
+                      onPress={() => setPreviewUri(item.localUri ?? item.attachmentUrl ?? null)}
+                      onLongPress={requestDelete}
+                    >
                       <Image source={{ uri: item.localUri ?? item.attachmentUrl }} style={styles.imageBubble} />
                       {item.uploading && (
                         <View style={styles.uploadOverlay}>
@@ -440,9 +462,12 @@ export default function RunnerChatScreen() {
                       durationMs={item.durationMs ?? 0}
                       mine={mine}
                       uploading={item.uploading}
+                      onLongPress={requestDelete}
                     />
                   ) : (
-                    <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{item.text}</Text>
+                    <Pressable onLongPress={requestDelete}>
+                      <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{item.text}</Text>
+                    </Pressable>
                   )}
                 </View>
                 <View style={styles.bubbleMetaRow}>
@@ -509,6 +534,20 @@ export default function RunnerChatScreen() {
           {previewUri && <Image source={{ uri: previewUri }} style={styles.previewImage} resizeMode="contain" />}
         </Pressable>
       </Modal>
+
+      <ConfirmModal
+        visible={confirmDeleteId != null}
+        icon="trash-outline"
+        title={t("chat.deleteConfirmTitle")}
+        message={t("chat.deleteConfirmMessage")}
+        confirmLabel={t("chat.delete")}
+        danger
+        onConfirm={() => {
+          if (confirmDeleteId) deleteMessage(confirmDeleteId);
+          setConfirmDeleteId(null);
+        }}
+        onCancel={() => setConfirmDeleteId(null)}
+      />
     </KeyboardAvoidingView>
   );
 }

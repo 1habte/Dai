@@ -9,7 +9,7 @@ import {
 import { forwardRef, Inject } from "@nestjs/common";
 import { Server, Socket } from "socket.io";
 import { SOCKET_EVENTS } from "@runnr/types";
-import type { ChatMessage, ErrandStatusUpdate, RunnerLocationUpdate } from "@runnr/types";
+import type { ChatDeleteRequest, ChatMessage, ErrandStatusUpdate, RunnerLocationUpdate } from "@runnr/types";
 import { RunnersService } from "../runners/runners.service";
 import { SupabaseService } from "../auth/supabase.service";
 import { PrismaService } from "../prisma/prisma.service";
@@ -135,6 +135,26 @@ export class TrackingGateway implements OnGatewayInit {
       const body = text || (saved.attachmentType === "voice" ? "Sent a voice message" : "Sent a photo");
       void this.notificationsService.sendToUser(recipientUserId, { title: senderName, body });
     }
+  }
+
+  // Only the original sender can delete their own message, and only by
+  // looking it up (not trusting a client-claimed senderId) — same
+  // ownership-from-the-authenticated-connection pattern as onChatMessage.
+  // Deletes for both participants at once (there's no "delete for me only"
+  // here), matching how the request explicitly asked for this.
+  @SubscribeMessage(SOCKET_EVENTS.CHAT_DELETE)
+  async onChatDelete(@ConnectedSocket() client: Socket, @MessageBody() body: ChatDeleteRequest) {
+    const userId = client.data.userId as string | undefined;
+    if (!userId) return;
+
+    const message = await this.prisma.chatMessage.findUnique({ where: { id: body.messageId } });
+    if (!message || message.errandId !== body.errandId || message.senderId !== userId) return;
+
+    await this.prisma.chatMessage.delete({ where: { id: body.messageId } });
+    this.server.to(body.errandId).emit(SOCKET_EVENTS.CHAT_DELETED, {
+      errandId: body.errandId,
+      messageId: body.messageId,
+    });
   }
 
   // Fired when a chat screen opens (or comes back to focus) — marks

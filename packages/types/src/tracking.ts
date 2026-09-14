@@ -39,9 +39,21 @@ export interface ChatReadUpdate {
   readAt: string;
 }
 
+export interface ChatDeleteRequest {
+  errandId: string;
+  messageId: string;
+}
+
+export interface ChatDeletedUpdate {
+  errandId: string;
+  messageId: string;
+}
+
 export const SOCKET_EVENTS = {
   RUNNER_LOCATION: "runner:location",
   ERRAND_STATUS: "errand:status",
   CHAT_MESSAGE: "chat:message",
   CHAT_READ: "chat:read",
+  CHAT_DELETE: "chat:delete",
+  CHAT_DELETED: "chat:deleted",
 } as const;

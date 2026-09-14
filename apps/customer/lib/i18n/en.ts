@@ -255,6 +255,11 @@ export const en = {
     microphonePermissionError: "Allow microphone access in Settings to send voice messages.",
     startRecordingErrorFallback: "Could not start recording",
     sendRecordingErrorFallback: "Could not send this recording",
+    coldStartHint: "Waking up the server — this can take up to a minute.",
+    recording: "Recording… {{time}}",
+    deleteConfirmTitle: "Delete this message?",
+    deleteConfirmMessage: "This removes it for both of you.",
+    delete: "Delete",
   },
   notifications: {
     title: "Notifications",
