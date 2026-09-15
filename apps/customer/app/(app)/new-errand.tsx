@@ -283,7 +283,7 @@ export default function NewErrandScreen() {
     <View style={styles.container}>
       <ScreenHeader title={`Dai ${pillarWord}`} fallbackHref="/" />
 
-      <KeyboardAvoidingView style={styles.scrollArea} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView style={styles.scrollArea} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.glowAmber} pointerEvents="none" />
         <View style={styles.glowNavy} pointerEvents="none" />
