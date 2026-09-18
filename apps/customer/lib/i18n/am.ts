@@ -138,6 +138,7 @@ export const am: TranslationKeys = {
     deliveryFee: "የመላኪያ ክፍያ",
     baseFee: "መሰረታዊ ክፍያ",
     distanceFee: "የርቀት ክፍያ",
+    serviceFee: "የአገልግሎት ክፍያ",
     total: "ጠቅላላ",
     receipt: "ደረሰኝ",
     approved: "ጸድቋል",
@@ -172,8 +173,8 @@ export const am: TranslationKeys = {
     adjustPin: "መነሻ ነጥብ አስተካክል",
     searchAnAddress: "አድራሻ ይፈልጉ",
     addAnotherStop: "ሌላ መቆሚያ ጨምር",
-    maxBudget: "ከፍተኛ በጀት ለእቃው (አማራጭ)",
-    currencySuffix: "ብር",
+    maxBudget: "በጀት ወይም የዋጋ ዝርዝር (አማራጭ)",
+    maxBudgetPlaceholder: "ለምሳሌ፦ ፖም 800 ብር፣ ዳቦ 150 ብር",
     confirmAndRequest: "ያረጋግጡ እና ይጠይቁ",
   },
   pillars: {

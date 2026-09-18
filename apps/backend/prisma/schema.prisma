@@ -214,9 +214,15 @@ model Errand {
   business           Business?    @relation(fields: [businessId], references: [id])
   type               ErrandType
   status             ErrandStatus @default(requested)
-  maxBudgetEtb       Decimal?
+  // Free text, not a single number — customers write out an itemized price
+  // list here for multi-item errands (e.g. "apples 800 birr, book 450
+  // birr"), not just one ceiling figure.
+  maxBudgetEtb       String?
   baseSourcingFeeEtb Decimal      @default(0)
   distanceFeeEtb     Decimal      @default(0)
+  // Snapshotted from PricingConfig.serviceFeeEtb at creation, same as the
+  // two fees above — charged to the customer, never paid out to the runner.
+  serviceFeeEtb      Decimal      @default(0)
   waitTimeFeeEtb     Decimal?
   // Set once, by the customer, after the errand completes — also doubles as
   // the "have they already rated this?" check, so this can only happen once.
@@ -354,5 +360,9 @@ model PricingConfig {
   findFeePerKmEtb Decimal  @default(10)
   sendBaseFeeEtb  Decimal  @default(40)
   sendFeePerKmEtb Decimal  @default(12)
+  // One flat platform fee on top of the base+distance fee, the same across
+  // every pillar — unlike those, it's never paid out to the runner (see
+  // RunnerPayout), it's the platform's own margin.
+  serviceFeeEtb   Decimal  @default(0)
   updatedAt       DateTime @updatedAt
 }

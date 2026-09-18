@@ -247,7 +247,7 @@ export default function NewErrandScreen() {
           lng: stop.lng!,
           label: stop.label,
         })),
-        maxBudgetEtb: maxBudgetEtb ? Number(maxBudgetEtb) : undefined,
+        maxBudgetEtb: maxBudgetEtb.trim() ? maxBudgetEtb.trim() : undefined,
       });
       // Home itself now shows the live "finding an envoy" / envoy-found
       // state for whatever's active — there's no separate confirmation
@@ -535,18 +535,22 @@ export default function NewErrandScreen() {
           {pillar.key !== "send" && (
             <>
               <SectionLabel icon="logo-usd">{t("newErrand.maxBudget")}</SectionLabel>
-              <View style={[styles.input, styles.budgetInputRow, budgetFocused && styles.inputFocused]}>
-                <TextInput
-                  style={[styles.budgetInput, { fontFamily: font("regular") }]}
-                  placeholderTextColor="#9AA6B2"
-                  keyboardType="number-pad"
-                  value={maxBudgetEtb}
-                  onChangeText={setMaxBudgetEtb}
-                  onFocus={() => setBudgetFocused(true)}
-                  onBlur={() => setBudgetFocused(false)}
-                />
-                <Text style={[styles.budgetSuffix, { fontFamily: font("bold") }]}>{t("newErrand.currencySuffix")}</Text>
-              </View>
+              <TextInput
+                style={[
+                  styles.input,
+                  styles.budgetTextArea,
+                  budgetFocused && styles.inputFocused,
+                  { fontFamily: font("regular") },
+                ]}
+                placeholder={t("newErrand.maxBudgetPlaceholder")}
+                placeholderTextColor="#9AA6B2"
+                multiline
+                textAlignVertical="top"
+                value={maxBudgetEtb}
+                onChangeText={setMaxBudgetEtb}
+                onFocus={() => setBudgetFocused(true)}
+                onBlur={() => setBudgetFocused(false)}
+              />
             </>
           )}
 
@@ -749,16 +753,7 @@ const styles = StyleSheet.create({
     color: COLORS.navy,
     marginBottom: 4,
   },
-  budgetInputRow: { flexDirection: "row", alignItems: "center", padding: 0, paddingLeft: 14 },
-  budgetInput: { flex: 1, fontSize: 13, color: COLORS.navy, paddingVertical: 14 },
-  budgetSuffix: {
-    fontSize: 12.5,
-    color: COLORS.slate,
-    borderLeftWidth: 1,
-    borderLeftColor: COLORS.border,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-  },
+  budgetTextArea: { minHeight: 80, paddingTop: 14, fontSize: 13, color: COLORS.navy },
   stopList: { gap: 14, marginBottom: 10 },
   stopCardWrap: { borderRadius: RADIUS.lg, ...SHADOW.card },
   stopCardInner: { backgroundColor: COLORS.white, borderRadius: RADIUS.lg, overflow: "hidden" },

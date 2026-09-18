@@ -110,8 +110,12 @@ export function DispatchList({ errands }: { errands: Errand[] }) {
 
       <div className="space-y-3">
         {filtered.map((errand) => {
+          // maxBudgetEtb is the customer's own free-text price list, not
+          // money the platform actually collects — settled directly between
+          // customer and envoy, so it's excluded here the same way the
+          // customer app's own tracking total excludes it.
           const total =
-            Number(errand.maxBudgetEtb ?? 0) + Number(errand.baseSourcingFeeEtb) + Number(errand.distanceFeeEtb);
+            Number(errand.baseSourcingFeeEtb) + Number(errand.distanceFeeEtb) + Number(errand.serviceFeeEtb);
           const sortedStops = [...errand.stops].sort((a, b) => a.order - b.order);
 
           return (

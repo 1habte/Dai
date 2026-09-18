@@ -97,6 +97,7 @@ export const am: TranslationKeys = {
     disputed: "አከራካሪ",
   },
   activeJob: {
+    budgetNote: "የደንበኛው በጀት / የዋጋ ዝርዝር",
     startSourcing: "ማፈላለግ ጀምር",
     headingBack: "እቃውን ይዞ በመመለስ ላይ",
     pickup: "መነሻ",

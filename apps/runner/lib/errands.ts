@@ -57,6 +57,10 @@ export interface AvailableErrand {
   customer: { fullName: string | null };
   inputs: ErrandInput[];
   stops: ErrandStop[];
+  // Only ever set once a delivered job's customer actually rates it — present
+  // here (not just on ActiveErrand) so the Jobs history list can show it per
+  // card instead of only inside that job's own detail screen.
+  customerRating?: number | null;
 }
 
 export interface ChatMessageRecord {
@@ -80,7 +84,6 @@ export interface ActiveErrand extends AvailableErrand {
   customer: { fullName: string | null; phone: string; photoUrl: string | null };
   chatMessages: ChatMessageRecord[];
   receipt?: ReceiptRecord | null;
-  customerRating?: number | null;
 }
 
 export function listAvailableErrands() {

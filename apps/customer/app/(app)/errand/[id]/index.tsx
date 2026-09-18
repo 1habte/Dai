@@ -264,7 +264,9 @@ export default function ErrandTrackingScreen() {
   const itemsCost = errand?.business
     ? errand.orderItems.reduce((sum, item) => sum + item.quantity * item.unitPriceEtb, 0)
     : 0;
-  const total = errand ? itemsCost + errand.baseSourcingFeeEtb + errand.distanceFeeEtb : 0;
+  const total = errand
+    ? itemsCost + errand.baseSourcingFeeEtb + errand.distanceFeeEtb + errand.serviceFeeEtb
+    : 0;
   const ordinal = errand ? STATUS_ORDINAL[errand.status] : -1;
   const isTerminalIssue = errand?.status === "cancelled" || errand?.status === "disputed";
   const isCompleted = errand?.status === "delivered" || errand?.status === "completed";
@@ -521,6 +523,12 @@ export default function ErrandTrackingScreen() {
               <Text style={styles.cardLabel}>{t("tracking.distanceFee")}</Text>
               <Text style={styles.cardValue}>{errand.distanceFeeEtb} ETB</Text>
             </View>
+            {errand.serviceFeeEtb > 0 && (
+              <View style={styles.row}>
+                <Text style={styles.cardLabel}>{t("tracking.serviceFee")}</Text>
+                <Text style={styles.cardValue}>{errand.serviceFeeEtb} ETB</Text>
+              </View>
+            )}
             <View style={styles.divider} />
             <View style={styles.row}>
               <Text style={styles.totalLabel}>{t("tracking.total")}</Text>

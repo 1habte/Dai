@@ -78,6 +78,14 @@ export default function JobDetailScreen() {
               </View>
             </View>
             {errand.inputs[0] && <Text style={styles.jobDescription}>{errand.inputs[0].content}</Text>}
+            {errand.maxBudgetEtb && (
+              <View style={styles.budgetNoteCard}>
+                <Text style={[styles.budgetNoteLabel, { fontFamily: font("bold") }]}>
+                  {t("activeJob.budgetNote")}
+                </Text>
+                <Text style={styles.budgetNoteText}>{errand.maxBudgetEtb}</Text>
+              </View>
+            )}
             <Text style={styles.jobDate}>{new Date(errand.createdAt).toLocaleString()}</Text>
           </View>
 
@@ -221,6 +229,14 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
   jobType: { color: COLORS.navy, fontSize: 14.5, fontFamily: FONT.bold },
   jobDescription: { color: COLORS.slate, fontSize: 12.5, marginBottom: 8 },
+  budgetNoteCard: {
+    backgroundColor: COLORS.amberSoft,
+    borderRadius: RADIUS.md,
+    padding: 10,
+    marginBottom: 8,
+  },
+  budgetNoteLabel: { color: COLORS.navy, fontSize: 10.5, textTransform: "uppercase", letterSpacing: 0.3, marginBottom: 3 },
+  budgetNoteText: { color: COLORS.navy, fontSize: 12.5, lineHeight: 17 },
   jobDate: { color: COLORS.muted, fontSize: 11 },
   statusBadge: { backgroundColor: "rgba(22,163,74,0.12)", borderRadius: RADIUS.pill, paddingVertical: 4, paddingHorizontal: 10 },
   statusBadgeText: { color: COLORS.green, fontSize: 10.5 },

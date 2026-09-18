@@ -192,6 +192,18 @@ export default function JobsScreen() {
                       </View>
                       <View style={styles.historyFooterRow}>
                         <Text style={styles.historyDate}>{new Date(item.createdAt).toLocaleDateString()}</Text>
+                        {item.customerRating != null && (
+                          <View style={styles.historyRatingRow}>
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <Ionicons
+                                key={n}
+                                name={n <= item.customerRating! ? "star" : "star-outline"}
+                                size={11}
+                                color={COLORS.amber}
+                              />
+                            ))}
+                          </View>
+                        )}
                         <Text style={[styles.jobFee, { fontFamily: font("extrabold") }]}>{fee(item)} ETB</Text>
                       </View>
                     </Pressable>
@@ -269,4 +281,5 @@ const styles = StyleSheet.create({
   historyStatusTextNegative: { color: COLORS.red },
   historyFooterRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   historyDate: { color: COLORS.muted, fontSize: 11 },
+  historyRatingRow: { flexDirection: "row", gap: 1 },
 });

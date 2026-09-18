@@ -118,6 +118,7 @@ export class ErrandsService {
         maxBudgetEtb: dto.maxBudgetEtb,
         baseSourcingFeeEtb: rates.baseFeeEtb,
         distanceFeeEtb,
+        serviceFeeEtb: pricing.serviceFeeEtb,
         inputs: { create: dto.inputs },
         stops: {
           create: dto.stops.map((stop) => ({
@@ -251,6 +252,7 @@ export class ErrandsService {
         type: "business_order",
         baseSourcingFeeEtb: rates.baseFeeEtb,
         distanceFeeEtb,
+        serviceFeeEtb: pricing.serviceFeeEtb,
         stops: {
           create: [
             { order: 1, type: "pickup", lat: business.lat, lng: business.lng, label: business.name },

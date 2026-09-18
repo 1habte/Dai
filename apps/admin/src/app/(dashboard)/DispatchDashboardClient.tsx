@@ -114,7 +114,10 @@ export function DispatchDashboardClient({
 
   const revenueEtb = filtered
     .filter((e) => DONE_STATUSES.has(e.status))
-    .reduce((sum, e) => sum + Number(e.baseSourcingFeeEtb) + Number(e.distanceFeeEtb), 0);
+    .reduce(
+      (sum, e) => sum + Number(e.baseSourcingFeeEtb) + Number(e.distanceFeeEtb) + Number(e.serviceFeeEtb),
+      0,
+    );
 
   const stats = [
     {

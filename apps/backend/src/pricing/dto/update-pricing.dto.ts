@@ -30,4 +30,9 @@ export class UpdatePricingDto {
   @IsNumber()
   @Min(0)
   sendFeePerKmEtb?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  serviceFeeEtb?: number;
 }

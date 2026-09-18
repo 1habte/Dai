@@ -58,7 +58,9 @@ export class CreateErrandDto {
   @Type(() => ErrandStopDto)
   stops: ErrandStopDto[];
 
+  // Free text now — an itemized price list for multi-item errands, not a
+  // single ceiling number (see the matching schema.prisma note).
   @IsOptional()
-  @IsNumber()
-  maxBudgetEtb?: number;
+  @IsString()
+  maxBudgetEtb?: string;
 }

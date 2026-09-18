@@ -15,6 +15,7 @@ export type Errand = {
   maxBudgetEtb: string | null;
   baseSourcingFeeEtb: string;
   distanceFeeEtb: string;
+  serviceFeeEtb: string;
   customer: { fullName: string | null; phone: string };
   runner: { user: { fullName: string | null; phone: string } } | null;
   stops: { order: number; type: string; label: string | null }[];

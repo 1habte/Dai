@@ -11,6 +11,7 @@ export type PricingConfig = {
   findFeePerKmEtb: string | number;
   sendBaseFeeEtb: string | number;
   sendFeePerKmEtb: string | number;
+  serviceFeeEtb: string | number;
 };
 
 const PILLARS = [
@@ -118,6 +119,26 @@ export function PricingForm({
             </div>
           </div>
         ))}
+
+        <div className="rounded-xl border border-white/10 bg-white/5 p-6">
+          <h2 className="mb-1 text-base font-bold text-white">Service fee</h2>
+          <p className="mb-5 text-xs text-white/50">
+            A flat platform fee added on top of every errand's base + distance fee, across all
+            pillars. Unlike those, it's never paid out to the runner.
+          </p>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="mb-2 block text-sm font-medium text-white/80">Service fee (ETB)</label>
+              <input
+                type="number"
+                min={0}
+                value={values.serviceFeeEtb}
+                onChange={(e) => setField("serviceFeeEtb", e.target.value)}
+                className="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-white outline-none transition-colors focus:border-[var(--color-amber)]"
+              />
+            </div>
+          </div>
+        </div>
       </div>
 
       {error && <p className="mt-4 text-sm text-red-400">{error}</p>}

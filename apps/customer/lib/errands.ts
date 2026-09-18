@@ -211,7 +211,9 @@ export interface CreateErrandInput {
     lng: number;
     label?: string;
   }[];
-  maxBudgetEtb?: number;
+  // Free text — an itemized price list for multi-item errands, not just a
+  // single ceiling number.
+  maxBudgetEtb?: string;
 }
 
 export type ErrandStatus =
@@ -244,9 +246,10 @@ export interface ErrandSummary {
   id: string;
   type: ErrandType;
   status: ErrandStatus;
-  maxBudgetEtb: number | null;
+  maxBudgetEtb: string | null;
   baseSourcingFeeEtb: number;
   distanceFeeEtb: number;
+  serviceFeeEtb: number;
   customerRating: number | null;
   createdAt: string;
 }
@@ -299,9 +302,9 @@ export interface ErrandDetail extends ErrandSummary {
 export function normalizeErrand<T extends ErrandSummary>(errand: T): T {
   return {
     ...errand,
-    maxBudgetEtb: errand.maxBudgetEtb == null ? null : Number(errand.maxBudgetEtb),
     baseSourcingFeeEtb: Number(errand.baseSourcingFeeEtb),
     distanceFeeEtb: Number(errand.distanceFeeEtb),
+    serviceFeeEtb: Number(errand.serviceFeeEtb),
     ...("receipt" in errand && (errand as unknown as ErrandDetail).receipt
       ? {
           receipt: {

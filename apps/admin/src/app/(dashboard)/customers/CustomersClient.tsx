@@ -26,6 +26,7 @@ type ErrandRow = {
   createdAt: string;
   baseSourcingFeeEtb: string;
   distanceFeeEtb: string;
+  serviceFeeEtb: string;
 };
 
 type ErrandDetail = ErrandRow & {
@@ -392,10 +393,16 @@ export function CustomersClient({ apiUrl }: { apiUrl: string }) {
                                   <span>Distance fee</span>
                                   <span>{Number(detail.distanceFeeEtb).toLocaleString()} ETB</span>
                                 </div>
-                                {detail.maxBudgetEtb && (
+                                {Number(detail.serviceFeeEtb) > 0 && (
                                   <div className="flex items-center justify-between text-xs text-white/50">
-                                    <span>Max budget</span>
-                                    <span>{Number(detail.maxBudgetEtb).toLocaleString()} ETB</span>
+                                    <span>Service fee</span>
+                                    <span>{Number(detail.serviceFeeEtb).toLocaleString()} ETB</span>
+                                  </div>
+                                )}
+                                {detail.maxBudgetEtb && (
+                                  <div className="border-t border-white/10 pt-2 text-xs text-white/50">
+                                    <span className="block font-semibold text-white/40">Budget / price list</span>
+                                    <span className="whitespace-pre-line">{detail.maxBudgetEtb}</span>
                                   </div>
                                 )}
                               </>

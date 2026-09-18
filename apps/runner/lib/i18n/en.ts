@@ -99,6 +99,7 @@ export const en = {
     disputed: "Disputed",
   },
   activeJob: {
+    budgetNote: "Customer's budget / price list",
     startSourcing: "Start Sourcing",
     headingBack: "Heading Back With the Item",
     pickup: "Pickup",

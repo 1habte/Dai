@@ -166,6 +166,12 @@ export function ActiveJobView({
           </View>
         </View>
         {errand.inputs[0] && <Text style={styles.jobDescription}>{errand.inputs[0].content}</Text>}
+        {errand.maxBudgetEtb && (
+          <View style={styles.budgetNoteCard}>
+            <Text style={[styles.budgetNoteLabel, { fontFamily: font("bold") }]}>{t("activeJob.budgetNote")}</Text>
+            <Text style={styles.budgetNoteText}>{errand.maxBudgetEtb}</Text>
+          </View>
+        )}
 
         <View style={styles.customerRow}>
           {errand.customer.photoUrl ? (
@@ -377,6 +383,14 @@ const styles = StyleSheet.create({
   errorText: { color: COLORS.red, fontSize: 13, textAlign: "center", padding: 20 },
   jobType: { color: COLORS.navy, fontSize: 14.5, fontFamily: FONT.bold },
   jobDescription: { color: COLORS.slate, fontSize: 12.5, marginBottom: 10 },
+  budgetNoteCard: {
+    backgroundColor: COLORS.amberSoft,
+    borderRadius: RADIUS.md,
+    padding: 10,
+    marginBottom: 10,
+  },
+  budgetNoteLabel: { color: COLORS.navy, fontSize: 10.5, textTransform: "uppercase", letterSpacing: 0.3, marginBottom: 3 },
+  budgetNoteText: { color: COLORS.navy, fontSize: 12.5, lineHeight: 17 },
   disabled: { opacity: 0.5 },
   activeContainer: { flex: 1 },
   activeContent: { padding: 20, paddingTop: 0, paddingBottom: 32 },
