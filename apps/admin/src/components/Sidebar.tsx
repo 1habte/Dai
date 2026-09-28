@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 const PENDING_POLL_MS = 20000;
 
-type BadgeKey = "runners" | "businesses";
+type BadgeKey = "runners";
 
 const NAV_ITEMS: {
   href: string;
@@ -39,19 +39,6 @@ const NAV_ITEMS: {
         strokeLinejoin="round"
         strokeWidth={1.8}
         d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.25a7.5 7.5 0 0 1 15 0"
-      />
-    ),
-  },
-  {
-    href: "/business-applications",
-    label: "Businesses",
-    badgeKey: "businesses",
-    icon: (
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={1.8}
-        d="M3 9.75 12 4l9 5.75M4.5 9.75v10.5h15V9.75M9.75 20.25v-6h4.5v6"
       />
     ),
   },
@@ -115,7 +102,7 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [pendingCounts, setPendingCounts] = useState<Record<BadgeKey, number>>({ runners: 0, businesses: 0 });
+  const [pendingCounts, setPendingCounts] = useState<Record<BadgeKey, number>>({ runners: 0 });
 
   useEffect(() => {
     const supabase = createClient();
@@ -128,17 +115,14 @@ export function Sidebar({
       if (!session) return;
       const headers = { Authorization: `Bearer ${session.access_token}` };
       try {
-        const [runnersRes, businessesRes] = await Promise.all([
-          fetch(`${API_URL}/runners/applications?status=pending`, { headers, cache: "no-store" }),
-          fetch(`${API_URL}/businesses/applications?status=pending`, { headers, cache: "no-store" }),
-        ]);
+        const runnersRes = await fetch(`${API_URL}/runners/applications?status=pending`, {
+          headers,
+          cache: "no-store",
+        });
         if (cancelled) return;
-        const [runners, businesses] = await Promise.all([
-          runnersRes.ok ? runnersRes.json() : [],
-          businessesRes.ok ? businessesRes.json() : [],
-        ]);
+        const runners = runnersRes.ok ? await runnersRes.json() : [];
         if (cancelled) return;
-        setPendingCounts({ runners: runners.length, businesses: businesses.length });
+        setPendingCounts({ runners: runners.length });
       } catch {
         // Best-effort — the nav still works without badges if the backend's unreachable.
       }
