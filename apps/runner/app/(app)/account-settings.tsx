@@ -33,6 +33,12 @@ export default function AccountSettingsScreen() {
           <Text style={[styles.rowLabel, { fontFamily: font("semibold") }]}>{t("accountSettings.changePhone")}</Text>
           <Ionicons name="chevron-forward" size={18} color="#C7CDD3" />
         </Pressable>
+
+        <Pressable style={styles.row} onPress={() => router.push("/bank-details" as never)}>
+          <Ionicons name="card-outline" size={18} color={COLORS.navy} />
+          <Text style={[styles.rowLabel, { fontFamily: font("semibold") }]}>{t("accountSettings.bankDetails")}</Text>
+          <Ionicons name="chevron-forward" size={18} color="#C7CDD3" />
+        </Pressable>
       </View>
     </View>
   );

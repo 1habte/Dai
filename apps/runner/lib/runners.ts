@@ -14,6 +14,22 @@ export interface RunnerProfile {
   currentLng: number | null;
   vehicleType: VehicleType;
   applicationStatus: ApplicationStatus;
+  bankCode: string | null;
+  bankAccountNumber: string | null;
+  bankAccountName: string | null;
+}
+
+export interface Bank {
+  id: number | string;
+  name: string;
+}
+
+export function updateBankDetails(details: { bankCode: string; bankAccountNumber: string; bankAccountName: string }) {
+  return apiPatch<RunnerProfile>("/runners/me/bank-details", details);
+}
+
+export function listBanks() {
+  return apiGet<Bank[]>("/runners/banks");
 }
 
 // null means "never applied" — distinct from a rejected/pending profile,

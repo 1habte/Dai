@@ -237,6 +237,25 @@ export default function ErrandTrackingScreen() {
     }
   }
 
+  // Approving is what tells the backend the exact declared amount is real —
+  // only then does it charge for it, so the checkout link only exists once
+  // this call comes back. See ErrandsService.approveReceipt.
+  async function approveAndPay() {
+    setActionError(null);
+    setSubmitting(true);
+    try {
+      const updated = await approveReceipt(errand!.id);
+      setErrand(updated);
+      if (updated.receipt?.chargeCheckoutUrl) {
+        await Linking.openURL(updated.receipt.chargeCheckoutUrl);
+      }
+    } catch (err) {
+      setActionError(friendlyErrorMessage(err instanceof Error ? err.message : t("tracking.genericErrorFallback")));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   // Opens the OS share sheet with a link anyone can open in a plain browser
   // — no Dai account, no login — to watch this same order live. A failed
   // share (the user backing out of the sheet included) isn't worth a hard
@@ -554,7 +573,7 @@ export default function ErrandTrackingScreen() {
                   </Pressable>
                   <Pressable
                     style={styles.receiptApproveButton}
-                    onPress={() => runAction(() => approveReceipt(errand.id))}
+                    onPress={approveAndPay}
                     disabled={submitting}
                   >
                     {submitting ? (

@@ -42,6 +42,19 @@ export class RunnersController {
     return this.runnersService.updateVehicleType(user.id, vehicleType);
   }
 
+  @Patch("me/bank-details")
+  updateBankDetails(
+    @CurrentUser() user: SupabaseUser,
+    @Body() body: { bankCode: string; bankAccountNumber: string; bankAccountName: string },
+  ) {
+    return this.runnersService.updateBankDetails(user.id, body);
+  }
+
+  @Get("banks")
+  listBanks() {
+    return this.runnersService.listBanks();
+  }
+
   @UseGuards(RolesGuard)
   @Roles("admin")
   @Get("applications")

@@ -266,7 +266,21 @@ export interface ErrandDetail extends ErrandSummary {
     completedAt: string | null;
   }[];
   inputs: { id: string; kind: string; content: string }[];
-  receipt: { photoUrl: string; declaredAmountEtb: number; approvedByCustomer: boolean } | null;
+  receipt:
+    | {
+        photoUrl: string;
+        declaredAmountEtb: number;
+        approvedByCustomer: boolean;
+        // Set once approval triggers the item-cost reimbursement charge —
+        // open chargeCheckoutUrl the same way as escrow.checkoutUrl below.
+        chargeCheckoutUrl: string | null;
+        chargeStatus: "pending" | "held" | "released" | "refunded" | "partially_refunded" | "failed" | null;
+      }
+    | null;
+  // The platform-fee charge created at errand creation — checkoutUrl is
+  // only non-null while payment hasn't completed yet; open it right after
+  // creating the errand.
+  escrow: { checkoutUrl: string | null; status: string } | null;
   statusEvents: { status: ErrandStatus; createdAt: string }[];
   runner: {
     id: string;

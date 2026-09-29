@@ -1,9 +1,18 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  forwardRef,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { PricingService } from "../pricing/pricing.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { TrackingGateway } from "../tracking/tracking.gateway";
 import { SupabaseService } from "../auth/supabase.service";
+import { EscrowService } from "../escrow/escrow.service";
 import { Prisma, type PricingConfig } from "@prisma/client";
 import { CreateErrandDto } from "./dto/create-errand.dto";
 import type { ErrandStatus, ErrandType } from "@prisma/client";
@@ -87,6 +96,7 @@ export class ErrandsService {
     private readonly notificationsService: NotificationsService,
     private readonly trackingGateway: TrackingGateway,
     private readonly supabaseService: SupabaseService,
+    @Inject(forwardRef(() => EscrowService)) private readonly escrowService: EscrowService,
   ) {}
 
   /** Uploads a chat image/voice attachment for a participant and returns its public URL. */
@@ -110,7 +120,11 @@ export class ErrandsService {
     const pricing = await this.pricingService.getConfig();
     const rates = ratesForType(pricing, dto.type);
     const distanceFeeEtb = this.estimateDistanceFee(dto.stops, rates.feePerKmEtb);
+    const customer = await this.prisma.user.findUniqueOrThrow({ where: { id: customerId } });
 
+    // Starts in escrow_held, not requested — findAvailable() only shows
+    // "requested" errands to runners, so nobody sees this (or can accept it)
+    // until the webhook below confirms the charge actually went through.
     const errand = await this.prisma.errand.create({
       data: {
         customerId,
@@ -119,6 +133,7 @@ export class ErrandsService {
         baseSourcingFeeEtb: rates.baseFeeEtb,
         distanceFeeEtb,
         serviceFeeEtb: pricing.serviceFeeEtb,
+        status: "escrow_held",
         inputs: { create: dto.inputs },
         stops: {
           create: dto.stops.map((stop) => ({
@@ -126,12 +141,16 @@ export class ErrandsService {
             handoffCode: stop.type === "dropoff" ? generateHandoffCode() : undefined,
           })),
         },
-        statusEvents: { create: { status: "requested" } },
+        statusEvents: { create: { status: "escrow_held" } },
       },
       include: DETAIL_INCLUDE,
     });
-    this.notifyRunnersOfNewJob();
-    return errand;
+
+    const totalFeeEtb = rates.baseFeeEtb + distanceFeeEtb + Number(pricing.serviceFeeEtb);
+    await this.escrowService.initializeHold(errand.id, customer, totalFeeEtb);
+    // Re-fetch so the returned errand carries the checkout_url the client
+    // needs to open — it didn't exist yet when `errand` above was created.
+    return this.findOne(errand.id);
   }
 
   findAll(customerId?: string) {
@@ -244,6 +263,11 @@ export class ErrandsService {
       ],
       rates.feePerKmEtb,
     );
+    const customer = await this.prisma.user.findUniqueOrThrow({ where: { id: customerId } });
+    const itemsCostEtb = items.reduce((sum, item) => {
+      const product = products.find((p) => p.id === item.productId)!;
+      return sum + item.quantity * Number(product.priceEtb);
+    }, 0);
 
     const errand = await this.prisma.errand.create({
       data: {
@@ -253,6 +277,7 @@ export class ErrandsService {
         baseSourcingFeeEtb: rates.baseFeeEtb,
         distanceFeeEtb,
         serviceFeeEtb: pricing.serviceFeeEtb,
+        status: "escrow_held",
         stops: {
           create: [
             { order: 1, type: "pickup", lat: business.lat, lng: business.lng, label: business.name },
@@ -272,12 +297,17 @@ export class ErrandsService {
             return { productId: item.productId, quantity: item.quantity, unitPriceEtb: product.priceEtb };
           }),
         },
-        statusEvents: { create: { status: "requested" } },
+        statusEvents: { create: { status: "escrow_held" } },
       },
       include: DETAIL_INCLUDE,
     });
-    this.notifyRunnersOfNewJob();
-    return errand;
+
+    // Unlike a runner's own freeform purchase, a business order's item cost
+    // is known upfront — it rides in the same platform-fee charge instead of
+    // waiting on a separate receipt-approval step.
+    const totalFeeEtb = rates.baseFeeEtb + distanceFeeEtb + Number(pricing.serviceFeeEtb) + itemsCostEtb;
+    await this.escrowService.initializeHold(errand.id, customer, totalFeeEtb);
+    return this.findOne(errand.id);
   }
 
   /**
@@ -382,19 +412,34 @@ export class ErrandsService {
       include: DETAIL_INCLUDE,
     });
     if (status === "delivered" && updated.runnerId) {
-      await this.payOutRunner(updated.runnerId, updated.id, updated.baseSourcingFeeEtb, updated.distanceFeeEtb, updated.waitTimeFeeEtb);
+      // Folds in the item-cost reimbursement only if the customer's separate
+      // charge for it already succeeded — see ReceiptProof.chargeStatus. If
+      // that charge is still pending (a slow payment), confirmItemChargeAndPayout
+      // below sends the runner that difference as its own follow-up transfer
+      // once it does succeed.
+      const itemCostEtb =
+        updated.receipt?.chargeStatus === "held" ? updated.receipt.declaredAmountEtb : null;
+      await this.payOutRunner(
+        updated.runnerId,
+        updated.id,
+        updated.baseSourcingFeeEtb,
+        updated.distanceFeeEtb,
+        updated.waitTimeFeeEtb,
+        itemCostEtb,
+      );
+      await this.escrowService.release(updated.id);
     }
     this.notifyStatus(updated.id, updated.customerId, status, updated.createdAt);
     return updated;
   }
 
   /**
-   * Credits the runner for a delivered errand — a RunnerPayout record plus
-   * the matching bump to their running floatBalanceEtb (already shown on
-   * the runner app's Profile screen, but nothing wrote to it before this).
-   * Guarded by RunnerPayout's unique errandId: if updateStatus somehow runs
-   * twice for the same errand, the second attempt hits that constraint and
-   * is swallowed rather than double-paying the runner.
+   * Credits the runner for a delivered errand — a RunnerPayout record, the
+   * matching bump to their running floatBalanceEtb (shown on the runner
+   * app's Profile screen), and an actual Chapa bank transfer if they've set
+   * up payout details. Guarded by RunnerPayout's unique errandId: if
+   * updateStatus somehow runs twice for the same errand, the second attempt
+   * hits that constraint and is swallowed rather than double-paying.
    */
   private async payOutRunner(
     runnerId: string,
@@ -402,8 +447,9 @@ export class ErrandsService {
     baseSourcingFeeEtb: Prisma.Decimal,
     distanceFeeEtb: Prisma.Decimal,
     waitTimeFeeEtb: Prisma.Decimal | null,
+    itemCostEtb: Prisma.Decimal | null,
   ) {
-    const amountEtb = baseSourcingFeeEtb.plus(distanceFeeEtb).plus(waitTimeFeeEtb ?? 0);
+    const amountEtb = baseSourcingFeeEtb.plus(distanceFeeEtb).plus(waitTimeFeeEtb ?? 0).plus(itemCostEtb ?? 0);
     try {
       await this.prisma.$transaction([
         this.prisma.runnerPayout.create({ data: { runnerId, errandId, amountEtb } }),
@@ -413,7 +459,62 @@ export class ErrandsService {
         }),
       ]);
     } catch (err) {
-      if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002")) throw err;
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return;
+      throw err;
+    }
+
+    const runner = await this.prisma.runnerProfile.findUnique({ where: { id: runnerId } });
+    if (!runner) return;
+    const result = await this.escrowService.payoutToRunner(runner, Number(amountEtb), `dai-payout-${errandId}`);
+    await this.prisma.runnerPayout.update({
+      where: { errandId },
+      data: result.sent
+        ? { settledAt: new Date(), transferReference: result.reference }
+        : { transferFailedAt: new Date() },
+    });
+  }
+
+  /**
+   * Called by the Chapa webhook once the platform-fee checkout actually
+   * succeeds — flips the errand from escrow_held to requested so it becomes
+   * visible/acceptable to runners for the first time.
+   */
+  async confirmPaymentAndPublish(txRef: string) {
+    const escrow = await this.prisma.escrowTransaction.findUnique({ where: { providerReference: txRef } });
+    if (!escrow) return;
+    const errand = await this.prisma.errand.findUnique({ where: { id: escrow.errandId } });
+    if (!errand || errand.status !== "escrow_held") return;
+    await this.updateStatus(escrow.errandId, "requested");
+    this.notifyRunnersOfNewJob();
+  }
+
+  /**
+   * Called by the Chapa webhook once the item-cost reimbursement charge
+   * succeeds. If delivery already happened (payOutRunner ran without this
+   * amount, since the charge was still pending at that point), sends the
+   * runner the difference as a standalone follow-up transfer.
+   */
+  async confirmItemChargeAndPayout(txRef: string) {
+    const receipt = await this.prisma.receiptProof.findUnique({ where: { chargeTxRef: txRef } });
+    if (!receipt) return;
+    const payout = await this.prisma.runnerPayout.findUnique({ where: { errandId: receipt.errandId } });
+    if (!payout) return; // Not delivered yet — updateStatus will fold this in when it is.
+
+    const errand = await this.prisma.errand.findUnique({
+      where: { id: receipt.errandId },
+      include: { runner: true },
+    });
+    if (!errand?.runner) return;
+    const result = await this.escrowService.payoutToRunner(
+      errand.runner,
+      Number(receipt.declaredAmountEtb),
+      `dai-payout-item-${receipt.errandId}-${Date.now()}`,
+    );
+    if (result.sent) {
+      await this.prisma.runnerPayout.update({
+        where: { errandId: receipt.errandId },
+        data: { amountEtb: { increment: receipt.declaredAmountEtb } },
+      });
     }
   }
 
@@ -500,7 +601,11 @@ export class ErrandsService {
     if (!this.CANCELLABLE_STATUSES.includes(errand.status)) {
       throw new BadRequestException(`An errand that is "${errand.status}" can no longer be cancelled`);
     }
-    return this.updateStatus(errandId, "cancelled");
+    const cancelled = await this.updateStatus(errandId, "cancelled");
+    // A no-op if nothing was actually charged yet (still pending/failed) —
+    // see EscrowService.refund.
+    await this.escrowService.refund(errandId);
+    return cancelled;
   }
 
   /** Removes a cancelled order from the owning customer's own Orders list — the record itself is untouched. */
@@ -535,6 +640,15 @@ export class ErrandsService {
       where: { errandId },
       data: { approvedByCustomer: true, approvedAt: new Date() },
     });
+
+    // Only ever charges the amount the customer just confirmed — never
+    // before approval, since that number isn't real until this moment.
+    const customer = await this.prisma.user.findUniqueOrThrow({ where: { id: customerId } });
+    await this.escrowService.initializeItemCostCharge(
+      errandId,
+      customer,
+      Number(errand.receipt.declaredAmountEtb),
+    );
     return this.findOne(errandId);
   }
 

@@ -3,6 +3,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import type { ErrandStatus, RunnerApplicationStatus, VehicleType } from "@prisma/client";
 import { TrackingGateway } from "../tracking/tracking.gateway";
 import { NotificationsService } from "../notifications/notifications.service";
+import { EscrowService } from "../escrow/escrow.service";
 
 const ACTIVE_STATUSES: ErrandStatus[] = [
   "runner_assigned",
@@ -18,6 +19,7 @@ export class RunnersService {
     private readonly prisma: PrismaService,
     @Inject(forwardRef(() => TrackingGateway)) private readonly trackingGateway: TrackingGateway,
     private readonly notifications: NotificationsService,
+    private readonly escrowService: EscrowService,
   ) {}
 
   apply(userId: string, vehicleType: VehicleType) {
@@ -37,6 +39,19 @@ export class RunnersService {
   // upsert always does.
   updateVehicleType(userId: string, vehicleType: VehicleType) {
     return this.prisma.runnerProfile.update({ where: { userId }, data: { vehicleType } });
+  }
+
+  // Where payouts actually land — set once in the runner app's own
+  // settings, not re-entered per job.
+  updateBankDetails(
+    userId: string,
+    details: { bankCode: string; bankAccountNumber: string; bankAccountName: string },
+  ) {
+    return this.prisma.runnerProfile.update({ where: { userId }, data: details });
+  }
+
+  listBanks() {
+    return this.escrowService.listBanks();
   }
 
   listApplications(status?: RunnerApplicationStatus) {

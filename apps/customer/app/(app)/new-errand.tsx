@@ -4,6 +4,7 @@ import {
   Animated,
   Image,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -249,9 +250,12 @@ export default function NewErrandScreen() {
         })),
         maxBudgetEtb: maxBudgetEtb.trim() ? maxBudgetEtb.trim() : undefined,
       });
-      // Home itself now shows the live "finding an envoy" / envoy-found
-      // state for whatever's active — there's no separate confirmation
-      // screen to land on anymore.
+      // The errand exists but stays invisible to runners until this actually
+      // completes — see ErrandsService.create. Home's own takeover panel
+      // covers the wait once we're back from checkout.
+      if (errand.escrow?.checkoutUrl) {
+        await Linking.openURL(errand.escrow.checkoutUrl);
+      }
       router.replace("/");
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : t("business.genericError")));

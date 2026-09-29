@@ -1,6 +1,6 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -78,9 +78,12 @@ export default function BusinessDetailScreen() {
         items.map(([productId, quantity]) => ({ productId, quantity })),
         dropoff,
       );
-      // Home itself now shows the live "finding an envoy" / envoy-found
-      // state for whatever's active — there's no separate confirmation
-      // screen to land on anymore.
+      // The order exists but stays invisible to runners until this actually
+      // completes — see ErrandsService.createBusinessOrder. Home's own
+      // takeover panel covers the wait once we're back from checkout.
+      if (errand.escrow?.checkoutUrl) {
+        await Linking.openURL(errand.escrow.checkoutUrl);
+      }
       router.replace("/");
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : t("business.genericError")));

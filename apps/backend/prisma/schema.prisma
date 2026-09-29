@@ -72,10 +72,14 @@ enum StopType {
 }
 
 enum EscrowStatus {
+  // Checkout created, customer hasn't completed payment yet.
+  pending
   held
   released
   refunded
   partially_refunded
+  // Checkout expired, was cancelled, or Chapa reported a failed charge.
+  failed
 }
 
 // id has no default — it must equal the Supabase auth.users.id (uuid) for the same person
@@ -188,6 +192,13 @@ model RunnerProfile {
   vehicleType      VehicleType
   applicationStatus RunnerApplicationStatus @default(pending)
 
+  // Where payouts land — collected once, in the runner app's own settings,
+  // not at every payout. bankCode is Chapa's own bank identifier (from its
+  // GET /v1/banks list), not a routing number.
+  bankCode          String?
+  bankAccountNumber String?
+  bankAccountName   String?
+
   errands Errand[]       @relation("RunnerErrands")
   payouts RunnerPayout[]
   onlineSessions RunnerOnlineSession[]
@@ -289,6 +300,14 @@ model ReceiptProof {
   uploadedAt         DateTime  @default(now())
   approvedByCustomer Boolean   @default(false)
   approvedAt         DateTime?
+  // The item-cost reimbursement charge — only initiated once the customer
+  // approves, since the amount isn't known (and shouldn't be charged) before
+  // that. Separate from EscrowTransaction, which only ever covers Dai's own
+  // base+distance+service fee.
+  chargeTxRef        String?      @unique
+  chargeCheckoutUrl  String?
+  chargeStatus       EscrowStatus?
+  chargedAt          DateTime?
 }
 
 model EscrowTransaction {
@@ -297,10 +316,15 @@ model EscrowTransaction {
   errand             Errand       @relation(fields: [errandId], references: [id])
   customerId         String
   provider           String       @default("chapa")
-  providerReference  String
+  // Chapa's tx_ref — what we send them and what their webhook/verify calls
+  // echo back, so this is how an incoming webhook finds its way to a row.
+  providerReference  String       @unique
+  // Chapa's hosted payment page — the client opens this to actually collect
+  // payment. Cleared once payment completes; there's nothing left to open.
+  checkoutUrl        String?
   amountHeldEtb      Decimal
   amountReleasedEtb  Decimal?
-  status             EscrowStatus @default(held)
+  status             EscrowStatus @default(pending)
   createdAt          DateTime     @default(now())
   releasedAt         DateTime?
 }
@@ -313,7 +337,12 @@ model RunnerPayout {
   errand     Errand        @relation(fields: [errandId], references: [id])
   amountEtb  Decimal
   createdAt  DateTime      @default(now())
-  settledAt  DateTime?
+  // Set once the actual Chapa bank transfer succeeds — this record existing
+  // has always meant "the runner earned this," not "the runner has it in
+  // hand," and until now nothing distinguished the two.
+  settledAt         DateTime?
+  transferReference String?
+  transferFailedAt  DateTime?
 }
 
 model BusinessOrderItem {
