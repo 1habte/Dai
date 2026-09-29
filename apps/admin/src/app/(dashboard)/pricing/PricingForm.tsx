@@ -14,6 +14,21 @@ export type PricingConfig = {
   serviceFeeEtb: string | number;
 };
 
+// The backend's GET /pricing actually returns the full PricingConfig row —
+// id and updatedAt included — even though this type only names the fee
+// fields. Deriving values/canSave/the save payload from just these keys
+// (rather than every key initialPricing happens to have) keeps `id:
+// "default"` and an ISO date string out of the numeric validation below.
+const FIELD_KEYS = [
+  "doBaseFeeEtb",
+  "doFeePerKmEtb",
+  "findBaseFeeEtb",
+  "findFeePerKmEtb",
+  "sendBaseFeeEtb",
+  "sendFeePerKmEtb",
+  "serviceFeeEtb",
+] as const;
+
 const PILLARS = [
   {
     key: "do" as const,
@@ -47,7 +62,7 @@ export function PricingForm({
 }) {
   const supabase = createClient();
   const [values, setValues] = useState<Record<string, string>>(
-    Object.fromEntries(Object.entries(initialPricing).map(([k, v]) => [k, String(v)])),
+    Object.fromEntries(FIELD_KEYS.map((k) => [k, String(initialPricing[k])])),
   );
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
