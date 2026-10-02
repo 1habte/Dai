@@ -4,7 +4,10 @@ import { PrismaService } from "../prisma/prisma.service";
 
 interface ChapaInitializeResponse {
   status: "success" | "failed";
-  message?: string;
+  // Chapa returns a plain string for most failures, but a validation error
+  // (e.g. a rejected email) comes back as an object keyed by field name —
+  // see the logging below, which has to handle both.
+  message?: string | Record<string, unknown>;
   data?: { checkout_url: string };
 }
 
@@ -107,9 +110,10 @@ export class EscrowService {
     const body = (await res.json()) as ChapaInitializeResponse;
     const checkoutUrl = body.status === "success" ? (body.data?.checkout_url ?? null) : null;
     if (!checkoutUrl) {
-      this.logger.warn(`Chapa initialize failed for ${txRef}: ${body.message ?? res.status}`);
+      const reason = typeof body.message === "string" ? body.message : JSON.stringify(body.message ?? {});
+      this.logger.warn(`Chapa initialize failed for ${txRef} (HTTP ${res.status}): ${reason}`);
     }
-    return { checkoutUrl, failureMessage: body.message };
+    return { checkoutUrl, failureMessage: typeof body.message === "string" ? body.message : JSON.stringify(body.message) };
   }
 
   /**
