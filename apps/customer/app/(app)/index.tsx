@@ -21,6 +21,7 @@ import {
   getErrand,
   cancelErrand,
   verifyErrandPayment,
+  routeForSearch,
 } from "../../lib/errands";
 import { Business, listBusinesses } from "../../lib/businesses";
 import { listAddresses } from "../../lib/addresses";
@@ -323,8 +324,10 @@ export default function HomeScreen() {
   );
 
   function runSearch() {
-    if (!query.trim()) return;
-    router.push({ pathname: "/new-errand", params: { pillar: "find", query: query.trim() } });
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    const { pillar, type } = routeForSearch(trimmed);
+    router.push({ pathname: "/new-errand", params: { pillar, ...(type ? { type } : {}), query: trimmed } });
   }
 
   const heroSlides: HeroSlide[] = HERO_SLIDES.map((s) => ({

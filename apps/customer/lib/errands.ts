@@ -48,6 +48,27 @@ export interface PillarOption {
   fallback?: "dots" | "cart";
 }
 
+// The Home search box used to always land on "find" with no specific
+// option, meaning every search — "parcel", "forgotten keys", literally
+// anything — opened the same default Unlisted Market Item form regardless
+// of what was actually typed. A small keyword table routes the obviously
+// distinct request types (sending/forgetting something, queueing,
+// printing, shoe repair) to their real pillar+type; anything else
+// (groceries, food, medicine, gifts — genuinely "find & buy" requests)
+// falls through to the find pillar's default, same as before.
+const SEARCH_ROUTES: { pattern: RegExp; pillar: Pillar["key"]; type?: ErrandType }[] = [
+  { pattern: /\b(parcel|package|box|ship(ping)?)\b/i, pillar: "send", type: "parcel_transport" },
+  { pattern: /\b(forgot|forgotten|left (it|this|that) (at|behind)|my keys?)\b/i, pillar: "send", type: "forgotten_essentials" },
+  { pattern: /\b(queue|stand in line|embassy)\b/i, pillar: "do", type: "queue_holding" },
+  { pattern: /\b(print|photocopy|copy (this|these|a document))\b/i, pillar: "do", type: "document_service" },
+  { pattern: /\b(shoe|shoes|shoe[\s-]?shine|polish)\b/i, pillar: "do", type: "service_dropoff" },
+];
+
+export function routeForSearch(query: string): { pillar: Pillar["key"]; type?: ErrandType } {
+  const match = SEARCH_ROUTES.find((r) => r.pattern.test(query));
+  return match ? { pillar: match.pillar, type: match.type } : { pillar: "find" };
+}
+
 export interface Pillar {
   key: "do" | "find" | "send";
   word: string;
