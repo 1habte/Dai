@@ -7,6 +7,7 @@ import { AuthModule } from "./auth/auth.module";
 import { UsersModule } from "./users/users.module";
 import { ErrandsModule } from "./errands/errands.module";
 import { EscrowModule } from "./escrow/escrow.module";
+import { WalletModule } from "./wallet/wallet.module";
 import { RunnersModule } from "./runners/runners.module";
 import { BusinessModule } from "./business/business.module";
 import { TrackingModule } from "./tracking/tracking.module";
@@ -29,6 +30,7 @@ import { NotificationsModule } from "./notifications/notifications.module";
     NotificationsModule,
     ErrandsModule,
     EscrowModule,
+    WalletModule,
     RunnersModule,
     BusinessModule,
     TrackingModule,

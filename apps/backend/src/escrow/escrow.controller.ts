@@ -3,6 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { createHmac, timingSafeEqual } from "crypto";
 import { EscrowService } from "./escrow.service";
 import { ErrandsService } from "../errands/errands.service";
+import { WalletService } from "../wallet/wallet.service";
 
 interface ChapaWebhookPayload {
   event?: string;
@@ -24,6 +25,7 @@ export class EscrowController {
   constructor(
     private readonly escrowService: EscrowService,
     @Inject(forwardRef(() => ErrandsService)) private readonly errandsService: ErrandsService,
+    @Inject(forwardRef(() => WalletService)) private readonly walletService: WalletService,
     private readonly config: ConfigService,
   ) {}
 
@@ -67,6 +69,12 @@ export class EscrowController {
         await this.errandsService.confirmItemChargeAndPayout(txRef);
       } else {
         await this.escrowService.markItemChargeFailed(txRef);
+      }
+    } else if (txRef.startsWith("dai-topup-")) {
+      if (success) {
+        await this.walletService.confirmTopUp(txRef);
+      } else {
+        await this.escrowService.markTopUpFailed(txRef);
       }
     }
 

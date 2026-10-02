@@ -1,24 +1,78 @@
 import { COLORS, RADIUS, FONT } from "../../lib/theme";
-import { useState } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useState } from "react";
+import { Animated, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { useFocusEffect } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { EmptyState } from "../../components/EmptyState";
-import { ConfirmModal } from "../../components/ConfirmModal";
+import { LoadingDots } from "../../components/LoadingDots";
 import { useFadeIn } from "../../hooks/useFadeIn";
 import { useSession } from "../../context/session";
 import { useAppFont } from "../../lib/useAppFont";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { getWalletActivity, topUpWallet, type WalletTopUpRecord } from "../../lib/wallet";
+import { friendlyErrorMessage } from "../../lib/errorMessage";
+
+const PRESET_AMOUNTS = [100, 200, 500, 1000];
 
 export default function WalletScreen() {
   const { t } = useTranslation();
   const font = useAppFont();
   const insets = useSafeAreaInsets();
-  const { profile } = useSession();
+  const { profile, refreshProfile } = useSession();
   const [showTopUp, setShowTopUp] = useState(false);
+  const [amount, setAmount] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [activity, setActivity] = useState<WalletTopUpRecord[]>([]);
+  const [loadingActivity, setLoadingActivity] = useState(true);
   const bodyAnim = useFadeIn(80);
+
+  // Refreshes every time the screen regains focus — in particular, coming
+  // back from the Chapa checkout browser after a top-up, so the new balance
+  // and activity row show up without needing a manual pull-to-refresh.
+  useFocusEffect(
+    useCallback(() => {
+      refreshProfile().catch(() => {
+        // Best-effort — the screen still works off whatever profile is cached.
+      });
+      getWalletActivity()
+        .then(setActivity)
+        .catch(() => {
+          // Best-effort — the empty state covers this.
+        })
+        .finally(() => setLoadingActivity(false));
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
+  );
+
+  function openTopUp() {
+    setAmount("");
+    setError(null);
+    setShowTopUp(true);
+  }
+
+  async function submitTopUp() {
+    const value = Number(amount);
+    if (!value || value <= 0) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const { checkoutUrl } = await topUpWallet(value);
+      if (!checkoutUrl) {
+        setError(t("wallet.topUpErrorFallback"));
+        return;
+      }
+      setShowTopUp(false);
+      await Linking.openURL(checkoutUrl);
+    } catch (err) {
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("wallet.topUpErrorFallback")));
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <View style={styles.container}>
@@ -38,35 +92,117 @@ export default function WalletScreen() {
             <Ionicons name="wallet" size={96} color="rgba(255,255,255,0.06)" style={styles.balanceIcon} />
             <Text style={[styles.balanceLabel, { fontFamily: font("semibold") }]}>{t("wallet.balanceLabel")}</Text>
             <Text style={styles.balanceAmount}>
-              ETB {(profile?.walletBalanceEtb ?? 0).toLocaleString()}
+              ETB {Math.round(profile?.walletBalanceEtb ?? 0).toLocaleString()}
             </Text>
-            <Pressable style={styles.topUpButton} onPress={() => setShowTopUp(true)}>
+            <Pressable style={styles.topUpButton} onPress={openTopUp}>
               <Ionicons name="add" size={16} color={COLORS.navy} />
               <Text style={[styles.topUpText, { fontFamily: font("bold") }]}>{t("wallet.topUp")}</Text>
             </Pressable>
           </LinearGradient>
 
           <Text style={[styles.sectionTitle, { fontFamily: font("bold") }]}>{t("wallet.recentActivity")}</Text>
-          <View style={styles.emptyCard}>
-            <EmptyState
-              icon="receipt-outline"
-              title={t("wallet.noActivityYet")}
-              subtitle={t("wallet.noActivitySubtitle")}
-            />
-          </View>
+          {loadingActivity ? (
+            <View style={styles.loadingWrap}>
+              <LoadingDots />
+            </View>
+          ) : activity.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <EmptyState
+                icon="receipt-outline"
+                title={t("wallet.noActivityYet")}
+                subtitle={t("wallet.noActivitySubtitle")}
+              />
+            </View>
+          ) : (
+            <View style={styles.activityList}>
+              {activity.map((item) => (
+                <View key={item.id} style={styles.activityRow}>
+                  <View style={styles.activityIconWrap}>
+                    <Ionicons
+                      name={item.status === "pending" ? "time-outline" : "arrow-down-circle"}
+                      size={18}
+                      color={item.status === "pending" ? COLORS.slate : COLORS.green}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.activityLabel, { fontFamily: font("semibold") }]}>
+                      {item.status === "pending" ? t("wallet.topUpPending") : t("wallet.topUpReceived")}
+                    </Text>
+                    <Text style={styles.activityDate}>{new Date(item.createdAt).toLocaleDateString()}</Text>
+                  </View>
+                  <Text style={[styles.activityAmount, { fontFamily: font("extrabold") }]}>
+                    +{Math.round(Number(item.amountEtb)).toLocaleString()} ETB
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
         </Animated.View>
       </ScrollView>
 
-      <ConfirmModal
-        visible={showTopUp}
-        icon="wallet-outline"
-        title={t("wallet.topUpTitle")}
-        message={t("wallet.topUpComingSoon")}
-        confirmLabel={t("wallet.gotIt")}
-        cancelLabel={null}
-        onConfirm={() => setShowTopUp(false)}
-        onCancel={() => setShowTopUp(false)}
-      />
+      <Modal visible={showTopUp} transparent animationType="fade" onRequestClose={() => setShowTopUp(false)}>
+        <Pressable style={styles.modalBackdrop} onPress={() => setShowTopUp(false)}>
+          <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
+            <Text style={[styles.modalTitle, { fontFamily: font("extrabold") }]}>{t("wallet.topUpTitle")}</Text>
+            <Text style={styles.modalSubtitle}>{t("wallet.topUpSubtitle")}</Text>
+
+            <View style={styles.presetRow}>
+              {PRESET_AMOUNTS.map((preset) => {
+                const active = amount === String(preset);
+                return (
+                  <Pressable
+                    key={preset}
+                    style={[styles.presetChip, active && styles.presetChipActive]}
+                    onPress={() => setAmount(String(preset))}
+                  >
+                    <Text
+                      style={[
+                        styles.presetChipText,
+                        { fontFamily: font(active ? "bold" : "semibold") },
+                        active && styles.presetChipTextActive,
+                      ]}
+                    >
+                      {preset}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.amountInputRow}>
+              <TextInput
+                style={[styles.amountInput, { fontFamily: font("bold") }]}
+                value={amount}
+                onChangeText={setAmount}
+                keyboardType="number-pad"
+                placeholder="0"
+                placeholderTextColor="#9AA6B2"
+                autoFocus
+              />
+              <Text style={[styles.amountSuffix, { fontFamily: font("bold") }]}>ETB</Text>
+            </View>
+
+            {error && <Text style={styles.modalError}>{error}</Text>}
+
+            <View style={styles.modalButtonRow}>
+              <Pressable style={styles.modalCancelButton} onPress={() => setShowTopUp(false)} disabled={submitting}>
+                <Text style={[styles.modalCancelText, { fontFamily: font("bold") }]}>{t("common.cancel")}</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.modalConfirmButton, (!Number(amount) || submitting) && styles.modalButtonDisabled]}
+                onPress={submitTopUp}
+                disabled={!Number(amount) || submitting}
+              >
+                {submitting ? (
+                  <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
+                ) : (
+                  <Text style={[styles.modalConfirmText, { fontFamily: font("bold") }]}>{t("wallet.topUp")}</Text>
+                )}
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -97,10 +233,94 @@ const styles = StyleSheet.create({
   },
   topUpText: { color: COLORS.navy, fontSize: 13, fontFamily: FONT.bold },
   sectionTitle: { color: COLORS.navy, fontSize: 14, fontFamily: FONT.bold, marginBottom: 12 },
+  loadingWrap: { paddingVertical: 24, alignItems: "center" },
   emptyCard: {
     backgroundColor: COLORS.white,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
+  activityList: { gap: 10 },
+  activityRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 14,
+  },
+  activityIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.cream,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  activityLabel: { color: COLORS.navy, fontSize: 13.5 },
+  activityDate: { color: COLORS.muted, fontSize: 11, marginTop: 2 },
+  activityAmount: { color: COLORS.green, fontSize: 14 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(24,24,24,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 28,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: COLORS.white,
+    borderRadius: 22,
+    padding: 22,
+  },
+  modalTitle: { color: COLORS.navy, fontSize: 17, marginBottom: 4, textAlign: "center" },
+  modalSubtitle: { color: COLORS.slate, fontSize: 12.5, textAlign: "center", marginBottom: 18 },
+  presetRow: { flexDirection: "row", gap: 8, marginBottom: 14 },
+  presetChip: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 10,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+  },
+  presetChipActive: { backgroundColor: COLORS.amber, borderColor: COLORS.amber },
+  presetChipText: { color: COLORS.navy, fontSize: 13 },
+  presetChipTextActive: { color: COLORS.white },
+  amountInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderBottomWidth: 2,
+    borderBottomColor: COLORS.border,
+    paddingBottom: 12,
+    marginBottom: 16,
+  },
+  amountInput: { fontSize: 32, color: COLORS.navy, textAlign: "right", minWidth: 80 },
+  amountSuffix: { fontSize: 16, color: COLORS.slate },
+  modalError: { color: COLORS.red, fontSize: 12.5, textAlign: "center", marginBottom: 12 },
+  modalButtonRow: { flexDirection: "row", gap: 10 },
+  modalCancelButton: {
+    flex: 1,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    paddingVertical: 13,
+    alignItems: "center",
+  },
+  modalCancelText: { color: COLORS.slate, fontSize: 14 },
+  modalConfirmButton: {
+    flex: 1,
+    backgroundColor: COLORS.amber,
+    borderRadius: 14,
+    paddingVertical: 13,
+    alignItems: "center",
+  },
+  modalButtonDisabled: { opacity: 0.5 },
+  modalConfirmText: { color: COLORS.white, fontSize: 14 },
 });

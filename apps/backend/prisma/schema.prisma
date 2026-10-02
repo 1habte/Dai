@@ -105,6 +105,25 @@ model User {
   chatMessages      ChatMessage[]
   savedAddresses    SavedAddress[]
   pushTokens        PushToken[]
+  walletTopUps      WalletTopUp[]
+}
+
+// A standalone charge, not tied to any one errand — unlike EscrowTransaction
+// (always exactly one per errand), a customer can have any number of these.
+// On success, the webhook credits User.walletBalanceEtb directly; nothing
+// about this ever gets refunded or released the way an errand's hold does,
+// since the money isn't earmarked for anything specific yet.
+model WalletTopUp {
+  id                String       @id @default(uuid())
+  userId            String
+  user              User         @relation(fields: [userId], references: [id])
+  amountEtb         Decimal
+  provider          String       @default("chapa")
+  providerReference String       @unique
+  checkoutUrl       String?
+  status            EscrowStatus @default(pending)
+  createdAt         DateTime     @default(now())
+  settledAt         DateTime?
 }
 
 // One row per device that has registered for push — a user can have several
@@ -307,6 +326,7 @@ model ReceiptProof {
   chargeTxRef        String?      @unique
   chargeCheckoutUrl  String?
   chargeStatus       EscrowStatus?
+  chargeProvider     String       @default("chapa")
   chargedAt          DateTime?
 }
 

@@ -57,9 +57,59 @@ export class EscrowService {
   // Chapa requires an email and Dai's signup is phone-only — most accounts
   // have none. A synthetic address keyed off the phone number is a normal,
   // widely-used workaround for phone-first apps bolting onto email-shaped
-  // payment gateways; it never needs to actually receive mail.
+  // payment gateways; it never needs to actually receive mail. The domain
+  // has to be real and resolvable, though — Chapa's validator rejects any
+  // made-up domain with no DNS behind it (confirmed: dai-customer.app,
+  // dai-customer.com, and even the reserved example.com all fail with
+  // "validation.email"; only a domain that actually resolves, like this
+  // backend's own, passes). Falls back to a placeholder only if
+  // BACKEND_PUBLIC_URL somehow isn't set, which would already break the
+  // webhook callback too.
   private emailFor(user: { email: string | null; phone: string }): string {
-    return user.email ?? `${user.phone.replace(/[^0-9]/g, "")}@dai-customer.app`;
+    if (user.email) return user.email;
+    const backendUrl = this.config.get<string>("BACKEND_PUBLIC_URL", "");
+    let domain = "dai-customer.app";
+    try {
+      domain = new URL(backendUrl).hostname || domain;
+    } catch {
+      // Keep the placeholder — nothing works without BACKEND_PUBLIC_URL set
+      // anyway, since the webhook callback_url is built from it too.
+    }
+    return `${user.phone.replace(/[^0-9]/g, "")}@${domain}`;
+  }
+
+  /**
+   * The one place that actually calls Chapa's initialize endpoint — every
+   * checkout (the errand fee, an item-cost reimbursement, a wallet top-up)
+   * goes through this, differing only in the tx_ref prefix and what gets
+   * persisted with the result.
+   */
+  private async initializeCheckout(
+    txRef: string,
+    customer: { email: string | null; phone: string; fullName: string | null },
+    amountEtb: number,
+    description: string,
+  ): Promise<{ checkoutUrl: string | null; failureMessage?: string }> {
+    const res = await fetch(`${this.baseUrl}/transaction/initialize`, {
+      method: "POST",
+      headers: this.headers(),
+      body: JSON.stringify({
+        amount: amountEtb,
+        currency: "ETB",
+        email: this.emailFor(customer),
+        first_name: customer.fullName?.split(" ")[0] || "Dai",
+        last_name: customer.fullName?.split(" ").slice(1).join(" ") || "Customer",
+        tx_ref: txRef,
+        callback_url: `${this.config.get<string>("BACKEND_PUBLIC_URL", "")}/escrow/webhook/chapa`,
+        customization: { title: "Dai", description },
+      }),
+    });
+    const body = (await res.json()) as ChapaInitializeResponse;
+    const checkoutUrl = body.status === "success" ? (body.data?.checkout_url ?? null) : null;
+    if (!checkoutUrl) {
+      this.logger.warn(`Chapa initialize failed for ${txRef}: ${body.message ?? res.status}`);
+    }
+    return { checkoutUrl, failureMessage: body.message };
   }
 
   /**
@@ -74,27 +124,7 @@ export class EscrowService {
     amountHeldEtb: number,
   ) {
     const txRef = `dai-order-${errandId}-${Date.now()}`;
-
-    const res = await fetch(`${this.baseUrl}/transaction/initialize`, {
-      method: "POST",
-      headers: this.headers(),
-      body: JSON.stringify({
-        amount: amountHeldEtb,
-        currency: "ETB",
-        email: this.emailFor(customer),
-        first_name: customer.fullName?.split(" ")[0] || "Dai",
-        last_name: customer.fullName?.split(" ").slice(1).join(" ") || "Customer",
-        tx_ref: txRef,
-        callback_url: `${this.config.get<string>("BACKEND_PUBLIC_URL", "")}/escrow/webhook/chapa`,
-        customization: { title: "Dai", description: "Errand delivery fee" },
-      }),
-    });
-
-    const body = (await res.json()) as ChapaInitializeResponse;
-    const checkoutUrl = body.status === "success" ? (body.data?.checkout_url ?? null) : null;
-    if (!checkoutUrl) {
-      this.logger.warn(`Chapa initialize failed for errand ${errandId}: ${body.message ?? res.status}`);
-    }
+    const { checkoutUrl } = await this.initializeCheckout(txRef, customer, amountHeldEtb, "Errand delivery fee");
 
     await this.prisma.escrowTransaction.create({
       data: {
@@ -146,13 +176,58 @@ export class EscrowService {
     });
   }
 
-  /** Refunds whatever was actually charged for this errand's platform fee — a no-op if nothing was. */
+  /**
+   * Funds an errand's platform fee straight from the customer's wallet
+   * balance instead of a Chapa checkout — synchronous and immediate, so
+   * unlike initializeHold the errand can go straight to "requested" with
+   * no webhook to wait for. Still creates an EscrowTransaction (provider
+   * "wallet", not "chapa") so release/refund keep working the same way
+   * regardless of how the fee was actually paid.
+   */
+  async payFromWallet(errandId: string, customerId: string, amountEtb: number) {
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: customerId },
+        data: { walletBalanceEtb: { decrement: amountEtb } },
+      }),
+      this.prisma.escrowTransaction.create({
+        data: {
+          errandId,
+          customerId,
+          provider: "wallet",
+          providerReference: `wallet-${errandId}`,
+          amountHeldEtb: amountEtb,
+          status: "held",
+        },
+      }),
+    ]);
+  }
+
+  /**
+   * Refunds whatever was actually charged for this errand's platform fee —
+   * a no-op if nothing was. A wallet-funded hold refunds straight back to
+   * the balance it came from instead of calling Chapa, which never saw
+   * that charge in the first place.
+   */
   async refund(errandId: string) {
     const escrow = await this.prisma.escrowTransaction.findUnique({ where: { errandId } });
     if (!escrow || (escrow.status !== "held" && escrow.status !== "released")) {
       // Nothing was ever actually charged (still pending/failed) — there's
       // no real money to send back.
       return null;
+    }
+
+    if (escrow.provider === "wallet") {
+      return this.prisma.$transaction([
+        this.prisma.user.update({
+          where: { id: escrow.customerId },
+          data: { walletBalanceEtb: { increment: escrow.amountHeldEtb } },
+        }),
+        this.prisma.escrowTransaction.update({
+          where: { errandId },
+          data: { status: "refunded", amountReleasedEtb: 0 },
+        }),
+      ]).then(([, updated]) => updated);
     }
 
     const res = await fetch(`${this.baseUrl}/refund/${encodeURIComponent(escrow.providerReference)}`, {
@@ -176,36 +251,43 @@ export class EscrowService {
    * The Flow B charge — only ever called once the customer has approved the
    * runner's declared receipt amount, so there's never a need to charge an
    * unconfirmed number. Lives on ReceiptProof, not EscrowTransaction — see
-   * that model's own comment for why they're kept separate.
+   * that model's own comment for why they're kept separate. Tries the
+   * wallet first, same as the platform fee at errand creation — a
+   * sufficient balance settles synchronously with no checkout to wait for.
    */
   async initializeItemCostCharge(
     errandId: string,
-    customer: { id: string; email: string | null; phone: string; fullName: string | null },
+    customer: { id: string; email: string | null; phone: string; fullName: string | null; walletBalanceEtb: unknown },
     amountEtb: number,
   ) {
+    if (Number(customer.walletBalanceEtb) >= amountEtb) {
+      await this.prisma.$transaction([
+        this.prisma.user.update({
+          where: { id: customer.id },
+          data: { walletBalanceEtb: { decrement: amountEtb } },
+        }),
+        this.prisma.receiptProof.update({
+          where: { errandId },
+          data: {
+            chargeTxRef: `wallet-item-${errandId}-${Date.now()}`,
+            chargeProvider: "wallet",
+            chargeStatus: "held",
+            chargedAt: new Date(),
+            chargeCheckoutUrl: null,
+          },
+        }),
+      ]);
+      return { checkoutUrl: null };
+    }
+
     const txRef = `dai-item-${errandId}-${Date.now()}`;
-
-    const res = await fetch(`${this.baseUrl}/transaction/initialize`, {
-      method: "POST",
-      headers: this.headers(),
-      body: JSON.stringify({
-        amount: amountEtb,
-        currency: "ETB",
-        email: this.emailFor(customer),
-        first_name: customer.fullName?.split(" ")[0] || "Dai",
-        tx_ref: txRef,
-        callback_url: `${this.config.get<string>("BACKEND_PUBLIC_URL", "")}/escrow/webhook/chapa`,
-        customization: { title: "Dai", description: "Item cost reimbursement" },
-      }),
-    });
-
-    const body = (await res.json()) as ChapaInitializeResponse;
-    const checkoutUrl = body.status === "success" ? (body.data?.checkout_url ?? null) : null;
+    const { checkoutUrl } = await this.initializeCheckout(txRef, customer, amountEtb, "Item cost reimbursement");
 
     await this.prisma.receiptProof.update({
       where: { errandId },
       data: {
         chargeTxRef: txRef,
+        chargeProvider: "chapa",
         chargeCheckoutUrl: checkoutUrl,
         chargeStatus: checkoutUrl ? "pending" : "failed",
       },
@@ -225,6 +307,39 @@ export class EscrowService {
     return this.prisma.receiptProof.updateMany({
       where: { chargeTxRef: txRef, chargeStatus: "pending" },
       data: { chargeStatus: "failed", chargeCheckoutUrl: null },
+    });
+  }
+
+  /**
+   * Starts a wallet top-up — not tied to any errand, unlike the other
+   * charges here. The balance itself is only credited once the webhook
+   * confirms this succeeded (see WalletService.confirmTopUp).
+   */
+  async initializeWalletTopUp(
+    customer: { id: string; email: string | null; phone: string; fullName: string | null },
+    amountEtb: number,
+  ) {
+    const txRef = `dai-topup-${customer.id}-${Date.now()}`;
+    const { checkoutUrl } = await this.initializeCheckout(txRef, customer, amountEtb, "Wallet top-up");
+
+    await this.prisma.walletTopUp.create({
+      data: {
+        userId: customer.id,
+        amountEtb,
+        provider: "chapa",
+        providerReference: txRef,
+        checkoutUrl,
+        status: checkoutUrl ? "pending" : "failed",
+      },
+    });
+
+    return { checkoutUrl };
+  }
+
+  async markTopUpFailed(txRef: string) {
+    return this.prisma.walletTopUp.updateMany({
+      where: { providerReference: txRef, status: "pending" },
+      data: { status: "failed", checkoutUrl: null },
     });
   }
 
