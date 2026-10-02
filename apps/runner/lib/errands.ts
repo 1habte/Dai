@@ -78,6 +78,7 @@ export interface ReceiptRecord {
   photoUrl: string;
   declaredAmountEtb: string;
   approvedByCustomer: boolean;
+  chargeStatus: "pending" | "held" | "released" | "refunded" | "partially_refunded" | "failed" | null;
 }
 
 export interface ActiveErrand extends AvailableErrand {
@@ -124,9 +125,29 @@ export async function uploadChatMedia(errandId: string, uri: string, mimeType: s
   return apiUpload<{ url: string }>(`/errands/${errandId}/chat/upload`, uri, mimeType);
 }
 
+// amount goes in the query string, not the multipart body — apiUpload's
+// File.upload() only sends the one file field (see its own comment on why),
+// so there's nowhere else to put it.
+export async function submitReceipt(errandId: string, uri: string, mimeType: string, declaredAmountEtb: number) {
+  return apiUpload<ActiveErrand>(
+    `/errands/${errandId}/receipt?amount=${encodeURIComponent(declaredAmountEtb)}`,
+    uri,
+    mimeType,
+  );
+}
+
 // Mirrors the backend's TYPE_TO_PILLAR (errands.service.ts) — only Find
 // jobs involve actually sourcing/buying an item before heading back.
 const FIND_TYPES: ErrandType[] = ["custom_procurement", "forgotten_essentials", "business_order"];
 export function isFindPillar(type: ErrandType): boolean {
   return FIND_TYPES.includes(type);
+}
+
+// Only these two have a price that's unknown until the runner is actually
+// standing in front of the item — business_order already knows its cost
+// from the catalog at creation, so it skips the submit-price/approval step
+// entirely and goes straight from sourcing to heading back.
+const RECEIPT_REQUIRED_TYPES: ErrandType[] = ["custom_procurement", "forgotten_essentials"];
+export function requiresReceiptApproval(type: ErrandType): boolean {
+  return RECEIPT_REQUIRED_TYPES.includes(type);
 }

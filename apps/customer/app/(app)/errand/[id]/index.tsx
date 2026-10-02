@@ -560,30 +560,44 @@ export default function ErrandTrackingScreen() {
               <Text style={styles.cardLabel}>{t("tracking.receipt")}</Text>
               <Text style={styles.cardValue}>{errand.receipt.declaredAmountEtb} ETB</Text>
               <Text style={styles.receiptStatus}>
-                {errand.receipt.approvedByCustomer ? t("tracking.approved") : t("tracking.awaitingApproval")}
+                {errand.receipt.chargeStatus === "held"
+                  ? t("tracking.approved")
+                  : errand.receipt.chargeStatus === "failed"
+                    ? t("tracking.paymentFailed")
+                    : errand.receipt.chargeStatus === "pending"
+                      ? t("tracking.paymentPending")
+                      : t("tracking.awaitingApproval")}
               </Text>
-              {!errand.receipt.approvedByCustomer && !isTerminalIssue && (
-                <View style={styles.receiptActionsRow}>
-                  <Pressable
-                    style={styles.receiptRejectButton}
-                    onPress={() => setConfirmOpen("reject")}
-                    disabled={submitting}
-                  >
-                    <Text style={styles.receiptRejectText}>{t("tracking.reject")}</Text>
-                  </Pressable>
-                  <Pressable
-                    style={styles.receiptApproveButton}
-                    onPress={approveAndPay}
-                    disabled={submitting}
-                  >
-                    {submitting ? (
-                      <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
-                    ) : (
-                      <Text style={styles.receiptApproveText}>{t("tracking.approve")}</Text>
+              {errand.receipt.chargeStatus !== "held" &&
+                errand.receipt.chargeStatus !== "pending" &&
+                !isTerminalIssue && (
+                  <View style={styles.receiptActionsRow}>
+                    {!errand.receipt.approvedByCustomer && (
+                      <Pressable
+                        style={styles.receiptRejectButton}
+                        onPress={() => setConfirmOpen("reject")}
+                        disabled={submitting}
+                      >
+                        <Text style={styles.receiptRejectText}>{t("tracking.reject")}</Text>
+                      </Pressable>
                     )}
-                  </Pressable>
-                </View>
-              )}
+                    <Pressable
+                      style={styles.receiptApproveButton}
+                      onPress={approveAndPay}
+                      disabled={submitting}
+                    >
+                      {submitting ? (
+                        <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
+                      ) : (
+                        <Text style={styles.receiptApproveText}>
+                          {errand.receipt.chargeStatus === "failed"
+                            ? t("tracking.retryPayment")
+                            : t("tracking.approve")}
+                        </Text>
+                      )}
+                    </Pressable>
+                  </View>
+                )}
             </View>
           )}
 

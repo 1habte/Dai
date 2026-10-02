@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards, UseInterceptors, UploadedFile } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards, UseInterceptors, UploadedFile } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import type { AuthUser as SupabaseUser } from "../auth/supabase.service";
 import type { ErrandStatus } from "@prisma/client";
@@ -92,6 +92,18 @@ export class ErrandsController {
   @Delete(":id")
   remove(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
     return this.errandsService.removeFromHistory(id, user.id);
+  }
+
+  // Same memory-size cap as the chat upload — a runner's price photo.
+  @Post(":id/receipt")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 15 * 1024 * 1024 } }))
+  submitReceipt(
+    @Param("id") id: string,
+    @CurrentUser() user: SupabaseUser,
+    @UploadedFile() file: Express.Multer.File,
+    @Query("amount") amount: string,
+  ) {
+    return this.errandsService.submitReceipt(id, user.id, file, Number(amount));
   }
 
   @Patch(":id/receipt/approve")

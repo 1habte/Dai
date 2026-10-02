@@ -7,6 +7,7 @@
 export const en = {
   common: {
     cancel: "Cancel",
+    confirm: "Confirm",
     retry: "Try Again",
     loading: "Loading…",
     locationNotSet: "Location not set",
@@ -60,6 +61,8 @@ export const en = {
     bicycle: "Bicycle",
     onFoot: "On Foot",
     car: "Car",
+    changeVehicleConfirmTitle: "Change your vehicle?",
+    changeVehicleConfirmMessage: "This updates what customers and dispatch see you riding to {{vehicle}}.",
   },
   apply: {
     greeting: "Hi, {{name}}",
@@ -118,6 +121,18 @@ export const en = {
     verify: "Verify",
     confirmPickup: "Confirm Pickup",
     confirmArrival: "Confirm Arrival",
+    markPurchased: "Mark as Purchased",
+    submitPriceTitle: "Submit the price",
+    submitPriceSubtext: "Add a photo of the price and the amount — the customer has to approve and pay before you buy it.",
+    addPricePhoto: "Add Photo",
+    declaredAmountPlaceholder: "Amount (ETB)",
+    submitPrice: "Submit for Approval",
+    submitReceiptErrorFallback: "Could not submit the price",
+    photoPermissionError: "Allow photo access in Settings to send images.",
+    priceSubmitted: "Price submitted",
+    receiptAwaitingApproval: "Waiting for the customer to approve.",
+    receiptPaymentPending: "Customer is completing payment…",
+    receiptPaymentFailed: "Payment failed — waiting for the customer to retry.",
   },
   jobs: {
     activeJobTitle: "Active Job",

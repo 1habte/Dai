@@ -89,10 +89,19 @@ interface StopState {
   lng: number | null;
   label: string;
   query: string;
+  // Which of selectedOption.stops this represents, if any — undefined for a
+  // customer-added extra. Tracked explicitly rather than inferred from array
+  // position, since extras now insert in the middle (see addStop) instead of
+  // only ever at the end.
+  specIndex?: number;
+  // Round Trip's auto-added mirror-of-pickup closing leg — also has no spec
+  // of its own, but unlike an extra it's never removable and always sorts
+  // last.
+  isAutoReturn?: boolean;
 }
 
-function emptyStop(kind: StopKind): StopState {
-  return { kind, lat: null, lng: null, label: "", query: "" };
+function emptyStop(kind: StopKind, specIndex?: number): StopState {
+  return { kind, lat: null, lng: null, label: "", query: "", specIndex };
 }
 
 export default function NewErrandScreen() {
@@ -109,7 +118,9 @@ export default function NewErrandScreen() {
   const selectedOption = pillar.options.find((o) => o.label === selectedLabel) ?? initialOption;
 
   const [description, setDescription] = useState(params.query ?? "");
-  const [stops, setStops] = useState<StopState[]>(() => initialOption.stops.map((s) => emptyStop(s.kind)));
+  const [stops, setStops] = useState<StopState[]>(() =>
+    initialOption.stops.map((s, i) => emptyStop(s.kind, i)),
+  );
   const [tripType, setTripType] = useState<TripType>("one_way");
   const [pickingIndex, setPickingIndex] = useState<number | null>(null);
   const [pickingInitialCenter, setPickingInitialCenter] = useState<PickedLocation | null>(null);
@@ -136,24 +147,27 @@ export default function NewErrandScreen() {
   // for Shoe Polishing, a single drop-off for a "buy it for me" request,
   // etc.) — switching options starts the stop list over from that shape.
   useEffect(() => {
-    setStops(selectedOption.stops.map((s) => emptyStop(s.kind)));
+    setStops(selectedOption.stops.map((s, i) => emptyStop(s.kind, i)));
     setPickingIndex(null);
     setTripType("one_way");
   }, [selectedOption]);
 
   // Round Trip's return stop always mirrors the pickup — it's not something
   // the customer edits directly, so keep it in sync whenever the pickup
-  // changes instead of letting it go stale.
+  // changes instead of letting it go stale. Found by isAutoReturn rather
+  // than a fixed index, since extra stops (see addStop) can now sit before
+  // it in the array.
   useEffect(() => {
     if (tripType !== "round") return;
     const pickup = stops[0];
     if (!pickup) return;
     setStops((prev) => {
-      if (prev.length < requiredCount + 1) return prev;
-      const returnStop = prev[requiredCount];
+      const returnIndex = prev.findIndex((s) => s.isAutoReturn);
+      if (returnIndex === -1) return prev;
+      const returnStop = prev[returnIndex];
       if (returnStop.lat === pickup.lat && returnStop.lng === pickup.lng) return prev;
       return prev.map((s, i) =>
-        i === requiredCount
+        i === returnIndex
           ? {
               ...s,
               lat: pickup.lat,
@@ -169,7 +183,10 @@ export default function NewErrandScreen() {
   function handleTripTypeChange(next: TripType) {
     setTripType(next);
     setStops((prev) => {
-      const base = prev.slice(0, requiredCount);
+      // Extras are dropped when the trip type changes — same as before,
+      // just filtered by identity now instead of by array slice, since an
+      // extra's position is no longer guaranteed to be at the end.
+      const base = prev.filter((s) => s.specIndex != null);
       if (next === "round") {
         const pickup = base[0];
         return [
@@ -180,6 +197,7 @@ export default function NewErrandScreen() {
             lng: pickup?.lng ?? null,
             label: pickup?.label ? t("newErrand.returnToLabel", { label: pickup.label }) : "",
             query: "",
+            isAutoReturn: true,
           },
         ];
       }
@@ -190,7 +208,10 @@ export default function NewErrandScreen() {
   const canSubmit =
     description.trim().length > 0 &&
     !loading &&
-    stops.every((s, i) => selectedOption.stops[i]?.optional === true || (s.lat != null && s.lng != null));
+    stops.every((s) => {
+      const optional = s.specIndex != null && selectedOption.stops[s.specIndex]?.optional === true;
+      return optional || (s.lat != null && s.lng != null);
+    });
 
   function updateStop(index: number, patch: Partial<StopState>) {
     setStops((prev) => prev.map((s, i) => (i === index ? { ...s, ...patch } : s)));
@@ -214,18 +235,20 @@ export default function NewErrandScreen() {
     setPickingIndex(null);
   }
 
-  // A trailing dropoff (the required "Deliver to", or Round Trip's
-  // auto-return) always represents the final destination — new stops slot
-  // in immediately before it instead of after, so it stays last no matter
-  // how many get added. An option with nothing trailing (e.g. Queue
-  // Holding's single freeform location) just appends normally.
+  // The option's own final destination (the required "Deliver to") always
+  // stays the last real stop before Round Trip's auto-return leg — new
+  // stops insert right before it, as waypoints on the way there, found by
+  // identity (specIndex) rather than array position since earlier extras
+  // may already sit before it. An option with nothing to deliver to (e.g.
+  // Queue Holding's single freeform location) just appends normally.
   function addStop() {
     setStops((prev) => {
       const newStop = emptyStop("dropoff");
-      if (prev.length > 0 && prev[prev.length - 1].kind === "dropoff") {
-        return [...prev.slice(0, -1), newStop, prev[prev.length - 1]];
-      }
-      return [...prev, newStop];
+      const finalIndex = prev.findIndex(
+        (s) => s.specIndex === requiredCount - 1 && s.kind === "dropoff",
+      );
+      if (finalIndex === -1) return [...prev, newStop];
+      return [...prev.slice(0, finalIndex), newStop, ...prev.slice(finalIndex)];
     });
   }
 
@@ -250,9 +273,18 @@ export default function NewErrandScreen() {
         })),
         maxBudgetEtb: maxBudgetEtb.trim() ? maxBudgetEtb.trim() : undefined,
       });
-      // The errand exists but stays invisible to runners until this actually
-      // completes — see ErrandsService.create. Home's own takeover panel
-      // covers the wait once we're back from checkout.
+      // The errand exists but stays invisible to runners until payment
+      // actually completes — see ErrandsService.create. A sufficient wallet
+      // balance settles it immediately server-side (status "held", no
+      // checkout needed); otherwise there's a real Chapa checkout to open.
+      // If payment couldn't even be initialized, the errand is stuck with no
+      // way to pay for it — surface that now rather than silently sending
+      // the customer to a "Finding an Envoy" screen that will never find
+      // anyone.
+      if (errand.escrow?.status === "failed") {
+        setError(t("newErrand.paymentInitErrorFallback"));
+        return;
+      }
       if (errand.escrow?.checkoutUrl) {
         await Linking.openURL(errand.escrow.checkoutUrl);
       }
@@ -428,32 +460,19 @@ export default function NewErrandScreen() {
           </SectionLabel>
           <View style={styles.stopList}>
           {(() => {
-            // The required spec array and the live `stops` array only line up
-            // index-for-index at the front (leading required stops never
-            // move) and, for a non-round option, at the very end (the
-            // required dropoff — see addStop). Extras sit in between with no
-            // spec of their own, and Round Trip's auto-return stop is a live
-            // stop with no spec at all, always last.
-            const optionEndsInDropoff = selectedOption.stops[selectedOption.stops.length - 1]?.kind === "dropoff";
-            const isRound = selectedOption.supportsTripTypes && tripType === "round";
-            const leadingRequiredCount = isRound ? requiredCount : requiredCount - (optionEndsInDropoff ? 1 : 0);
-
+            // Each stop now carries its own identity (specIndex / isAutoReturn
+            // — see StopState) instead of that being inferred from array
+            // position, since extras insert in the middle (see addStop), not
+            // only ever at the end.
             return stops.map((stop, index) => {
-              const isLastStop = index === stops.length - 1;
-              const isAutoReturnStop = isRound && isLastStop;
-              const spec =
-                index < leadingRequiredCount
-                  ? selectedOption.stops[index]
-                  : !isRound && isLastStop && optionEndsInDropoff
-                    ? selectedOption.stops[requiredCount - 1]
-                    : undefined;
+              const isAutoReturnStop = stop.isAutoReturn === true;
+              const spec = stop.specIndex != null ? selectedOption.stops[stop.specIndex] : undefined;
               const prompt = spec?.prompt
                 ? translatedPrompt(spec.prompt)
                 : isAutoReturnStop
                   ? t("newErrand.returnToPickup")
                   : t("newErrand.additionalStop");
-              const isPinnedTail = isLastStop && (optionEndsInDropoff || isRound);
-              const removable = index >= leadingRequiredCount && !isPinnedTail;
+              const removable = stop.specIndex == null && !isAutoReturnStop;
               const isSet = stop.lat != null;
 
             return (

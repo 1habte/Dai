@@ -5,6 +5,7 @@ import type { TranslationKeys } from "./en";
 export const am: TranslationKeys = {
   common: {
     cancel: "ይቅር",
+    confirm: "አረጋግጥ",
     retry: "እንደገና ሞክር",
     loading: "በመጫን ላይ…",
     locationNotSet: "አድራሻ አልተቀመጠም",
@@ -58,6 +59,8 @@ export const am: TranslationKeys = {
     bicycle: "ብስክሌት",
     onFoot: "በእግር",
     car: "መኪና",
+    changeVehicleConfirmTitle: "ተሽከርካሪዎን ይቀይሩ?",
+    changeVehicleConfirmMessage: "ይህ ደንበኞች እና ዲስፓች የሚያዩትን ወደ {{vehicle}} ያዘምናል።",
   },
   apply: {
     greeting: "ሰላም፣ {{name}}",
@@ -116,6 +119,18 @@ export const am: TranslationKeys = {
     verify: "አረጋግጥ",
     confirmPickup: "መውሰጃ አረጋግጥ",
     confirmArrival: "መድረሻ አረጋግጥ",
+    markPurchased: "እንደ ተገዛ ምልክት አድርግ",
+    submitPriceTitle: "ዋጋውን አስገባ",
+    submitPriceSubtext: "የዋጋ ፎቶ እና መጠኑን ጨምር — ከመግዛትህ በፊት ደንበኛው ማረጋገጥ እና መክፈል አለበት።",
+    addPricePhoto: "ፎቶ ጨምር",
+    declaredAmountPlaceholder: "መጠን (ብር)",
+    submitPrice: "ለማረጋገጫ አስገባ",
+    submitReceiptErrorFallback: "ዋጋውን ማስገባት አልተቻለም",
+    photoPermissionError: "ምስሎችን ለመላክ በቅንብሮች ውስጥ የፎቶ መዳረሻን ፍቀድ።",
+    priceSubmitted: "ዋጋ ገብቷል",
+    receiptAwaitingApproval: "ደንበኛው እንዲያረጋግጥ በመጠባበቅ ላይ።",
+    receiptPaymentPending: "ደንበኛው ክፍያን በማጠናቀቅ ላይ…",
+    receiptPaymentFailed: "ክፍያ አልተሳካም — ደንበኛው እንደገና እስኪሞክር በመጠባበቅ ላይ።",
   },
   jobs: {
     activeJobTitle: "ንቁ ስራ",

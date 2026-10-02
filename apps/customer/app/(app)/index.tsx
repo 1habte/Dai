@@ -312,6 +312,13 @@ export default function HomeScreen() {
     onPress: s.onPress,
   }));
 
+  // While a request is active, this header should show where THAT request
+  // is actually headed, not the saved/default address — those two are often
+  // different (a one-off delivery address vs. "Home"), and showing the
+  // wrong one here reads as a bug even though it was always just the
+  // account-wide default.
+  const activeDropoffLabel = activeDetail?.stops.find((s) => s.type === "dropoff")?.label ?? null;
+
   if (!initialReady) {
     return <HomeSkeleton />;
   }
@@ -324,7 +331,7 @@ export default function HomeScreen() {
           <View style={styles.locationTextCol}>
             <Text style={[styles.locationLabel, { fontFamily: font("regular") }]}>{t("home.deliverTo")}</Text>
             <Text style={[styles.locationValue, { fontFamily: font("bold") }]} numberOfLines={1}>
-              {primaryAddress ?? t("home.addDeliveryAddress")}
+              {activeSummary ? (activeDropoffLabel ?? t("common.loading")) : (primaryAddress ?? t("home.addDeliveryAddress"))}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={COLORS.slate} />

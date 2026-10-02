@@ -5,9 +5,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
+import * as ImagePicker from "expo-image-picker";
 import {
   isFindPillar,
   markStopComplete,
+  requiresReceiptApproval,
+  submitReceipt,
   updateErrandStatus,
   verifyHandoff,
   type ActiveErrand,
@@ -65,6 +68,19 @@ function nextOptionsFor(errand: ActiveErrand): NextOption[] {
     case "runner_assigned":
       return [{ status: "sourcing", labelKey: "activeJob.startSourcing", icon: "search-outline" }];
     case "sourcing":
+      // custom_procurement/forgotten_essentials need the customer to
+      // approve (and pay for) the declared price first — ReceiptCard below
+      // handles that step instead of a plain advance button.
+      return requiresReceiptApproval(errand.type)
+        ? []
+        : [{ status: "en_route", labelKey: "activeJob.headingBack", icon: "navigate-outline" }];
+    case "awaiting_customer_approval":
+      // Only unlocked once the item-cost charge has actually cleared — see
+      // the same guard server-side in ErrandsService.updateStatus.
+      return errand.receipt?.chargeStatus === "held"
+        ? [{ status: "purchased", labelKey: "activeJob.markPurchased", icon: "checkmark-done-outline" }]
+        : [];
+    case "purchased":
       return [{ status: "en_route", labelKey: "activeJob.headingBack", icon: "navigate-outline" }];
     default:
       return [];
@@ -219,6 +235,8 @@ export function ActiveJobView({
         />
       ))}
 
+      <ReceiptCard errand={errand} onChange={onChange} />
+
       {error && <Text style={styles.errorText}>{error}</Text>}
 
       {nextOptions.length > 0 && (
@@ -251,6 +269,107 @@ export function ActiveJobView({
       )}
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+// Only rendered for custom_procurement/forgotten_essentials while sourcing
+// (to submit the declared price) or awaiting_customer_approval (to show
+// where that approval/payment stands) — see requiresReceiptApproval.
+function ReceiptCard({ errand, onChange }: { errand: ActiveErrand; onChange: (e: ActiveErrand) => void }) {
+  const { t } = useTranslation();
+  const font = useAppFont();
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!requiresReceiptApproval(errand.type)) return null;
+  if (errand.status !== "sourcing" && errand.status !== "awaiting_customer_approval") return null;
+
+  async function pickPhoto() {
+    setError(null);
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setError(t("activeJob.photoPermissionError"));
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 });
+    if (result.canceled || !result.assets[0]) return;
+    setPhotoUri(result.assets[0].uri);
+  }
+
+  async function submit() {
+    const value = Number(amount);
+    if (!photoUri || !Number.isFinite(value) || value <= 0) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(await submitReceipt(errand.id, photoUri, "image/jpeg", value));
+    } catch (err) {
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("activeJob.submitReceiptErrorFallback")));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (errand.status === "awaiting_customer_approval") {
+    const chargeStatus = errand.receipt?.chargeStatus;
+    const statusText =
+      chargeStatus === "failed"
+        ? t("activeJob.receiptPaymentFailed")
+        : chargeStatus === "pending"
+          ? t("activeJob.receiptPaymentPending")
+          : t("activeJob.receiptAwaitingApproval");
+    return (
+      <View style={styles.receiptCard}>
+        <Text style={[styles.receiptTitle, { fontFamily: font("bold") }]}>{t("activeJob.priceSubmitted")}</Text>
+        <Text style={[styles.receiptAmount, { fontFamily: font("extrabold") }]}>
+          {errand.receipt?.declaredAmountEtb} ETB
+        </Text>
+        <Text style={styles.receiptStatusText}>{statusText}</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.receiptCard}>
+      <Text style={[styles.receiptTitle, { fontFamily: font("bold") }]}>{t("activeJob.submitPriceTitle")}</Text>
+      <Text style={styles.receiptSubtext}>{t("activeJob.submitPriceSubtext")}</Text>
+      <Pressable style={styles.receiptPhotoButton} onPress={pickPhoto}>
+        {photoUri ? (
+          <Image source={{ uri: photoUri }} style={styles.receiptPhotoPreview} />
+        ) : (
+          <>
+            <Ionicons name="camera-outline" size={20} color={COLORS.navy} />
+            <Text style={[styles.receiptPhotoButtonText, { fontFamily: font("semibold") }]}>
+              {t("activeJob.addPricePhoto")}
+            </Text>
+          </>
+        )}
+      </Pressable>
+      <TextInput
+        style={styles.receiptAmountInput}
+        placeholder={t("activeJob.declaredAmountPlaceholder")}
+        placeholderTextColor="#9AA6B2"
+        keyboardType="decimal-pad"
+        value={amount}
+        onChangeText={setAmount}
+      />
+      {error && <Text style={styles.stopError}>{error}</Text>}
+      <Pressable
+        style={[styles.receiptSubmitButton, (!photoUri || !amount || busy) && styles.disabled]}
+        onPress={submit}
+        disabled={!photoUri || !amount || busy}
+      >
+        {busy ? (
+          <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
+        ) : (
+          <Text style={[styles.receiptSubmitButtonText, { fontFamily: font("bold") }]}>
+            {t("activeJob.submitPrice")}
+          </Text>
+        )}
+      </Pressable>
+    </View>
   );
 }
 
@@ -381,6 +500,48 @@ function StopCard({
 const styles = StyleSheet.create({
   flexOne: { flex: 1 },
   errorText: { color: COLORS.red, fontSize: 13, textAlign: "center", padding: 20 },
+  receiptCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    padding: 16,
+    marginBottom: 20,
+    ...SHADOW.card,
+  },
+  receiptTitle: { color: COLORS.navy, fontSize: 14, marginBottom: 4 },
+  receiptSubtext: { color: COLORS.slate, fontSize: 12, lineHeight: 17, marginBottom: 12 },
+  receiptAmount: { color: COLORS.amber, fontSize: 18, marginTop: 2 },
+  receiptStatusText: { color: COLORS.slate, fontSize: 12.5, marginTop: 6 },
+  receiptPhotoButton: {
+    height: 90,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginBottom: 12,
+    overflow: "hidden",
+  },
+  receiptPhotoButtonText: { color: COLORS.navy, fontSize: 12.5 },
+  receiptPhotoPreview: { width: "100%", height: "100%" },
+  receiptAmountInput: {
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontSize: 14,
+    color: COLORS.navy,
+    marginBottom: 12,
+  },
+  receiptSubmitButton: {
+    backgroundColor: COLORS.amber,
+    borderRadius: RADIUS.md,
+    paddingVertical: 13,
+    alignItems: "center",
+  },
+  receiptSubmitButtonText: { color: COLORS.white, fontSize: 14 },
   jobType: { color: COLORS.navy, fontSize: 14.5, fontFamily: FONT.bold },
   jobDescription: { color: COLORS.slate, fontSize: 12.5, marginBottom: 10 },
   budgetNoteCard: {

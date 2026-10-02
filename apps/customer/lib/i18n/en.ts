@@ -145,8 +145,11 @@ export const en = {
     receipt: "Receipt",
     approved: "Approved",
     awaitingApproval: "Awaiting your approval",
+    paymentPending: "Completing payment…",
+    paymentFailed: "Payment failed — try again",
     reject: "Reject",
     approve: "Approve",
+    retryPayment: "Retry Payment",
     rateYourEnvoy: "Rate Your Envoy",
     submitRating: "Submit Rating",
     cancelConfirmTitle: "Cancel this request?",
@@ -178,6 +181,7 @@ export const en = {
     maxBudget: "Budget or price list (optional)",
     maxBudgetPlaceholder: "e.g. apples 800 birr, bread 150 birr",
     confirmAndRequest: "Confirm & Request",
+    paymentInitErrorFallback: "Could not start payment for this request — please try again.",
   },
   // Content for the Do/Find/Send pillar cards and their New Errand options
   // (lib/errands.ts's PILLARS) — kept as a separate namespace since this is
@@ -242,9 +246,11 @@ export const en = {
     recentActivity: "Recent Activity",
     noActivityYet: "No activity yet",
     noActivitySubtitle: "Top-ups and errand payments will show up here.",
-    topUpTitle: "Top Up",
-    topUpComingSoon: "Wallet top-up is coming soon.",
-    gotIt: "Got it",
+    topUpTitle: "Top Up Wallet",
+    topUpSubtitle: "A sufficient balance pays for your next errand instantly — no checkout step.",
+    topUpErrorFallback: "Could not start the top-up — please try again.",
+    topUpPending: "Top-up in progress",
+    topUpReceived: "Top-up received",
   },
   chat: {
     typeAMessage: "Type a message",
@@ -332,6 +338,7 @@ export const en = {
     placeOrder: "Place Order ({{count}} items — {{total}} ETB)",
     loadErrorFallback: "Could not load this business",
     genericError: "Something went wrong",
+    paymentInitErrorFallback: "Could not start payment for this order — please try again.",
   },
 } as const;
 

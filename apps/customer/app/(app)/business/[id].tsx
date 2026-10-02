@@ -78,9 +78,19 @@ export default function BusinessDetailScreen() {
         items.map(([productId, quantity]) => ({ productId, quantity })),
         dropoff,
       );
-      // The order exists but stays invisible to runners until this actually
-      // completes — see ErrandsService.createBusinessOrder. Home's own
-      // takeover panel covers the wait once we're back from checkout.
+      // The order exists but stays invisible to runners until payment
+      // actually completes — see ErrandsService.createBusinessOrder. A
+      // sufficient wallet balance settles it immediately server-side
+      // (status "held", no checkout needed); otherwise there's a real
+      // Chapa checkout to open. If payment couldn't even be initialized,
+      // the order is stuck with no way to pay for it — surface that now
+      // rather than silently sending the customer to a "Finding an Envoy"
+      // screen that will never find anyone.
+      if (errand.escrow?.status === "failed") {
+        setError(t("business.paymentInitErrorFallback"));
+        setPlacing(false);
+        return;
+      }
       if (errand.escrow?.checkoutUrl) {
         await Linking.openURL(errand.escrow.checkoutUrl);
       }

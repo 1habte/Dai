@@ -116,15 +116,80 @@ export class ErrandsService {
     return { url };
   }
 
+  /**
+   * The runner's declared price for a Find & Buy item (e.g. "this medicine
+   * is 400 ETB") — a photo of the price plus the amount, submitted once
+   * they've located the item but BEFORE spending anything on it. Moves the
+   * errand to awaiting_customer_approval; the customer has to approve (and
+   * that approval has to actually charge, see ErrandsService.approveReceipt)
+   * before the runner is allowed to mark the job "purchased" — see the gate
+   * in updateStatus below. Only custom_procurement/forgotten_essentials ever
+   * reach here — business_order already knows its item cost at creation.
+   */
+  async submitReceipt(
+    errandId: string,
+    supabaseUserId: string,
+    file: Express.Multer.File,
+    declaredAmountEtb: number,
+  ) {
+    const errand = await this.prisma.errand.findUnique({ where: { id: errandId }, include: { runner: true } });
+    if (!errand) throw new NotFoundException("Errand not found");
+    if (errand.runner?.userId !== supabaseUserId) {
+      throw new ForbiddenException("You can only submit a price for your own job");
+    }
+    if (errand.status !== "sourcing") {
+      throw new BadRequestException("You can only submit a price while sourcing the item");
+    }
+    if (!Number.isFinite(declaredAmountEtb) || declaredAmountEtb <= 0) {
+      throw new BadRequestException("Enter a valid amount");
+    }
+
+    const ext = file.originalname.split(".").pop() || "jpg";
+    const path = `${errandId}/receipt-${randomUUID()}.${ext}`;
+    const photoUrl = await this.supabaseService.uploadChatMedia(path, file.buffer, file.mimetype);
+
+    await this.prisma.$transaction([
+      this.prisma.receiptProof.upsert({
+        where: { errandId },
+        create: { errandId, photoUrl, declaredAmountEtb },
+        update: {
+          photoUrl,
+          declaredAmountEtb,
+          approvedByCustomer: false,
+          approvedAt: null,
+          chargeTxRef: null,
+          chargeCheckoutUrl: null,
+          chargeStatus: null,
+          chargedAt: null,
+          chargeProvider: "chapa",
+        },
+      }),
+      this.prisma.errand.update({
+        where: { id: errandId },
+        data: { status: "awaiting_customer_approval", statusEvents: { create: { status: "awaiting_customer_approval" } } },
+      }),
+    ]);
+
+    const updated = await this.findOne(errandId);
+    this.notifyStatus(updated.id, updated.customerId, "awaiting_customer_approval", updated.createdAt);
+    return updated;
+  }
+
   async create(customerId: string, dto: CreateErrandDto) {
     const pricing = await this.pricingService.getConfig();
     const rates = ratesForType(pricing, dto.type);
     const distanceFeeEtb = this.estimateDistanceFee(dto.stops, rates.feePerKmEtb);
     const customer = await this.prisma.user.findUniqueOrThrow({ where: { id: customerId } });
+    const totalFeeEtb = rates.baseFeeEtb + distanceFeeEtb + Number(pricing.serviceFeeEtb);
+    // A sufficient wallet balance pays for the whole fee immediately — no
+    // partial/mixed payment with Chapa for the shortfall, at least for now.
+    const payFromWallet = Number(customer.walletBalanceEtb) >= totalFeeEtb;
 
-    // Starts in escrow_held, not requested — findAvailable() only shows
-    // "requested" errands to runners, so nobody sees this (or can accept it)
-    // until the webhook below confirms the charge actually went through.
+    // Starts in escrow_held, not requested, when it still needs a Chapa
+    // checkout — findAvailable() only shows "requested" errands to runners,
+    // so nobody sees this (or can accept it) until the webhook confirms the
+    // charge actually went through. A wallet-funded errand skips that wait
+    // entirely, since the payment already happened synchronously below.
     const errand = await this.prisma.errand.create({
       data: {
         customerId,
@@ -133,7 +198,7 @@ export class ErrandsService {
         baseSourcingFeeEtb: rates.baseFeeEtb,
         distanceFeeEtb,
         serviceFeeEtb: pricing.serviceFeeEtb,
-        status: "escrow_held",
+        status: payFromWallet ? "requested" : "escrow_held",
         inputs: { create: dto.inputs },
         stops: {
           create: dto.stops.map((stop) => ({
@@ -141,15 +206,21 @@ export class ErrandsService {
             handoffCode: stop.type === "dropoff" ? generateHandoffCode() : undefined,
           })),
         },
-        statusEvents: { create: { status: "escrow_held" } },
+        statusEvents: { create: { status: payFromWallet ? "requested" : "escrow_held" } },
       },
       include: DETAIL_INCLUDE,
     });
 
-    const totalFeeEtb = rates.baseFeeEtb + distanceFeeEtb + Number(pricing.serviceFeeEtb);
-    await this.escrowService.initializeHold(errand.id, customer, totalFeeEtb);
-    // Re-fetch so the returned errand carries the checkout_url the client
-    // needs to open — it didn't exist yet when `errand` above was created.
+    if (payFromWallet) {
+      await this.escrowService.payFromWallet(errand.id, customerId, totalFeeEtb);
+      this.notifyRunnersOfNewJob();
+    } else {
+      await this.escrowService.initializeHold(errand.id, customer, totalFeeEtb);
+    }
+    // Re-fetch so the returned errand carries the escrow record the client
+    // needs (checkout_url for Chapa, or just a settled "held" status for a
+    // wallet-funded one) — it didn't exist yet when `errand` above was
+    // created.
     return this.findOne(errand.id);
   }
 
@@ -268,6 +339,8 @@ export class ErrandsService {
       const product = products.find((p) => p.id === item.productId)!;
       return sum + item.quantity * Number(product.priceEtb);
     }, 0);
+    const totalFeeEtb = rates.baseFeeEtb + distanceFeeEtb + Number(pricing.serviceFeeEtb) + itemsCostEtb;
+    const payFromWallet = Number(customer.walletBalanceEtb) >= totalFeeEtb;
 
     const errand = await this.prisma.errand.create({
       data: {
@@ -277,7 +350,7 @@ export class ErrandsService {
         baseSourcingFeeEtb: rates.baseFeeEtb,
         distanceFeeEtb,
         serviceFeeEtb: pricing.serviceFeeEtb,
-        status: "escrow_held",
+        status: payFromWallet ? "requested" : "escrow_held",
         stops: {
           create: [
             { order: 1, type: "pickup", lat: business.lat, lng: business.lng, label: business.name },
@@ -297,7 +370,7 @@ export class ErrandsService {
             return { productId: item.productId, quantity: item.quantity, unitPriceEtb: product.priceEtb };
           }),
         },
-        statusEvents: { create: { status: "escrow_held" } },
+        statusEvents: { create: { status: payFromWallet ? "requested" : "escrow_held" } },
       },
       include: DETAIL_INCLUDE,
     });
@@ -305,8 +378,12 @@ export class ErrandsService {
     // Unlike a runner's own freeform purchase, a business order's item cost
     // is known upfront — it rides in the same platform-fee charge instead of
     // waiting on a separate receipt-approval step.
-    const totalFeeEtb = rates.baseFeeEtb + distanceFeeEtb + Number(pricing.serviceFeeEtb) + itemsCostEtb;
-    await this.escrowService.initializeHold(errand.id, customer, totalFeeEtb);
+    if (payFromWallet) {
+      await this.escrowService.payFromWallet(errand.id, customerId, totalFeeEtb);
+      this.notifyRunnersOfNewJob();
+    } else {
+      await this.escrowService.initializeHold(errand.id, customer, totalFeeEtb);
+    }
     return this.findOne(errand.id);
   }
 
@@ -406,6 +483,18 @@ export class ErrandsService {
   }
 
   async updateStatus(id: string, status: ErrandStatus) {
+    // The runner is never allowed to buy the item on the strength of their
+    // own declared price alone — only once the customer's approval has
+    // actually charged (wallet or Chapa) for it. Checked here, not just
+    // gated by which buttons the runner app shows, since this endpoint has
+    // no other transition guard and a stale/rebuilt client could otherwise
+    // skip straight to "purchased" before the charge clears.
+    if (status === "purchased") {
+      const current = await this.prisma.errand.findUnique({ where: { id }, include: { receipt: true } });
+      if (current?.receipt?.chargeStatus !== "held") {
+        throw new BadRequestException("Can't mark as purchased until the item cost charge has cleared");
+      }
+    }
     const updated = await this.prisma.errand.update({
       where: { id },
       data: { status, statusEvents: { create: { status } } },
@@ -627,19 +716,28 @@ export class ErrandsService {
     });
   }
 
-  /** Only the owning customer can approve their own receipt. */
+  /**
+   * Only the owning customer can approve their own receipt. Also doubles as
+   * the retry path: if a prior charge attempt failed (declined card, etc.),
+   * approvedByCustomer is already true but chargeStatus is "failed" — this
+   * re-initiates the charge rather than treating it as a no-op, so the
+   * customer can just tap the same button again.
+   */
   async approveReceipt(errandId: string, customerId: string) {
     const errand = await this.findOne(errandId);
     if (errand.customerId !== customerId) {
       throw new ForbiddenException("You can only approve receipts on your own errands");
     }
     if (!errand.receipt) throw new NotFoundException("This errand has no receipt to approve");
-    if (errand.receipt.approvedByCustomer) return errand;
+    // Already paid, or a payment is currently in flight — nothing to do.
+    if (errand.receipt.chargeStatus === "held" || errand.receipt.chargeStatus === "pending") return errand;
 
-    await this.prisma.receiptProof.update({
-      where: { errandId },
-      data: { approvedByCustomer: true, approvedAt: new Date() },
-    });
+    if (!errand.receipt.approvedByCustomer) {
+      await this.prisma.receiptProof.update({
+        where: { errandId },
+        data: { approvedByCustomer: true, approvedAt: new Date() },
+      });
+    }
 
     // Only ever charges the amount the customer just confirmed — never
     // before approval, since that number isn't real until this moment.
