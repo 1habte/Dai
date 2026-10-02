@@ -121,6 +121,7 @@ export const en = {
     verify: "Verify",
     confirmPickup: "Confirm Pickup",
     confirmArrival: "Confirm Arrival",
+    arrived: "Arrived",
     markPurchased: "Mark as Purchased",
     submitPriceTitle: "Submit the price",
     submitPriceSubtext: "Add a photo of the price and the amount — the customer has to approve and pay before you buy it.",

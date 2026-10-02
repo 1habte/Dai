@@ -405,6 +405,11 @@ function StopCard({
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Purely a local UI gate, not synced anywhere — the code box has no
+  // reason to be typeable before the runner has actually tapped "Arrived"
+  // at the drop-off, which also stops the field from just sitting there
+  // inviting a code to be entered from across town.
+  const [arrived, setArrived] = useState(false);
   const done = !!stop.completedAt;
   const needsCode = !!stop.handoffCode;
 
@@ -466,7 +471,7 @@ function StopCard({
             <Ionicons name="checkmark-circle" size={14} color={COLORS.green} />
             <Text style={[styles.stopDoneText, { fontFamily: font("semibold") }]}>{t("activeJob.confirmed")}</Text>
           </View>
-        ) : needsCode ? (
+        ) : needsCode && arrived ? (
           <View style={styles.codeRow}>
             <TextInput
               style={styles.codeInput}
@@ -489,6 +494,11 @@ function StopCard({
               )}
             </Pressable>
           </View>
+        ) : needsCode ? (
+          <Pressable style={styles.confirmButton} onPress={() => setArrived(true)}>
+            <Ionicons name="location" size={15} color={COLORS.navy} />
+            <Text style={[styles.confirmButtonText, { fontFamily: font("bold") }]}>{t("activeJob.arrived")}</Text>
+          </Pressable>
         ) : (
           <Pressable style={[styles.confirmButton, busy && styles.disabled]} onPress={confirmArrival} disabled={busy}>
             {busy ? (

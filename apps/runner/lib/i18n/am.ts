@@ -119,6 +119,7 @@ export const am: TranslationKeys = {
     verify: "አረጋግጥ",
     confirmPickup: "መውሰጃ አረጋግጥ",
     confirmArrival: "መድረሻ አረጋግጥ",
+    arrived: "ደርሻለሁ",
     markPurchased: "እንደ ተገዛ ምልክት አድርግ",
     submitPriceTitle: "ዋጋውን አስገባ",
     submitPriceSubtext: "የዋጋ ፎቶ እና መጠኑን ጨምር — ከመግዛትህ በፊት ደንበኛው ማረጋገጥ እና መክፈል አለበት።",
