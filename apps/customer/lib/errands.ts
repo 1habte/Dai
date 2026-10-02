@@ -193,6 +193,7 @@ export const PILLARS: Pillar[] = [
           { kind: "pickup", prompt: "Item is at" },
           { kind: "dropoff", prompt: "Deliver to" },
         ],
+        supportsTripTypes: true,
         image: require("../assets/keyandid.jpg"),
       },
     ],
