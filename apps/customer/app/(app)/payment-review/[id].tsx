@@ -6,6 +6,7 @@ import * as WebBrowser from "expo-web-browser";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { cancelErrand, getErrand, retryErrandPayment, verifyErrandPayment, type ErrandDetail } from "../../../lib/errands";
+import { topUpWallet, verifyPendingTopUps } from "../../../lib/wallet";
 import { API_URL } from "../../../lib/api";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { LoadingDots } from "../../../components/LoadingDots";
@@ -39,6 +40,7 @@ export default function PaymentReviewScreen() {
   const [errand, setErrand] = useState<ErrandDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
+  const [toppingUp, setToppingUp] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,36 +73,72 @@ export default function PaymentReviewScreen() {
     ? errand.orderItems.reduce((sum, item) => sum + item.quantity * item.unitPriceEtb, 0)
     : 0;
   const total = errand ? itemsCost + errand.baseSourcingFeeEtb + errand.distanceFeeEtb + errand.serviceFeeEtb : 0;
+  const walletBalance = profile?.walletBalanceEtb ?? 0;
+  const walletCoversIt = walletBalance >= total;
+  const shortfall = Math.max(1, Math.ceil(total - walletBalance));
+
+  // Always re-checks the wallet balance server-side first, even though a
+  // Chapa checkout may already exist — a top-up could have just landed,
+  // and paying from wallet needs no checkout at all. Only opens Chapa (for
+  // whatever the wallet still doesn't cover) if it isn't enough.
+  async function payViaRetry() {
+    if (!errand) return;
+    const updated = await retryErrandPayment(errand.id);
+    setErrand(updated);
+    if (updated.escrow?.status === "held" || updated.escrow?.status === "released") {
+      router.replace("/");
+      return;
+    }
+    if (!updated.escrow?.checkoutUrl) return;
+    await WebBrowser.openAuthSessionAsync(updated.escrow.checkoutUrl, `${API_URL}/payment-return`);
+    const verified = await verifyErrandPayment(errand.id);
+    setErrand(verified);
+    if (verified.escrow?.status === "held" || verified.escrow?.status === "released") {
+      router.replace("/");
+    }
+    // Still pending (or Chapa hasn't confirmed yet) — stay on this screen so
+    // the customer can see the real state and try again, rather than being
+    // bounced to a Home screen that won't show anything new yet.
+  }
 
   async function pay() {
-    if (!errand) return;
     setPaying(true);
     setError(null);
     try {
-      // Always re-checks the wallet balance server-side first, even though
-      // a Chapa checkout already exists — a top-up could have landed since
-      // this errand was created, and paying from wallet needs no checkout
-      // at all. Only opens Chapa if the wallet still isn't enough.
-      const updated = await retryErrandPayment(errand.id);
-      setErrand(updated);
-      if (updated.escrow?.status === "held" || updated.escrow?.status === "released") {
-        router.replace("/");
-        return;
-      }
-      if (!updated.escrow?.checkoutUrl) return;
-      await WebBrowser.openAuthSessionAsync(updated.escrow.checkoutUrl, `${API_URL}/payment-return`);
-      const verified = await verifyErrandPayment(errand.id);
-      setErrand(verified);
-      if (verified.escrow?.status === "held" || verified.escrow?.status === "released") {
-        router.replace("/");
-      }
-      // Still pending (or Chapa hasn't confirmed yet) — stay on this screen
-      // so the customer can see the real state and try again rather than
-      // being bounced to a Home screen that won't show anything new yet.
+      await payViaRetry();
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : t("business.genericError")));
     } finally {
       setPaying(false);
+    }
+  }
+
+  // The "insufficient balance" primary action — tops up exactly the
+  // shortfall (not an arbitrary preset amount), then immediately pays the
+  // errand, which now resolves from the wallet with no second Chapa
+  // checkout needed. Chosen over splitting one payment across wallet+Chapa
+  // at once: this reuses two already-reliable, independently-tested flows
+  // (top-up, pay-from-wallet) instead of a new combined-transaction path on
+  // top of a payment gateway that's already proven unreliable in several
+  // other ways this session.
+  async function topUpAndPay() {
+    if (!errand) return;
+    setToppingUp(true);
+    setError(null);
+    try {
+      const { checkoutUrl } = await topUpWallet(shortfall);
+      if (!checkoutUrl) {
+        setError(t("wallet.topUpErrorFallback"));
+        return;
+      }
+      await WebBrowser.openAuthSessionAsync(checkoutUrl, `${API_URL}/payment-return`);
+      await verifyPendingTopUps().catch(() => null);
+      await refreshProfile().catch(() => {});
+      await payViaRetry();
+    } catch (err) {
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("business.genericError")));
+    } finally {
+      setToppingUp(false);
     }
   }
 
@@ -173,7 +211,7 @@ export default function PaymentReviewScreen() {
           <View style={styles.walletRow}>
             <Ionicons name="wallet-outline" size={15} color={COLORS.slate} />
             <Text style={styles.walletText}>
-              {t("paymentReview.walletBalance", { amount: Math.round(profile?.walletBalanceEtb ?? 0) })}
+              {t("paymentReview.walletBalance", { amount: Math.round(walletBalance) })}
             </Text>
           </View>
         )}
@@ -184,23 +222,59 @@ export default function PaymentReviewScreen() {
           <Pressable style={styles.payButton} onPress={() => router.replace("/")}>
             <Text style={[styles.payButtonText, { fontFamily: font("bold") }]}>{t("paymentReview.continue")}</Text>
           </Pressable>
-        ) : (
+        ) : walletCoversIt ? (
           <>
             <Pressable style={[styles.payButton, paying && styles.disabled]} onPress={pay} disabled={paying || cancelling}>
               {paying ? (
                 <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
               ) : (
-                <Text style={[styles.payButtonText, { fontFamily: font("bold") }]}>
-                  {(profile?.walletBalanceEtb ?? 0) >= total
-                    ? t("paymentReview.payFromWallet")
-                    : t("paymentReview.proceedToPayment")}
-                </Text>
+                <Text style={[styles.payButtonText, { fontFamily: font("bold") }]}>{t("paymentReview.payFromWallet")}</Text>
               )}
             </Pressable>
             <Pressable
               style={styles.cancelLink}
               onPress={() => setConfirmCancel(true)}
               disabled={paying || cancelling}
+            >
+              {cancelling ? (
+                <LoadingDots size={6} />
+              ) : (
+                <Text style={styles.cancelLinkText}>{t("paymentReview.cancelRequest")}</Text>
+              )}
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Pressable
+              style={[styles.payButton, toppingUp && styles.disabled]}
+              onPress={topUpAndPay}
+              disabled={paying || toppingUp || cancelling}
+            >
+              {toppingUp ? (
+                <LoadingDots colors={[COLORS.navy, COLORS.white, COLORS.navy]} />
+              ) : (
+                <Text style={[styles.payButtonText, { fontFamily: font("bold") }]}>
+                  {t("paymentReview.topUpAndPay", { amount: shortfall })}
+                </Text>
+              )}
+            </Pressable>
+            <Pressable
+              style={[styles.secondaryButton, paying && styles.disabled]}
+              onPress={pay}
+              disabled={paying || toppingUp || cancelling}
+            >
+              {paying ? (
+                <LoadingDots colors={[COLORS.navy, COLORS.navy, COLORS.navy]} />
+              ) : (
+                <Text style={[styles.secondaryButtonText, { fontFamily: font("bold") }]}>
+                  {t("paymentReview.payViaChapa", { amount: total })}
+                </Text>
+              )}
+            </Pressable>
+            <Pressable
+              style={styles.cancelLink}
+              onPress={() => setConfirmCancel(true)}
+              disabled={paying || toppingUp || cancelling}
             >
               {cancelling ? (
                 <LoadingDots size={6} />
@@ -255,6 +329,14 @@ const styles = StyleSheet.create({
   },
   disabled: { opacity: 0.6 },
   payButtonText: { color: COLORS.white, fontSize: 15 },
+  secondaryButton: {
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  secondaryButtonText: { color: COLORS.navy, fontSize: 14 },
   cancelLink: { alignItems: "center", paddingVertical: 8 },
   cancelLinkText: { color: COLORS.slate, fontSize: 13 },
 });

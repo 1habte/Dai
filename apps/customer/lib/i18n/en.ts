@@ -250,6 +250,8 @@ export const en = {
     walletBalance: "Dai Wallet balance: {{amount}} ETB",
     payFromWallet: "Pay from Wallet",
     proceedToPayment: "Confirm and Request",
+    topUpAndPay: "Top Up {{amount}} ETB & Pay",
+    payViaChapa: "Pay {{amount}} ETB via Chapa instead",
     cancelRequest: "Cancel Request",
     cancelConfirmTitle: "Cancel this request?",
     cancelConfirmMessage: "Nothing has been charged yet — this cancels it entirely.",

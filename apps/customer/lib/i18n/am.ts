@@ -242,6 +242,8 @@ export const am: TranslationKeys = {
     walletBalance: "የዳይ ዋሌት ቀሪ ሂሳብ: {{amount}} ብር",
     payFromWallet: "ከዋሌት ክፈል",
     proceedToPayment: "አረጋግጥ እና ጠይቅ",
+    topUpAndPay: "{{amount}} ብር ሞልተህ ክፈል",
+    payViaChapa: "በምትኩ {{amount}} ብር በቻፓ ክፈል",
     cancelRequest: "ጥያቄን ሰርዝ",
     cancelConfirmTitle: "ይህን ጥያቄ ይሰርዙ?",
     cancelConfirmMessage: "እስካሁን ምንም አልተከፈለም — ይህ ሙሉ በሙሉ ይሰርዘዋል።",
