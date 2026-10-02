@@ -43,6 +43,23 @@ export class WalletService {
     ]);
   }
 
+  /**
+   * Same idea as ErrandsService.verifyPayment — re-checks every pending
+   * top-up directly with Chapa instead of waiting on the webhook, which has
+   * proven unreliable in practice. Called whenever the customer returns
+   * from the in-app checkout or opens the Wallet screen.
+   */
+  async verifyPendingTopUps(userId: string) {
+    const pending = await this.prisma.walletTopUp.findMany({ where: { userId, status: "pending" } });
+    for (const topUp of pending) {
+      const result = await this.escrowService.verify(topUp.providerReference);
+      if (result.status === "success" && result.data?.status === "success") {
+        await this.confirmTopUp(topUp.providerReference);
+      }
+    }
+    return this.recentActivity(userId);
+  }
+
   recentActivity(userId: string) {
     return this.prisma.walletTopUp.findMany({
       where: { userId, status: { in: ["held", "pending"] } },

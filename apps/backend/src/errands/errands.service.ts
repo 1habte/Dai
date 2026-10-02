@@ -616,6 +616,30 @@ export class ErrandsService {
    * succeeds — flips the errand from escrow_held to requested so it becomes
    * visible/acceptable to runners for the first time.
    */
+  /**
+   * Re-checks payment directly with Chapa instead of waiting on the
+   * webhook — called the moment the customer returns from the in-app
+   * checkout (see new-errand.tsx's WebBrowser.openAuthSessionAsync), since
+   * the webhook alone has proven unreliable in practice (a transaction can
+   * genuinely succeed on Chapa's side with no callback ever arriving here).
+   * A no-op if there's nothing pending, so it's always safe to call.
+   */
+  async verifyPayment(errandId: string, customerId: string) {
+    const errand = await this.findOne(errandId);
+    if (errand.customerId !== customerId) {
+      throw new ForbiddenException("You can only verify payment on your own errand");
+    }
+    if (!errand.escrow || errand.escrow.status !== "pending") return errand;
+
+    const result = await this.escrowService.verify(errand.escrow.providerReference);
+    if (result.status === "success" && result.data?.status === "success") {
+      await this.escrowService.markHeld(errand.escrow.providerReference);
+      await this.confirmPaymentAndPublish(errand.escrow.providerReference);
+      return this.findOne(errandId);
+    }
+    return errand;
+  }
+
   async confirmPaymentAndPublish(txRef: string) {
     const escrow = await this.prisma.escrowTransaction.findUnique({ where: { providerReference: txRef } });
     if (!escrow) return;
@@ -623,6 +647,23 @@ export class ErrandsService {
     if (!errand || errand.status !== "escrow_held") return;
     await this.updateStatus(escrow.errandId, "requested");
     this.notifyRunnersOfNewJob();
+  }
+
+  /** Same idea as verifyPayment above, but for the item-cost reimbursement charge. */
+  async verifyItemCharge(errandId: string, customerId: string) {
+    const errand = await this.findOne(errandId);
+    if (errand.customerId !== customerId) {
+      throw new ForbiddenException("You can only verify payment on your own errand");
+    }
+    if (!errand.receipt?.chargeTxRef || errand.receipt.chargeStatus !== "pending") return errand;
+
+    const result = await this.escrowService.verify(errand.receipt.chargeTxRef);
+    if (result.status === "success" && result.data?.status === "success") {
+      await this.escrowService.markItemChargeSettled(errand.receipt.chargeTxRef);
+      await this.confirmItemChargeAndPayout(errand.receipt.chargeTxRef);
+      return this.findOne(errandId);
+    }
+    return errand;
   }
 
   /**

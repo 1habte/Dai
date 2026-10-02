@@ -93,6 +93,18 @@ export class ErrandsController {
     return this.errandsService.retryPayment(id, user.id);
   }
 
+  // Called the moment the customer returns from the in-app Chapa checkout —
+  // re-checks directly with Chapa instead of waiting on the webhook alone.
+  @Patch(":id/verify-payment")
+  verifyPayment(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
+    return this.errandsService.verifyPayment(id, user.id);
+  }
+
+  @Patch(":id/verify-item-charge")
+  verifyItemCharge(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
+    return this.errandsService.verifyItemCharge(id, user.id);
+  }
+
   @Patch(":id/cancel")
   cancel(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
     return this.errandsService.cancel(id, user.id);
