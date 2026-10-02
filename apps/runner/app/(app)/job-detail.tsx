@@ -182,21 +182,9 @@ export default function JobDetailScreen() {
             </View>
           )}
 
-          {errand.customerRating != null && (
-            <View style={styles.card}>
-              <Text style={[styles.cardLabel, { fontFamily: font("semibold") }]}>{t("jobDetail.customerRating")}</Text>
-              <View style={styles.starsRow}>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Ionicons
-                    key={n}
-                    name={n <= errand.customerRating! ? "star" : "star-outline"}
-                    size={22}
-                    color={COLORS.amber}
-                  />
-                ))}
-              </View>
-            </View>
-          )}
+          {/* Per-job ratings aren't shown to the runner, only the running
+              average on Profile — a single bad rating shouldn't be something
+              a runner can dwell on or dispute job-by-job. */}
         </ScrollView>
       )}
     </View>
@@ -305,5 +293,4 @@ const styles = StyleSheet.create({
   totalLabel: { color: COLORS.navy, fontSize: 14 },
   totalValue: { color: COLORS.amber, fontSize: 16 },
   receiptStatus: { color: COLORS.slate, fontSize: 12, marginTop: 4 },
-  starsRow: { flexDirection: "row", gap: 4 },
 });

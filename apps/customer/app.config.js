@@ -1,6 +1,7 @@
 module.exports = {
   expo: {
     name: "Dai",
+    description: "Dai — On-Demand Errands. Request anything in Addis Ababa; a runner gets it done.",
     slug: "runnr-customer",
     version: "1.0.0",
     scheme: "runnr",

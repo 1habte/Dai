@@ -1,6 +1,7 @@
 module.exports = {
   expo: {
     name: "Dai Pro",
+    description: "Dai Pro — the runner app for Dai: On-Demand Errands. Accept jobs, deliver, get paid.",
     slug: "runnr-runner",
     version: "1.0.0",
     scheme: "runnrrunner",

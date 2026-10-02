@@ -31,7 +31,10 @@ const VEHICLE_ICONS: Record<VehicleType, keyof typeof Ionicons.glyphMap> = {
   car: "car-outline",
 };
 
-const VEHICLES: VehicleType[] = ["motorbike", "bicycle", "on_foot", "car"];
+// "On Foot" stays a valid VehicleType (existing runners who picked it before
+// still render correctly via the maps above) but is no longer offered as a
+// new choice here.
+const VEHICLES: VehicleType[] = ["motorbike", "bicycle", "car"];
 
 export default function RunnerProfileScreen() {
   const { t } = useTranslation();
@@ -43,6 +46,7 @@ export default function RunnerProfileScreen() {
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState(false);
+  const [confirmingVehicle, setConfirmingVehicle] = useState<VehicleType | null>(null);
   const [savingVehicle, setSavingVehicle] = useState<VehicleType | null>(null);
   const [vehicleError, setVehicleError] = useState<string | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -74,11 +78,17 @@ export default function RunnerProfileScreen() {
     }
   }
 
-  async function chooseVehicle(vehicleType: VehicleType) {
+  // Tapping a card only stages the change — chooseVehicle (below) is what
+  // actually saves it, gated behind the confirm dialog.
+  function requestVehicleChange(vehicleType: VehicleType) {
     if (runner?.vehicleType === vehicleType) {
       setEditingVehicle(false);
       return;
     }
+    setConfirmingVehicle(vehicleType);
+  }
+
+  async function chooseVehicle(vehicleType: VehicleType) {
     setSavingVehicle(vehicleType);
     setVehicleError(null);
     try {
@@ -251,7 +261,7 @@ export default function RunnerProfileScreen() {
                   <Pressable
                     key={v}
                     style={[styles.vehicleCard, isCurrent && styles.vehicleCardActive]}
-                    onPress={() => chooseVehicle(v)}
+                    onPress={() => requestVehicleChange(v)}
                     disabled={savingVehicle !== null}
                   >
                     {isSaving ? (
@@ -281,6 +291,23 @@ export default function RunnerProfileScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <ConfirmModal
+        visible={confirmingVehicle != null}
+        icon={confirmingVehicle ? VEHICLE_ICONS[confirmingVehicle] : undefined}
+        title={t("profile.changeVehicleConfirmTitle")}
+        message={
+          confirmingVehicle
+            ? t("profile.changeVehicleConfirmMessage", { vehicle: t(VEHICLE_LABEL_KEYS[confirmingVehicle]) })
+            : ""
+        }
+        confirmLabel={t("common.confirm")}
+        onConfirm={() => {
+          if (confirmingVehicle) chooseVehicle(confirmingVehicle);
+          setConfirmingVehicle(null);
+        }}
+        onCancel={() => setConfirmingVehicle(null)}
+      />
     </View>
   );
 }
