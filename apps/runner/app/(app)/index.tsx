@@ -276,35 +276,47 @@ export default function RunnerHomeScreen() {
 
           <ScrollView style={styles.incomingBody} contentContainerStyle={styles.incomingBodyContent}>
             <Text style={[styles.incomingSectionLabel, { fontFamily: font("bold") }]}>{t("home.orderDetails")}</Text>
-            {sortedStops.map((stop, i) => (
-              <View key={stop.id} style={styles.incomingStopRow}>
-                <View style={styles.incomingStopIconWrap}>
-                  <Ionicons name={STOP_TYPE_ICON} size={16} color={COLORS.navy} />
+            <View style={styles.incomingCard}>
+              {sortedStops.map((stop, i) => (
+                <View
+                  key={stop.id}
+                  style={[styles.incomingStopRow, i === sortedStops.length - 1 && styles.incomingStopRowLast]}
+                >
+                  <View style={styles.incomingStopIconWrap}>
+                    <Ionicons name={STOP_TYPE_ICON} size={16} color={COLORS.navy} />
+                  </View>
+                  <View style={styles.incomingStopTextCol}>
+                    <Text style={[styles.incomingStopKind, { fontFamily: font("bold") }]}>
+                      {STOP_TYPE_LABELS[stop.type] ?? `Stop ${i + 1}`}
+                    </Text>
+                    <Text style={styles.incomingStopLabel} numberOfLines={2}>
+                      {stop.label ?? t("common.locationNotSet")}
+                    </Text>
+                  </View>
+                  {myLocation && (
+                    <Text style={[styles.incomingStopDistance, { fontFamily: font("bold") }]}>
+                      {haversineKm(myLocation, stop).toFixed(2)} km
+                    </Text>
+                  )}
                 </View>
-                <View style={styles.incomingStopTextCol}>
-                  <Text style={styles.incomingStopKind}>{STOP_TYPE_LABELS[stop.type] ?? `Stop ${i + 1}`}</Text>
-                  <Text style={styles.incomingStopLabel} numberOfLines={2}>
-                    {stop.label ?? t("common.locationNotSet")}
-                  </Text>
-                </View>
-                {myLocation && (
-                  <Text style={styles.incomingStopDistance}>{haversineKm(myLocation, stop).toFixed(2)} km</Text>
-                )}
-              </View>
-            ))}
+              ))}
+            </View>
 
             {featured.inputs.length > 0 && (
               <>
-                <View style={styles.incomingDivider} />
-                <Text style={styles.incomingSectionLabel}>{TYPE_LABELS[featured.type] ?? featured.type}</Text>
-                {(() => {
-                  const voiceUrl = featured.inputs.find((i) => i.kind === "voice_note")?.content;
-                  return voiceUrl ? <VoiceNotePlayer uri={voiceUrl} /> : null;
-                })()}
-                {(() => {
-                  const text = featured.inputs.find((i) => i.kind === "text")?.content;
-                  return text ? <Text style={styles.incomingDescription}>{text}</Text> : null;
-                })()}
+                <Text style={[styles.incomingSectionLabel, styles.incomingSectionLabelSpaced, { fontFamily: font("bold") }]}>
+                  {TYPE_LABELS[featured.type] ?? featured.type}
+                </Text>
+                <View style={styles.incomingCard}>
+                  {(() => {
+                    const voiceUrl = featured.inputs.find((i) => i.kind === "voice_note")?.content;
+                    return voiceUrl ? <VoiceNotePlayer uri={voiceUrl} /> : null;
+                  })()}
+                  {(() => {
+                    const text = featured.inputs.find((i) => i.kind === "text")?.content;
+                    return text ? <Text style={styles.incomingDescription}>{text}</Text> : null;
+                  })()}
+                </View>
               </>
             )}
           </ScrollView>
@@ -422,10 +434,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingBottom: 14,
+    paddingBottom: 16,
     backgroundColor: COLORS.white,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    ...SHADOW.card,
   },
-  incomingTitle: { color: COLORS.navy, fontSize: 17, fontFamily: FONT.extrabold },
+  incomingTitle: { color: COLORS.navy, fontSize: 18, fontFamily: FONT.extrabold },
   incomingBody: { flex: 1 },
   incomingBodyContent: { padding: 20, paddingBottom: 32 },
   incomingSectionLabel: {
@@ -434,14 +449,24 @@ const styles = StyleSheet.create({
     fontFamily: FONT.extrabold,
     letterSpacing: 0.6,
     textTransform: "uppercase",
-    marginBottom: 12,
+    marginBottom: 10,
+  },
+  incomingSectionLabelSpaced: { marginTop: 18 },
+  incomingCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: RADIUS.lg,
+    paddingHorizontal: 14,
+    ...SHADOW.card,
   },
   incomingStopRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
-    paddingBottom: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
+  incomingStopRowLast: { borderBottomWidth: 0 },
   incomingStopIconWrap: {
     width: 32,
     height: 32,
@@ -454,8 +479,7 @@ const styles = StyleSheet.create({
   incomingStopKind: { color: COLORS.navy, fontSize: 13, fontFamily: FONT.bold },
   incomingStopLabel: { color: COLORS.slate, fontSize: 12.5, marginTop: 2, lineHeight: 17 },
   incomingStopDistance: { color: COLORS.navy, fontSize: 12.5, fontFamily: FONT.bold },
-  incomingDivider: { height: 1, backgroundColor: COLORS.border, marginBottom: 16 },
-  incomingDescription: { color: COLORS.navy, fontSize: 13.5, lineHeight: 19 },
+  incomingDescription: { color: COLORS.navy, fontSize: 13.5, lineHeight: 19, paddingVertical: 14 },
   incomingFooter: {
     padding: 20,
     backgroundColor: COLORS.white,
