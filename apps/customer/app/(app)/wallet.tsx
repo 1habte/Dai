@@ -1,5 +1,5 @@
 import { COLORS, RADIUS, FONT } from "../../lib/theme";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Animated, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -13,9 +13,11 @@ import { useSession } from "../../context/session";
 import { useAppFont } from "../../lib/useAppFont";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getWalletActivity, topUpWallet, type WalletTopUpRecord } from "../../lib/wallet";
+import { readCache, writeCache } from "../../lib/cache";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 
 const PRESET_AMOUNTS = [100, 200, 500, 1000];
+const ACTIVITY_CACHE_KEY = "wallet_activity";
 
 export default function WalletScreen() {
   const { t } = useTranslation();
@@ -30,6 +32,20 @@ export default function WalletScreen() {
   const [loadingActivity, setLoadingActivity] = useState(true);
   const bodyAnim = useFadeIn(80);
 
+  // Shows the last-known activity instantly on mount instead of a blank
+  // spinner — the focus effect below still refreshes right after.
+  useEffect(() => {
+    let cancelled = false;
+    readCache<WalletTopUpRecord[]>(ACTIVITY_CACHE_KEY).then((cached) => {
+      if (cancelled || !cached) return;
+      setActivity(cached);
+      setLoadingActivity(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Refreshes every time the screen regains focus — in particular, coming
   // back from the Chapa checkout browser after a top-up, so the new balance
   // and activity row show up without needing a manual pull-to-refresh.
@@ -39,7 +55,10 @@ export default function WalletScreen() {
         // Best-effort — the screen still works off whatever profile is cached.
       });
       getWalletActivity()
-        .then(setActivity)
+        .then((data) => {
+          setActivity(data);
+          writeCache(ACTIVITY_CACHE_KEY, data);
+        })
         .catch(() => {
           // Best-effort — the empty state covers this.
         })

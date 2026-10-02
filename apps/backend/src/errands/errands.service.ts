@@ -99,6 +99,20 @@ export class ErrandsService {
     @Inject(forwardRef(() => EscrowService)) private readonly escrowService: EscrowService,
   ) {}
 
+  /**
+   * Uploads a voice note recorded on the New Errand form — there's no
+   * errand to scope this to yet (it's still being filled out), so unlike
+   * uploadChatMedia this just needs the uploader's own id for the storage
+   * path. The resulting URL goes straight into CreateErrandDto.inputs as a
+   * voice_note input once the form is actually submitted.
+   */
+  async uploadVoiceNote(supabaseUserId: string, file: Express.Multer.File) {
+    const ext = file.originalname.split(".").pop() || "m4a";
+    const path = `${supabaseUserId}/voice-note-${randomUUID()}.${ext}`;
+    const url = await this.supabaseService.uploadChatMedia(path, file.buffer, file.mimetype);
+    return { url };
+  }
+
   /** Uploads a chat image/voice attachment for a participant and returns its public URL. */
   async uploadChatMedia(errandId: string, supabaseUserId: string, file: Express.Multer.File) {
     const errand = await this.prisma.errand.findUnique({

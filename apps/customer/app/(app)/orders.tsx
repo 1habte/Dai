@@ -1,5 +1,5 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../lib/theme";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Animated,
   FlatList,
@@ -21,8 +21,11 @@ import { LoadingDots } from "../../components/LoadingDots";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { useFadeIn } from "../../hooks/useFadeIn";
 import { ErrandSummary, ErrandStatus, listMyErrands, removeErrand } from "../../lib/errands";
+import { readCache, writeCache } from "../../lib/cache";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 import { useAppFont } from "../../lib/useAppFont";
+
+const ORDERS_CACHE_KEY = "orders_list";
 
 // Maps a status to its i18n key suffix (orders.ts) — computed via a
 // function of `t`, not a module-level Record, so it re-renders correctly
@@ -99,6 +102,21 @@ export default function OrdersScreen() {
   const [removeError, setRemoveError] = useState<string | null>(null);
   const listAnim = useFadeIn(80);
 
+  // Shows the last-known list instantly on mount instead of a blank spinner
+  // — the focus effect below still polls right after, this just removes the
+  // wait for whatever hasn't changed since last time.
+  useEffect(() => {
+    let cancelled = false;
+    readCache<ErrandSummary[]>(ORDERS_CACHE_KEY).then((cached) => {
+      if (cancelled || !cached) return;
+      setErrands(cached);
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const load = useCallback(async () => {
     try {
       setError(null);
@@ -108,6 +126,7 @@ export default function OrdersScreen() {
       // anything in flight, matched or not.
       const data = await listMyErrands();
       setErrands(data);
+      writeCache(ORDERS_CACHE_KEY, data);
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : t("orders.loadErrorFallback")));
     } finally {
@@ -140,7 +159,11 @@ export default function OrdersScreen() {
     setRemoveError(null);
     try {
       await removeErrand(id);
-      setErrands((prev) => prev.filter((e) => e.id !== id));
+      setErrands((prev) => {
+        const next = prev.filter((e) => e.id !== id);
+        writeCache(ORDERS_CACHE_KEY, next);
+        return next;
+      });
     } catch (err) {
       // Leave the card in place, but say why instead of silently doing nothing.
       setRemoveError(friendlyErrorMessage(err instanceof Error ? err.message : t("orders.removeErrorFallback")));

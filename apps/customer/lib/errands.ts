@@ -366,6 +366,13 @@ export async function uploadChatMedia(errandId: string, uri: string, mimeType: s
   return apiUpload<{ url: string }>(`/errands/${errandId}/chat/upload`, uri, mimeType);
 }
 
+// Recorded on the New Errand form, before the errand exists yet — the
+// returned url goes into CreateErrandDto.inputs as a voice_note input once
+// the form is submitted.
+export async function uploadVoiceNote(uri: string, mimeType: string) {
+  return apiUpload<{ url: string }>("/errands/uploads/voice-note", uri, mimeType);
+}
+
 export async function cancelErrand(id: string) {
   return normalizeErrand(await apiPatch<ErrandDetail>(`/errands/${id}/cancel`, {}));
 }

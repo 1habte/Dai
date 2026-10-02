@@ -162,6 +162,10 @@ export const am: TranslationKeys = {
   newErrand: {
     whatKindOf: "ምን አይነት {{word}}?",
     tellUsWhatYouNeed: "ምን እንደሚፈልጉ ይንገሩን",
+    microphonePermissionError: "የድምጽ መልዕክት ለመቅዳት በቅንብሮች ውስጥ የማይክሮፎን መዳረሻን ፍቀድ።",
+    startRecordingErrorFallback: "የድምጽ መልዕክት መቅዳት አልተቻለም",
+    recording: "በመቅዳት ላይ… {{time}}",
+    voiceNoteAttached: "የድምጽ መልዕክት ተያይዟል · {{duration}}",
     tripType: "የጉዞ አይነት",
     oneWay: "አንድ አቅጣጫ",
     roundTrip: "ደርሶ መልስ",
@@ -216,7 +220,6 @@ export const am: TranslationKeys = {
     address: "አድራሻ",
     notifications: "ማሳወቂያዎች",
     accountSettings: "የመለያ ቅንብሮች",
-    registerBusiness: "ንግድዎን ያስመዝገቡ",
     earnAsRunner: "እንደ መልእክተኛ ይስሩ",
     support: "ድጋፍና እገዛ",
     signOut: "ውጣ",

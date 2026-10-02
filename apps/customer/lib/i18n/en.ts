@@ -164,6 +164,10 @@ export const en = {
   newErrand: {
     whatKindOf: "What kind of {{word}}?",
     tellUsWhatYouNeed: "Tell us what you need",
+    microphonePermissionError: "Allow microphone access in Settings to record a voice note.",
+    startRecordingErrorFallback: "Could not record a voice note",
+    recording: "Recording… {{time}}",
+    voiceNoteAttached: "Voice note attached · {{duration}}",
     tripType: "Trip type",
     oneWay: "One Way",
     roundTrip: "Round Trip",
@@ -224,7 +228,6 @@ export const en = {
     address: "Address",
     notifications: "Notifications",
     accountSettings: "Account Settings",
-    registerBusiness: "Register your business",
     earnAsRunner: "Earn as Runner",
     support: "Support",
     signOut: "Sign Out",

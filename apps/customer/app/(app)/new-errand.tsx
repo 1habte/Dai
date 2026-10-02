@@ -18,7 +18,16 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
-import { ErrandType, PILLARS, StopKind, createErrand, retryErrandPayment } from "../../lib/errands";
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioPlayer,
+  useAudioPlayerStatus,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from "expo-audio";
+import { ErrandType, PILLARS, StopKind, createErrand, retryErrandPayment, uploadVoiceNote } from "../../lib/errands";
 import { listAddresses, SavedAddress } from "../../lib/addresses";
 import { LocationSearchModal, PickedLocation } from "../../components/LocationSearchModal";
 import { CartIcon } from "../../components/icons/CartIcon";
@@ -58,6 +67,46 @@ const PROMPT_KEY: Record<string, string> = {
   "Pick up from": "pickUpFrom",
   "Item is at": "itemIsAt",
 };
+
+function formatDuration(seconds: number) {
+  const total = Math.max(0, Math.round(seconds));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+// The attached-voice-note chip shown under the textarea once recording
+// stops — tap to preview it before submitting, tap the × to re-record.
+function VoiceNoteChip({ uri, onRemove }: { uri: string; onRemove: () => void }) {
+  const { t } = useTranslation();
+  const player = useAudioPlayer(uri);
+  const status = useAudioPlayerStatus(player);
+
+  async function toggle() {
+    if (status.playing) {
+      player.pause();
+      return;
+    }
+    if (status.didJustFinish || (status.duration > 0 && status.currentTime >= status.duration - 0.05)) {
+      await player.seekTo(0);
+    }
+    player.play();
+  }
+
+  return (
+    <View style={styles.voiceChip}>
+      <Pressable style={styles.voiceChipPlay} onPress={toggle} hitSlop={8}>
+        <Ionicons name={status.playing ? "pause" : "play"} size={13} color={COLORS.white} />
+      </Pressable>
+      <Text style={styles.voiceChipText}>
+        {t("newErrand.voiceNoteAttached", { duration: formatDuration(status.duration) })}
+      </Text>
+      <Pressable onPress={onRemove} hitSlop={8}>
+        <Ionicons name="close-circle" size={18} color="#C7CDD3" />
+      </Pressable>
+    </View>
+  );
+}
 
 function SectionLabel({
   icon,
@@ -143,16 +192,53 @@ export default function NewErrandScreen() {
   // retry once the form no longer matches what was actually created.
   const [failedErrandId, setFailedErrandId] = useState<string | null>(null);
 
+  // The locally-recorded voice note, if any — an alternative to typing in
+  // the textarea below rather than a supplement, so either one alone
+  // satisfies canSubmit. Uploaded only once the form is actually submitted,
+  // not at record time, so cancelling the form never leaves an orphaned
+  // upload with nothing referencing it.
+  const [voiceNoteUri, setVoiceNoteUri] = useState<string | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorderState = useAudioRecorderState(recorder, 200);
+
   // A retry only makes sense while the form still matches what was actually
   // created — any edit after a failure means the next submit has to be a
   // fresh createErrand() instead.
   useEffect(() => {
     setFailedErrandId(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [description, stops, tripType, maxBudgetEtb]);
+  }, [description, stops, tripType, maxBudgetEtb, voiceNoteUri]);
   const [descFocused, setDescFocused] = useState(false);
   const [budgetFocused, setBudgetFocused] = useState(false);
   const bannerAnim = useFadeIn(0);
+
+  async function startRecording() {
+    setVoiceError(null);
+    try {
+      const status = await requestRecordingPermissionsAsync();
+      if (!status.granted) {
+        setVoiceError(t("newErrand.microphonePermissionError"));
+        return;
+      }
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+    } catch (err) {
+      setVoiceError(friendlyErrorMessage(err instanceof Error ? err.message : t("newErrand.startRecordingErrorFallback")));
+    }
+  }
+
+  async function stopRecording() {
+    try {
+      await recorder.stop();
+      const uri = recorder.uri;
+      if (!uri || (recorderState.durationMillis ?? 0) < 500) return;
+      setVoiceNoteUri(uri);
+    } catch (err) {
+      setVoiceError(friendlyErrorMessage(err instanceof Error ? err.message : t("newErrand.startRecordingErrorFallback")));
+    }
+  }
   const bodyAnim = useFadeIn(90);
 
   const requiredCount = selectedOption.stops.length;
@@ -220,7 +306,7 @@ export default function NewErrandScreen() {
   }
 
   const canSubmit =
-    description.trim().length > 0 &&
+    (description.trim().length > 0 || voiceNoteUri != null) &&
     !loading &&
     stops.every((s) => {
       const optional = s.specIndex != null && selectedOption.stops[s.specIndex]?.optional === true;
@@ -275,23 +361,34 @@ export default function NewErrandScreen() {
     setLoading(true);
     try {
       // A retry after a failed attempt reuses that same errand instead of
-      // creating a new one — see the failedErrandId effect above.
-      const errand = failedErrandId
-        ? await retryErrandPayment(failedErrandId)
-        : await createErrand({
-            type: selectedOption.type,
-            inputs: [{ kind: "text", content: description.trim() }],
-            stops: stops
-              .filter((s) => s.lat != null && s.lng != null)
-              .map((stop, i) => ({
-                order: i + 1,
-                type: stop.kind,
-                lat: stop.lat!,
-                lng: stop.lng!,
-                label: stop.label,
-              })),
-            maxBudgetEtb: maxBudgetEtb.trim() ? maxBudgetEtb.trim() : undefined,
-          });
+      // creating a new one — see the failedErrandId effect above. Its
+      // inputs are already set from the original attempt, so there's
+      // nothing to (re-)upload here in that case.
+      let errand;
+      if (failedErrandId) {
+        errand = await retryErrandPayment(failedErrandId);
+      } else {
+        const inputs: { kind: "text" | "voice_note"; content: string }[] = [];
+        if (description.trim()) inputs.push({ kind: "text", content: description.trim() });
+        if (voiceNoteUri) {
+          const { url } = await uploadVoiceNote(voiceNoteUri, "audio/m4a");
+          inputs.push({ kind: "voice_note", content: url });
+        }
+        errand = await createErrand({
+          type: selectedOption.type,
+          inputs,
+          stops: stops
+            .filter((s) => s.lat != null && s.lng != null)
+            .map((stop, i) => ({
+              order: i + 1,
+              type: stop.kind,
+              lat: stop.lat!,
+              lng: stop.lng!,
+              label: stop.label,
+            })),
+          maxBudgetEtb: maxBudgetEtb.trim() ? maxBudgetEtb.trim() : undefined,
+        });
+      }
       // The errand exists but stays invisible to runners until payment
       // actually completes — see ErrandsService.create. A sufficient wallet
       // balance settles it immediately server-side (status "held", no
@@ -434,16 +531,38 @@ export default function NewErrandScreen() {
           <SectionLabel icon="chatbubble-ellipses-outline" size={17}>
             {t("newErrand.tellUsWhatYouNeed")}
           </SectionLabel>
-          <TextInput
-            style={[styles.textArea, descFocused && styles.inputFocused, { fontFamily: font("regular") }]}
-            placeholderTextColor="#9AA6B2"
-            multiline
-            numberOfLines={4}
-            value={description}
-            onChangeText={setDescription}
-            onFocus={() => setDescFocused(true)}
-            onBlur={() => setDescFocused(false)}
-          />
+          <View style={styles.descriptionRow}>
+            <TextInput
+              style={[styles.textArea, styles.textAreaWithMic, descFocused && styles.inputFocused, { fontFamily: font("regular") }]}
+              placeholderTextColor="#9AA6B2"
+              multiline
+              numberOfLines={4}
+              value={description}
+              onChangeText={setDescription}
+              onFocus={() => setDescFocused(true)}
+              onBlur={() => setDescFocused(false)}
+            />
+            <Pressable
+              style={[styles.micButton, recorderState.isRecording && styles.micButtonRecording]}
+              onPress={recorderState.isRecording ? stopRecording : startRecording}
+              hitSlop={8}
+            >
+              <Ionicons name={recorderState.isRecording ? "stop" : "mic"} size={18} color={COLORS.white} />
+            </Pressable>
+          </View>
+
+          {recorderState.isRecording && (
+            <View style={styles.recordingRow}>
+              <View style={styles.recordingDot} />
+              <Text style={styles.recordingText}>
+                {t("newErrand.recording", { time: formatDuration((recorderState.durationMillis ?? 0) / 1000) })}
+              </Text>
+            </View>
+          )}
+          {!recorderState.isRecording && voiceNoteUri && (
+            <VoiceNoteChip uri={voiceNoteUri} onRemove={() => setVoiceNoteUri(null)} />
+          )}
+          {voiceError && <Text style={styles.voiceErrorText}>{voiceError}</Text>}
 
           {selectedOption.supportsTripTypes && (
             <>
@@ -775,6 +894,44 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   inputFocused: { borderColor: COLORS.amber, borderWidth: 1.5 },
+  descriptionRow: { flexDirection: "row", alignItems: "flex-end", gap: 8, marginBottom: 4 },
+  textAreaWithMic: { flex: 1, marginBottom: 0 },
+  micButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.amber,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  micButtonRecording: { backgroundColor: "#DC2626" },
+  recordingRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, marginBottom: 4 },
+  recordingDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#DC2626" },
+  recordingText: { color: COLORS.slate, fontSize: 12.5 },
+  voiceErrorText: { color: "#DC2626", fontSize: 12, marginTop: 6 },
+  voiceChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  voiceChipPlay: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: COLORS.amber,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  voiceChipText: { flex: 1, color: COLORS.navy, fontSize: 12.5 },
   tripTypeRow: { flexDirection: "row", gap: 8, marginBottom: 20 },
   tripTypeButton: {
     flex: 1,

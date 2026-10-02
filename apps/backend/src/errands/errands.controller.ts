@@ -64,6 +64,15 @@ export class ErrandsController {
     return this.errandsService.findMyHistoryForRunner(user.id);
   }
 
+  // Uploads a voice note recorded on the New Errand form, before the errand
+  // itself exists yet — its URL goes straight into CreateErrandDto.inputs.
+  // Must also come before ":id".
+  @Post("uploads/voice-note")
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 15 * 1024 * 1024 } }))
+  uploadVoiceNote(@CurrentUser() user: SupabaseUser, @UploadedFile() file: Express.Multer.File) {
+    return this.errandsService.uploadVoiceNote(user.id, file);
+  }
+
   @Get(":id")
   findOne(@Param("id") id: string) {
     return this.errandsService.findOne(id);

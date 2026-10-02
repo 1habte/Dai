@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Linking } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useTranslation } from "react-i18next";
 import { BottomNav } from "../../../components/BottomNav";
@@ -16,8 +15,6 @@ import { uploadProfilePhoto } from "../../../lib/profile";
 import { friendlyErrorMessage } from "../../../lib/errorMessage";
 import { useAppFont } from "../../../lib/useAppFont";
 import { LanguagePickerModal } from "../../../components/LanguagePickerModal";
-
-const BUSINESS_APP_URL = process.env.EXPO_PUBLIC_BUSINESS_APP_URL ?? "http://localhost:3002";
 
 function MenuItem({
   icon,
@@ -124,11 +121,6 @@ export default function ProfileScreen() {
             icon="settings-outline"
             label={t("profileMenu.accountSettings")}
             onPress={() => router.push("/profile/account-settings")}
-          />
-          <MenuItem
-            icon="storefront-outline"
-            label={t("profileMenu.registerBusiness")}
-            onPress={() => Linking.openURL(BUSINESS_APP_URL)}
           />
           {/* No functionality yet — meant to eventually open the Dai Pro
               listing on Google Play once it's actually published there. */}
