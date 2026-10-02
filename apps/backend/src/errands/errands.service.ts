@@ -12,7 +12,7 @@ import { PricingService } from "../pricing/pricing.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { TrackingGateway } from "../tracking/tracking.gateway";
 import { SupabaseService } from "../auth/supabase.service";
-import { EscrowService } from "../escrow/escrow.service";
+import { compactRef, EscrowService } from "../escrow/escrow.service";
 import { Prisma, type PricingConfig } from "@prisma/client";
 import { CreateErrandDto } from "./dto/create-errand.dto";
 import type { ErrandStatus, ErrandType } from "@prisma/client";
@@ -554,7 +554,7 @@ export class ErrandsService {
 
     const runner = await this.prisma.runnerProfile.findUnique({ where: { id: runnerId } });
     if (!runner) return;
-    const result = await this.escrowService.payoutToRunner(runner, Number(amountEtb), `dai-payout-${errandId}`);
+    const result = await this.escrowService.payoutToRunner(runner, Number(amountEtb), compactRef("pay", errandId));
     await this.prisma.runnerPayout.update({
       where: { errandId },
       data: result.sent
@@ -597,7 +597,7 @@ export class ErrandsService {
     const result = await this.escrowService.payoutToRunner(
       errand.runner,
       Number(receipt.declaredAmountEtb),
-      `dai-payout-item-${receipt.errandId}-${Date.now()}`,
+      compactRef("pyi", receipt.errandId),
     );
     if (result.sent) {
       await this.prisma.runnerPayout.update({

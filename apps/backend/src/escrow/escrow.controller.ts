@@ -56,21 +56,21 @@ export class EscrowController {
     const verified = await this.escrowService.verify(txRef);
     const success = verified.status === "success" && verified.data?.status === "success";
 
-    if (txRef.startsWith("dai-order-")) {
+    if (txRef.startsWith("ord-")) {
       if (success) {
         await this.escrowService.markHeld(txRef);
         await this.errandsService.confirmPaymentAndPublish(txRef);
       } else {
         await this.escrowService.markFailed(txRef);
       }
-    } else if (txRef.startsWith("dai-item-")) {
+    } else if (txRef.startsWith("itm-")) {
       if (success) {
         await this.escrowService.markItemChargeSettled(txRef);
         await this.errandsService.confirmItemChargeAndPayout(txRef);
       } else {
         await this.escrowService.markItemChargeFailed(txRef);
       }
-    } else if (txRef.startsWith("dai-topup-")) {
+    } else if (txRef.startsWith("top-")) {
       if (success) {
         await this.walletService.confirmTopUp(txRef);
       } else {

@@ -16,6 +16,18 @@ interface ChapaVerifyResponse {
   data?: { status: string; amount: string; tx_ref: string };
 }
 
+// Chapa rejects any tx_ref/reference over 50 characters — a prefix plus a
+// hyphenated UUID plus a millisecond timestamp routinely blew past that
+// (e.g. "dai-order-<36-char-uuid>-<13-digit-ms>" is 60 chars), which was
+// silently failing every checkout this shape touched. Stripping the UUID's
+// dashes and base-36-encoding the timestamp keeps it well under the limit
+// while keeping enough entropy that retries (which need a fresh ref each
+// time) never collide. Exported since runner payout references (built in
+// ErrandsService) need the same treatment.
+export function compactRef(prefix: string, id: string): string {
+  return `${prefix}-${id.replace(/-/g, "")}-${Date.now().toString(36)}`;
+}
+
 interface ChapaRefundResponse {
   status: "success" | "failed";
   message?: string;
@@ -127,7 +139,7 @@ export class EscrowService {
     customer: { id: string; email: string | null; phone: string; fullName: string | null },
     amountHeldEtb: number,
   ) {
-    const txRef = `dai-order-${errandId}-${Date.now()}`;
+    const txRef = compactRef("ord", errandId);
     const { checkoutUrl } = await this.initializeCheckout(txRef, customer, amountHeldEtb, "Errand delivery fee");
 
     await this.prisma.escrowTransaction.create({
@@ -284,7 +296,7 @@ export class EscrowService {
       return { checkoutUrl: null };
     }
 
-    const txRef = `dai-item-${errandId}-${Date.now()}`;
+    const txRef = compactRef("itm", errandId);
     const { checkoutUrl } = await this.initializeCheckout(txRef, customer, amountEtb, "Item cost reimbursement");
 
     await this.prisma.receiptProof.update({
@@ -323,7 +335,7 @@ export class EscrowService {
     customer: { id: string; email: string | null; phone: string; fullName: string | null },
     amountEtb: number,
   ) {
-    const txRef = `dai-topup-${customer.id}-${Date.now()}`;
+    const txRef = compactRef("top", customer.id);
     const { checkoutUrl } = await this.initializeCheckout(txRef, customer, amountEtb, "Wallet top-up");
 
     await this.prisma.walletTopUp.create({
