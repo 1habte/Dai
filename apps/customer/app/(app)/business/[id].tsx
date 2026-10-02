@@ -2,12 +2,11 @@ import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import * as WebBrowser from "expo-web-browser";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { Business, createBusinessOrder, getBusiness } from "../../../lib/businesses";
-import { retryErrandPayment, verifyErrandPayment } from "../../../lib/errands";
+import { retryErrandPayment } from "../../../lib/errands";
 import { listAddresses, SavedAddress } from "../../../lib/addresses";
 import { LocationSearchModal, PickedLocation } from "../../../components/LocationSearchModal";
 import { LoadingDots } from "../../../components/LoadingDots";
@@ -109,12 +108,11 @@ export default function BusinessDetailScreen() {
       }
       setFailedErrandId(null);
       if (errand.escrow?.checkoutUrl) {
-        // In-app checkout tab instead of the external browser — see
-        // new-errand.tsx's submit() for the full reasoning.
-        await WebBrowser.openAuthSessionAsync(errand.escrow.checkoutUrl, "runnr://payment-return");
-        await verifyErrandPayment(errand.id).catch(() => {
-          // Best-effort — Home's own poll still catches it.
-        });
+        // Review the fee breakdown before Chapa's checkout even opens —
+        // that screen is what actually opens the in-app browser tab and
+        // re-verifies on return (see payment-review/[id].tsx).
+        router.replace({ pathname: "/payment-review/[id]" as never, params: { id: errand.id } });
+        return;
       }
       router.replace("/");
     } catch (err) {

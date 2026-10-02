@@ -190,22 +190,24 @@ export class ErrandsService {
   }
 
   /**
-   * Retries the platform-fee payment for an errand whose first checkout
-   * attempt failed (a rejected card, Chapa briefly down, etc.) — reuses the
-   * SAME errand and updates its existing EscrowTransaction instead of the
-   * client creating a brand-new errand each time the customer taps Retry.
-   * That used to be exactly what happened (new-errand.tsx just called
-   * create() again on failure): a failed attempt was left behind forever,
-   * and if a second or third attempt then succeeded, the customer ended up
-   * with duplicate live orders for the same request.
+   * (Re-)charges the platform fee for an errand still waiting on payment —
+   * reuses the SAME errand and updates its existing EscrowTransaction
+   * instead of the client creating a brand-new errand each time. Originally
+   * just the retry-after-failure path (new-errand.tsx used to call create()
+   * again on failure, leaving the failed attempt behind and risking
+   * duplicate live orders if a later attempt then succeeded) — also called
+   * from the payment-review screen's Pay button even when a Chapa checkout
+   * is already pending, specifically to re-check the wallet balance fresh
+   * right before paying (e.g. a top-up that landed in the meantime) rather
+   * than blindly opening a Chapa checkout that's no longer necessary.
    */
   async retryPayment(errandId: string, customerId: string) {
     const errand = await this.findOne(errandId);
     if (errand.customerId !== customerId) {
       throw new ForbiddenException("You can only retry payment on your own errand");
     }
-    if (errand.status !== "escrow_held" || errand.escrow?.status !== "failed") {
-      throw new BadRequestException("Nothing to retry on this errand");
+    if (errand.status !== "escrow_held" || !errand.escrow || !["failed", "pending"].includes(errand.escrow.status)) {
+      throw new BadRequestException("Nothing to pay on this errand");
     }
 
     const customer = await this.prisma.user.findUniqueOrThrow({ where: { id: customerId } });

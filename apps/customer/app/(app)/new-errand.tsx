@@ -14,7 +14,6 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import * as WebBrowser from "expo-web-browser";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -34,7 +33,6 @@ import {
   createErrand,
   retryErrandPayment,
   uploadVoiceNote,
-  verifyErrandPayment,
 } from "../../lib/errands";
 import { listAddresses, SavedAddress } from "../../lib/addresses";
 import { LocationSearchModal, PickedLocation } from "../../components/LocationSearchModal";
@@ -413,19 +411,11 @@ export default function NewErrandScreen() {
       }
       setFailedErrandId(null);
       if (errand.escrow?.checkoutUrl) {
-        // Opens Chapa's checkout as an in-app browser tab instead of the
-        // external browser — it closes itself and this resolves the instant
-        // Chapa redirects to return_url (runnr://payment-return), so there's
-        // no app-switch and no cold deep-link relaunch to depend on. Then
-        // re-check directly with Chapa regardless of how the sheet closed
-        // (success/cancel/dismiss) — the webhook alone has proven
-        // unreliable, and a dismiss gesture doesn't necessarily mean the
-        // payment didn't actually go through.
-        await WebBrowser.openAuthSessionAsync(errand.escrow.checkoutUrl, "runnr://payment-return");
-        await verifyErrandPayment(errand.id).catch(() => {
-          // Best-effort — the Home screen's own poll (see index.tsx) still
-          // catches it if this particular check fails.
-        });
+        // Review the fee breakdown before Chapa's checkout even opens —
+        // that screen is what actually opens the in-app browser tab and
+        // re-verifies on return (see payment-review/[id].tsx).
+        router.replace({ pathname: "/payment-review/[id]" as never, params: { id: errand.id } });
+        return;
       }
       router.replace("/");
     } catch (err) {
