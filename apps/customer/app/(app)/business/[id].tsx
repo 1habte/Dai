@@ -6,6 +6,7 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { Business, createBusinessOrder, getBusiness } from "../../../lib/businesses";
+import { retryErrandPayment } from "../../../lib/errands";
 import { listAddresses, SavedAddress } from "../../../lib/addresses";
 import { LocationSearchModal, PickedLocation } from "../../../components/LocationSearchModal";
 import { LoadingDots } from "../../../components/LoadingDots";
@@ -26,6 +27,16 @@ export default function BusinessDetailScreen() {
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [dropoff, setDropoff] = useState<PickedLocation | null>(null);
   const [pickingDropoff, setPickingDropoff] = useState(false);
+  // Set once a checkout attempt fails — a retry reuses this SAME order
+  // instead of calling createBusinessOrder() again, which used to leave the
+  // failed attempt behind and could end up with two live orders if a later
+  // retry succeeded. Cleared on any cart/dropoff edit below.
+  const [failedErrandId, setFailedErrandId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFailedErrandId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quantities, dropoff]);
 
   useEffect(() => {
     listAddresses()
@@ -73,11 +84,13 @@ export default function BusinessDetailScreen() {
     setPlacing(true);
     setError(null);
     try {
-      const errand = await createBusinessOrder(
-        business.id,
-        items.map(([productId, quantity]) => ({ productId, quantity })),
-        dropoff,
-      );
+      const errand = failedErrandId
+        ? await retryErrandPayment(failedErrandId)
+        : await createBusinessOrder(
+            business.id,
+            items.map(([productId, quantity]) => ({ productId, quantity })),
+            dropoff,
+          );
       // The order exists but stays invisible to runners until payment
       // actually completes — see ErrandsService.createBusinessOrder. A
       // sufficient wallet balance settles it immediately server-side
@@ -85,12 +98,15 @@ export default function BusinessDetailScreen() {
       // Chapa checkout to open. If payment couldn't even be initialized,
       // the order is stuck with no way to pay for it — surface that now
       // rather than silently sending the customer to a "Finding an Envoy"
-      // screen that will never find anyone.
+      // screen that will never find anyone. Keep its id around so the NEXT
+      // tap retries it instead of creating yet another duplicate.
       if (errand.escrow?.status === "failed") {
+        setFailedErrandId(errand.id);
         setError(t("business.paymentInitErrorFallback"));
         setPlacing(false);
         return;
       }
+      setFailedErrandId(null);
       if (errand.escrow?.checkoutUrl) {
         await Linking.openURL(errand.escrow.checkoutUrl);
       }

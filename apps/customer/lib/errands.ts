@@ -342,6 +342,14 @@ export async function createErrand(input: CreateErrandInput) {
   return normalizeErrand(await apiPost<ErrandDetail>("/errands", input));
 }
 
+// Retries payment on the SAME errand instead of creating a new one — used
+// when the first checkout attempt failed, so tapping Retry doesn't leave a
+// dead duplicate behind (or, worse, two live orders if an earlier "failed"
+// attempt actually lands late).
+export async function retryErrandPayment(id: string) {
+  return normalizeErrand(await apiPatch<ErrandDetail>(`/errands/${id}/retry-payment`, {}));
+}
+
 export async function listMyErrands() {
   return (await apiGet<ErrandSummary[]>("/errands")).map(normalizeErrand);
 }

@@ -79,6 +79,11 @@ export class ErrandsController {
     return this.errandsService.updateStatus(id, status);
   }
 
+  @Patch(":id/retry-payment")
+  retryPayment(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
+    return this.errandsService.retryPayment(id, user.id);
+  }
+
   @Patch(":id/cancel")
   cancel(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
     return this.errandsService.cancel(id, user.id);

@@ -175,6 +175,40 @@ export class ErrandsService {
     return updated;
   }
 
+  /**
+   * Retries the platform-fee payment for an errand whose first checkout
+   * attempt failed (a rejected card, Chapa briefly down, etc.) — reuses the
+   * SAME errand and updates its existing EscrowTransaction instead of the
+   * client creating a brand-new errand each time the customer taps Retry.
+   * That used to be exactly what happened (new-errand.tsx just called
+   * create() again on failure): a failed attempt was left behind forever,
+   * and if a second or third attempt then succeeded, the customer ended up
+   * with duplicate live orders for the same request.
+   */
+  async retryPayment(errandId: string, customerId: string) {
+    const errand = await this.findOne(errandId);
+    if (errand.customerId !== customerId) {
+      throw new ForbiddenException("You can only retry payment on your own errand");
+    }
+    if (errand.status !== "escrow_held" || errand.escrow?.status !== "failed") {
+      throw new BadRequestException("Nothing to retry on this errand");
+    }
+
+    const customer = await this.prisma.user.findUniqueOrThrow({ where: { id: customerId } });
+    const itemsCostEtb = errand.orderItems.reduce((sum, item) => sum + item.quantity * Number(item.unitPriceEtb), 0);
+    const totalFeeEtb =
+      Number(errand.baseSourcingFeeEtb) + Number(errand.distanceFeeEtb) + Number(errand.serviceFeeEtb) + itemsCostEtb;
+
+    if (Number(customer.walletBalanceEtb) >= totalFeeEtb) {
+      await this.escrowService.retryPayFromWallet(errandId, customerId, totalFeeEtb);
+      await this.updateStatus(errandId, "requested");
+      this.notifyRunnersOfNewJob();
+    } else {
+      await this.escrowService.retryHold(errandId, customer, totalFeeEtb);
+    }
+    return this.findOne(errandId);
+  }
+
   async create(customerId: string, dto: CreateErrandDto) {
     const pricing = await this.pricingService.getConfig();
     const rates = ratesForType(pricing, dto.type);

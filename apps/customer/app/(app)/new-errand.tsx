@@ -18,7 +18,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
-import { ErrandType, PILLARS, StopKind, createErrand } from "../../lib/errands";
+import { ErrandType, PILLARS, StopKind, createErrand, retryErrandPayment } from "../../lib/errands";
 import { listAddresses, SavedAddress } from "../../lib/addresses";
 import { LocationSearchModal, PickedLocation } from "../../components/LocationSearchModal";
 import { CartIcon } from "../../components/icons/CartIcon";
@@ -136,6 +136,20 @@ export default function NewErrandScreen() {
   const [maxBudgetEtb, setMaxBudgetEtb] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set once a checkout attempt fails — a retry reuses this SAME errand
+  // instead of calling createErrand() again, which used to leave the failed
+  // attempt behind and could end up with two live orders if a later retry
+  // succeeded. Cleared on any form edit, since the backend would reject a
+  // retry once the form no longer matches what was actually created.
+  const [failedErrandId, setFailedErrandId] = useState<string | null>(null);
+
+  // A retry only makes sense while the form still matches what was actually
+  // created — any edit after a failure means the next submit has to be a
+  // fresh createErrand() instead.
+  useEffect(() => {
+    setFailedErrandId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [description, stops, tripType, maxBudgetEtb]);
   const [descFocused, setDescFocused] = useState(false);
   const [budgetFocused, setBudgetFocused] = useState(false);
   const bannerAnim = useFadeIn(0);
@@ -260,19 +274,24 @@ export default function NewErrandScreen() {
     setError(null);
     setLoading(true);
     try {
-      const effectiveStops = stops.filter((s) => s.lat != null && s.lng != null);
-      const errand = await createErrand({
-        type: selectedOption.type,
-        inputs: [{ kind: "text", content: description.trim() }],
-        stops: effectiveStops.map((stop, i) => ({
-          order: i + 1,
-          type: stop.kind,
-          lat: stop.lat!,
-          lng: stop.lng!,
-          label: stop.label,
-        })),
-        maxBudgetEtb: maxBudgetEtb.trim() ? maxBudgetEtb.trim() : undefined,
-      });
+      // A retry after a failed attempt reuses that same errand instead of
+      // creating a new one — see the failedErrandId effect above.
+      const errand = failedErrandId
+        ? await retryErrandPayment(failedErrandId)
+        : await createErrand({
+            type: selectedOption.type,
+            inputs: [{ kind: "text", content: description.trim() }],
+            stops: stops
+              .filter((s) => s.lat != null && s.lng != null)
+              .map((stop, i) => ({
+                order: i + 1,
+                type: stop.kind,
+                lat: stop.lat!,
+                lng: stop.lng!,
+                label: stop.label,
+              })),
+            maxBudgetEtb: maxBudgetEtb.trim() ? maxBudgetEtb.trim() : undefined,
+          });
       // The errand exists but stays invisible to runners until payment
       // actually completes — see ErrandsService.create. A sufficient wallet
       // balance settles it immediately server-side (status "held", no
@@ -280,11 +299,14 @@ export default function NewErrandScreen() {
       // If payment couldn't even be initialized, the errand is stuck with no
       // way to pay for it — surface that now rather than silently sending
       // the customer to a "Finding an Envoy" screen that will never find
-      // anyone.
+      // anyone. Keep its id around so the NEXT tap retries it instead of
+      // creating yet another duplicate.
       if (errand.escrow?.status === "failed") {
+        setFailedErrandId(errand.id);
         setError(t("newErrand.paymentInitErrorFallback"));
         return;
       }
+      setFailedErrandId(null);
       if (errand.escrow?.checkoutUrl) {
         await Linking.openURL(errand.escrow.checkoutUrl);
       }

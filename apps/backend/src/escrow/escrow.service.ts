@@ -157,6 +157,34 @@ export class EscrowService {
     return { checkoutUrl };
   }
 
+  /**
+   * Retries the charge for an errand whose first attempt failed — updates
+   * the existing EscrowTransaction row (errandId is @unique, so a second
+   * initializeHold() would collide) instead of leaving the failed row
+   * behind. See ErrandsService.retryPayment.
+   */
+  async retryHold(
+    errandId: string,
+    customer: { id: string; email: string | null; phone: string; fullName: string | null },
+    amountHeldEtb: number,
+  ) {
+    const txRef = compactRef("ord", errandId);
+    const { checkoutUrl } = await this.initializeCheckout(txRef, customer, amountHeldEtb, "Errand delivery fee");
+
+    await this.prisma.escrowTransaction.update({
+      where: { errandId },
+      data: {
+        provider: "chapa",
+        providerReference: txRef,
+        checkoutUrl,
+        amountHeldEtb,
+        status: checkoutUrl ? "pending" : "failed",
+      },
+    });
+
+    return { checkoutUrl };
+  }
+
   /** Re-checks a transaction directly with Chapa rather than trusting the webhook payload alone. */
   async verify(txRef: string): Promise<ChapaVerifyResponse> {
     const res = await fetch(`${this.baseUrl}/transaction/verify/${encodeURIComponent(txRef)}`, {
@@ -214,6 +242,26 @@ export class EscrowService {
           providerReference: `wallet-${errandId}`,
           amountHeldEtb: amountEtb,
           status: "held",
+        },
+      }),
+    ]);
+  }
+
+  /** Same as payFromWallet, but for an errand whose first (Chapa) attempt already has a row — see retryHold. */
+  async retryPayFromWallet(errandId: string, customerId: string, amountEtb: number) {
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: customerId },
+        data: { walletBalanceEtb: { decrement: amountEtb } },
+      }),
+      this.prisma.escrowTransaction.update({
+        where: { errandId },
+        data: {
+          provider: "wallet",
+          providerReference: `wallet-${errandId}`,
+          amountHeldEtb: amountEtb,
+          status: "held",
+          checkoutUrl: null,
         },
       }),
     ]);
