@@ -20,6 +20,44 @@ export class PublicTrackingController {
   getTrackingPage(@Param("shareToken") shareToken: string, @Res() res: Response) {
     res.type("html").send(renderTrackingPage(shareToken));
   }
+
+  // Chapa's return_url must be a real http(s) URL — a custom app scheme
+  // (runnr://...) fails their own validation ("The return url must be a
+  // valid URL"), which silently broke every checkout. This page is reached
+  // in-app via expo-web-browser's openAuthSessionAsync, which intercepts
+  // the navigation the instant it starts and closes itself — the app never
+  // actually needs to load this HTML in the common case. The JS redirect
+  // below is only a fallback for the rare case that interception didn't
+  // fire (e.g. the checkout was opened in a real external browser).
+  @Get("payment-return")
+  getPaymentReturn(@Res() res: Response) {
+    res.type("html").send(renderPaymentReturnPage());
+  }
+}
+
+function renderPaymentReturnPage(): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Payment complete — Dai</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #F6F7F9; color: #181818; }
+  .card { text-align: center; padding: 32px; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  p { color: #6D7278; font-size: 13.5px; margin: 0; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Payment received</h1>
+    <p>Returning you to Dai…</p>
+  </div>
+  <script>window.location.href = "runnr://payment-return";</script>
+</body>
+</html>`;
 }
 
 function renderTrackingPage(shareToken: string): string {

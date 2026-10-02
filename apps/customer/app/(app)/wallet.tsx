@@ -15,6 +15,7 @@ import { useAppFont } from "../../lib/useAppFont";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getWalletActivity, topUpWallet, verifyPendingTopUps, type WalletTopUpRecord } from "../../lib/wallet";
 import { readCache, writeCache } from "../../lib/cache";
+import { API_URL } from "../../lib/api";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 
 const PRESET_AMOUNTS = [100, 200, 500, 1000];
@@ -97,7 +98,7 @@ export default function WalletScreen() {
       // In-app checkout tab instead of the external browser — see
       // new-errand.tsx's submit() for the full reasoning. The focus effect
       // above re-verifies as soon as this screen regains focus either way.
-      await WebBrowser.openAuthSessionAsync(checkoutUrl, "runnr://payment-return");
+      await WebBrowser.openAuthSessionAsync(checkoutUrl, `${API_URL}/payment-return`);
       await verifyPendingTopUps().catch(() => null);
       await Promise.all([
         refreshProfile().catch(() => {}),

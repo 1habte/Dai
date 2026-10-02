@@ -20,6 +20,7 @@ import {
   verifyItemCharge,
 } from "../../../../lib/errands";
 import { getSocket } from "../../../../lib/socket";
+import { API_URL } from "../../../../lib/api";
 import { LocationPickerMap } from "../../../../components/LocationPickerMap";
 import { LoadingDots } from "../../../../components/LoadingDots";
 import { ScreenHeader } from "../../../../components/ScreenHeader";
@@ -252,7 +253,7 @@ export default function ErrandTrackingScreen() {
       if (updated.receipt?.chargeCheckoutUrl) {
         // In-app checkout tab instead of the external browser — see
         // new-errand.tsx's submit() for the full reasoning.
-        await WebBrowser.openAuthSessionAsync(updated.receipt.chargeCheckoutUrl, "runnr://payment-return");
+        await WebBrowser.openAuthSessionAsync(updated.receipt.chargeCheckoutUrl, `${API_URL}/payment-return`);
         const verified = await verifyItemCharge(errand!.id).catch(() => null);
         if (verified) setErrand(verified);
       }

@@ -6,6 +6,7 @@ import * as WebBrowser from "expo-web-browser";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { cancelErrand, getErrand, retryErrandPayment, verifyErrandPayment, type ErrandDetail } from "../../../lib/errands";
+import { API_URL } from "../../../lib/api";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { LoadingDots } from "../../../components/LoadingDots";
 import { ConfirmModal } from "../../../components/ConfirmModal";
@@ -87,7 +88,7 @@ export default function PaymentReviewScreen() {
         return;
       }
       if (!updated.escrow?.checkoutUrl) return;
-      await WebBrowser.openAuthSessionAsync(updated.escrow.checkoutUrl, "runnr://payment-return");
+      await WebBrowser.openAuthSessionAsync(updated.escrow.checkoutUrl, `${API_URL}/payment-return`);
       const verified = await verifyErrandPayment(errand.id);
       setErrand(verified);
       if (verified.escrow?.status === "held" || verified.escrow?.status === "released") {

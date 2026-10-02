@@ -104,13 +104,8 @@ export class EscrowService {
     customer: { email: string | null; phone: string; fullName: string | null },
     amountEtb: number,
     description: string,
-    // Where Chapa's checkout page sends the customer's browser once they've
-    // paid — a deep link back into the app (scheme "runnr", see
-    // app.config.js), distinct from callback_url below which is the
-    // server-to-server webhook. Without this, the browser was left on
-    // Chapa's own generic "thank you" page with no way back into the app.
-    returnPath: string,
   ): Promise<{ checkoutUrl: string | null; failureMessage?: string }> {
+    const backendUrl = this.config.get<string>("BACKEND_PUBLIC_URL", "");
     const res = await fetch(`${this.baseUrl}/transaction/initialize`, {
       method: "POST",
       headers: this.headers(),
@@ -121,8 +116,13 @@ export class EscrowService {
         first_name: customer.fullName?.split(" ")[0] || "Dai",
         last_name: customer.fullName?.split(" ").slice(1).join(" ") || "Customer",
         tx_ref: txRef,
-        callback_url: `${this.config.get<string>("BACKEND_PUBLIC_URL", "")}/escrow/webhook/chapa`,
-        return_url: `runnr://${returnPath}`,
+        callback_url: `${backendUrl}/escrow/webhook/chapa`,
+        // Must be a real http(s) URL — Chapa's own validator rejects a
+        // custom app scheme ("The return url must be a valid URL"), which
+        // silently broke every checkout. The app intercepts navigation to
+        // this page in-app (expo-web-browser's openAuthSessionAsync) before
+        // it would ever actually need to load — see PublicTrackingController.
+        return_url: `${backendUrl}/payment-return`,
         customization: { title: "Dai", description },
       }),
     });
@@ -147,13 +147,7 @@ export class EscrowService {
     amountHeldEtb: number,
   ) {
     const txRef = compactRef("ord", errandId);
-    const { checkoutUrl } = await this.initializeCheckout(
-      txRef,
-      customer,
-      amountHeldEtb,
-      "Errand delivery fee",
-      `payment-return?errandId=${errandId}`,
-    );
+    const { checkoutUrl } = await this.initializeCheckout(txRef, customer, amountHeldEtb, "Errand delivery fee");
 
     await this.prisma.escrowTransaction.create({
       data: {
@@ -182,13 +176,7 @@ export class EscrowService {
     amountHeldEtb: number,
   ) {
     const txRef = compactRef("ord", errandId);
-    const { checkoutUrl } = await this.initializeCheckout(
-      txRef,
-      customer,
-      amountHeldEtb,
-      "Errand delivery fee",
-      `payment-return?errandId=${errandId}`,
-    );
+    const { checkoutUrl } = await this.initializeCheckout(txRef, customer, amountHeldEtb, "Errand delivery fee");
 
     await this.prisma.escrowTransaction.update({
       where: { errandId },
@@ -364,13 +352,7 @@ export class EscrowService {
     }
 
     const txRef = compactRef("itm", errandId);
-    const { checkoutUrl } = await this.initializeCheckout(
-      txRef,
-      customer,
-      amountEtb,
-      "Item cost reimbursement",
-      `payment-return?errandId=${errandId}`,
-    );
+    const { checkoutUrl } = await this.initializeCheckout(txRef, customer, amountEtb, "Item cost reimbursement");
 
     await this.prisma.receiptProof.update({
       where: { errandId },
@@ -409,13 +391,7 @@ export class EscrowService {
     amountEtb: number,
   ) {
     const txRef = compactRef("top", customer.id);
-    const { checkoutUrl } = await this.initializeCheckout(
-      txRef,
-      customer,
-      amountEtb,
-      "Wallet top-up",
-      "payment-return?topup=1",
-    );
+    const { checkoutUrl } = await this.initializeCheckout(txRef, customer, amountEtb, "Wallet top-up");
 
     await this.prisma.walletTopUp.create({
       data: {
