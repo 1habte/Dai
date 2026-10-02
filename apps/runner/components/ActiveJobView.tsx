@@ -249,7 +249,11 @@ export function ActiveJobView({
 
       <ReceiptCard errand={errand} onChange={onChange} />
 
-      {error && <Text style={styles.errorText}>{error}</Text>}
+      {error && (
+        <Text style={styles.errorText} selectable>
+          {error}
+        </Text>
+      )}
 
       {nextOptions.length > 0 && (
         <View style={styles.nextActions}>
@@ -367,7 +371,11 @@ function ReceiptCard({ errand, onChange }: { errand: ActiveErrand; onChange: (e:
         value={amount}
         onChangeText={setAmount}
       />
-      {error && <Text style={styles.stopError}>{error}</Text>}
+      {error && (
+        <Text style={styles.stopError} selectable>
+          {error}
+        </Text>
+      )}
       <Pressable
         style={[styles.receiptSubmitButton, (!photoUri || !amount || busy) && styles.disabled]}
         onPress={submit}
@@ -513,7 +521,11 @@ function StopCard({
             )}
           </Pressable>
         )}
-        {error && <Text style={styles.stopError}>{error}</Text>}
+        {error && (
+        <Text style={styles.stopError} selectable>
+          {error}
+        </Text>
+      )}
       </View>
     </View>
   );

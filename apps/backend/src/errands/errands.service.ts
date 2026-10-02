@@ -280,7 +280,18 @@ export class ErrandsService {
       // dashboard's unscoped view (customerId undefined, see
       // ErrandsController.findAllForAdmin) still sees everything.
       where: customerId ? { customerId, removed: false } : undefined,
-      include: DETAIL_INCLUDE,
+      // Light — this powers list views only (the customer's Orders screen,
+      // the admin Dispatch dashboard), neither of which renders chat
+      // history, receipt/escrow records, every status event, or item/
+      // product detail. Reusing findOne()'s full DETAIL_INCLUDE here used
+      // to pull all of that for every row in a customer's entire order
+      // history on every single Orders screen load — the heaviest, most
+      // repeated query in the app, fetching the least of what it needed.
+      include: {
+        customer: { select: { fullName: true, phone: true } },
+        runner: { include: { user: { select: { fullName: true, phone: true } } } },
+        stops: true,
+      },
       orderBy: { createdAt: "desc" },
     });
   }

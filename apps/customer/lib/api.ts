@@ -40,7 +40,15 @@ function extractErrorMessage(body: string): string | undefined {
 async function handle<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = await res.text();
-    throw new Error(extractErrorMessage(body) ?? `API ${res.status}: ${body}`);
+    // A real Nest error response is JSON and short — anything else (an HTML
+    // error page from a gateway timeout/502 during a cold start, in
+    // particular) used to get dumped into the error message verbatim,
+    // showing up as an unreadable, uncopyable wall of text. Falls back to
+    // just the status code instead; the raw body still goes to the console
+    // for actually debugging it.
+    const parsed = extractErrorMessage(body);
+    if (!parsed) console.warn(`API ${res.status} with non-JSON body:`, body);
+    throw new Error(parsed ?? `Server error (${res.status}) — please try again.`);
   }
   // A 204, or a 200 with nothing written to the response body (e.g. a
   // controller method that returns void), has no JSON to parse — res.json()
@@ -119,7 +127,9 @@ export async function apiUpload<T>(path: string, fileUri: string, mimeType: stri
       signal: controller.signal,
     });
     if (result.status < 200 || result.status >= 300) {
-      throw new Error(extractErrorMessage(result.body) ?? `API ${result.status}: ${result.body}`);
+      const parsed = extractErrorMessage(result.body);
+      if (!parsed) console.warn(`API ${result.status} with non-JSON body:`, result.body);
+      throw new Error(parsed ?? `Server error (${result.status}) — please try again.`);
     }
     return (result.body ? JSON.parse(result.body) : undefined) as T;
   } catch (err) {
