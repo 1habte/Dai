@@ -18,6 +18,7 @@ import {
 } from "../lib/errands";
 import { LoadingDots } from "./LoadingDots";
 import { RunnerMap } from "./RunnerMap";
+import { VoiceNotePlayer } from "./VoiceNotePlayer";
 import { useRunnerProfile } from "../context/runnerProfile";
 import { friendlyErrorMessage } from "../lib/errorMessage";
 import { useAppFont } from "../lib/useAppFont";
@@ -105,6 +106,16 @@ function stopKindIndex(stops: ActiveErrand["stops"], stop: ActiveErrand["stops"]
   return sameType.findIndex((s) => s.id === stop.id) + 1;
 }
 
+// The customer can describe what they need by typing, recording a voice
+// note, or both — inputs[0] used to just be rendered as text, which showed
+// a raw storage URL whenever it was actually a voice note.
+function textInput(errand: ActiveErrand) {
+  return errand.inputs.find((i) => i.kind === "text")?.content ?? null;
+}
+function voiceInput(errand: ActiveErrand) {
+  return errand.inputs.find((i) => i.kind === "voice_note")?.content ?? null;
+}
+
 // Opens the device's own maps app for turn-by-turn directions — the
 // universal Google Maps URL works on both platforms (opens the app if
 // installed, the browser otherwise) without needing a routing engine of
@@ -181,7 +192,8 @@ export function ActiveJobView({
             </Text>
           </View>
         </View>
-        {errand.inputs[0] && <Text style={styles.jobDescription}>{errand.inputs[0].content}</Text>}
+        {voiceInput(errand) && <VoiceNotePlayer uri={voiceInput(errand)!} />}
+        {textInput(errand) && <Text style={styles.jobDescription}>{textInput(errand)}</Text>}
         {errand.maxBudgetEtb && (
           <View style={styles.budgetNoteCard}>
             <Text style={[styles.budgetNoteLabel, { fontFamily: font("bold") }]}>{t("activeJob.budgetNote")}</Text>

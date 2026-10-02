@@ -1,5 +1,5 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
@@ -12,12 +12,17 @@ import {
   type ActiveErrand,
   type AvailableErrand,
 } from "../../lib/errands";
+import { readCache, writeCache } from "../../lib/cache";
 import { LoadingDots } from "../../components/LoadingDots";
 import { EmptyState } from "../../components/EmptyState";
 import { ActiveJobView, TYPE_LABEL_KEY, STATUS_LABEL_KEY } from "../../components/ActiveJobView";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppFont } from "../../lib/useAppFont";
+
+const ACTIVE_CACHE_KEY = "jobs_active";
+const AVAILABLE_CACHE_KEY = "jobs_available";
+const HISTORY_CACHE_KEY = "jobs_history";
 
 function fee(e: AvailableErrand) {
   const total = Number(e.baseSourcingFeeEtb) + Number(e.distanceFeeEtb);
@@ -35,15 +40,39 @@ export default function JobsScreen() {
   const [history, setHistory] = useState<AvailableErrand[]>([]);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
 
+  // Shows last-known data instantly on mount instead of a blank spinner —
+  // load() below still runs right after (via useFocusEffect) and silently
+  // replaces it with fresh data once that resolves.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      readCache<ActiveErrand | null>(ACTIVE_CACHE_KEY),
+      readCache<AvailableErrand[]>(AVAILABLE_CACHE_KEY),
+      readCache<AvailableErrand[]>(HISTORY_CACHE_KEY),
+    ]).then(([cachedActive, cachedAvailable, cachedHistory]) => {
+      if (cancelled) return;
+      if (cachedActive) setActive(cachedActive);
+      if (cachedAvailable) setAvailable(cachedAvailable);
+      if (cachedHistory) setHistory(cachedHistory);
+      if (cachedActive || cachedAvailable || cachedHistory) setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const load = useCallback(async () => {
     try {
       setError(null);
       const mine = await getMyActiveErrand();
       setActive(mine);
+      writeCache(ACTIVE_CACHE_KEY, mine);
       if (!mine) {
         const [availableJobs, historyJobs] = await Promise.all([listAvailableErrands(), listMyJobHistory()]);
         setAvailable(availableJobs);
         setHistory(historyJobs);
+        writeCache(AVAILABLE_CACHE_KEY, availableJobs);
+        writeCache(HISTORY_CACHE_KEY, historyJobs);
       }
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : t("jobs.loadErrorFallback")));
@@ -58,11 +87,18 @@ export default function JobsScreen() {
     }, [load]),
   );
 
+  function handleActiveChange(e: ActiveErrand) {
+    setActive(e);
+    writeCache(ACTIVE_CACHE_KEY, e);
+  }
+
   async function accept(id: string) {
     setAcceptingId(id);
     setError(null);
     try {
-      setActive(await acceptErrand(id));
+      const updated = await acceptErrand(id);
+      setActive(updated);
+      writeCache(ACTIVE_CACHE_KEY, updated);
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : t("jobs.acceptErrorFallback")));
     } finally {
@@ -89,11 +125,12 @@ export default function JobsScreen() {
       ) : active ? (
         <ActiveJobView
           errand={active}
-          onChange={setActive}
+          onChange={handleActiveChange}
           onError={setError}
           error={error}
           onFinish={() => {
             setActive(null);
+            writeCache(ACTIVE_CACHE_KEY, null);
             load();
           }}
         />
@@ -124,11 +161,23 @@ export default function JobsScreen() {
                   </Text>
                   <Text style={[styles.jobFee, { fontFamily: font("extrabold") }]}>{fee(item)} ETB</Text>
                 </View>
-                {item.inputs[0] && (
-                  <Text style={styles.jobDescription} numberOfLines={2}>
-                    {item.inputs[0].content}
-                  </Text>
-                )}
+                {(() => {
+                  const text = item.inputs.find((i) => i.kind === "text")?.content;
+                  if (text) {
+                    return (
+                      <Text style={styles.jobDescription} numberOfLines={2}>
+                        {text}
+                      </Text>
+                    );
+                  }
+                  const hasVoice = item.inputs.some((i) => i.kind === "voice_note");
+                  return hasVoice ? (
+                    <View style={styles.jobVoiceHintRow}>
+                      <Ionicons name="mic" size={12} color={COLORS.slate} />
+                      <Text style={styles.jobVoiceHintText}>{t("jobs.voiceNoteHint")}</Text>
+                    </View>
+                  ) : null;
+                })()}
                 <View style={styles.jobStopRow}>
                   <Ionicons name="location-outline" size={14} color={COLORS.slate} />
                   <Text style={styles.jobStopText} numberOfLines={1}>
@@ -232,6 +281,8 @@ const styles = StyleSheet.create({
   jobType: { color: COLORS.navy, fontSize: 14.5, fontFamily: FONT.bold },
   jobFee: { color: COLORS.amber, fontSize: 15, fontFamily: FONT.extrabold },
   jobDescription: { color: COLORS.slate, fontSize: 12.5, marginBottom: 10 },
+  jobVoiceHintRow: { flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 10 },
+  jobVoiceHintText: { color: COLORS.slate, fontSize: 12.5, fontStyle: "italic" },
   jobStopRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 14 },
   jobStopText: { flex: 1, color: COLORS.slate, fontSize: 12 },
   acceptButton: {

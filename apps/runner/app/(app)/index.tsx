@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { LoadingDots } from "../../components/LoadingDots";
 import { RunnerMap } from "../../components/RunnerMap";
 import { ActiveJobView } from "../../components/ActiveJobView";
+import { VoiceNotePlayer } from "../../components/VoiceNotePlayer";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 import { useAppFont } from "../../lib/useAppFont";
 
@@ -292,11 +293,18 @@ export default function RunnerHomeScreen() {
               </View>
             ))}
 
-            {featured.inputs[0] && (
+            {featured.inputs.length > 0 && (
               <>
                 <View style={styles.incomingDivider} />
                 <Text style={styles.incomingSectionLabel}>{TYPE_LABELS[featured.type] ?? featured.type}</Text>
-                <Text style={styles.incomingDescription}>{featured.inputs[0].content}</Text>
+                {(() => {
+                  const voiceUrl = featured.inputs.find((i) => i.kind === "voice_note")?.content;
+                  return voiceUrl ? <VoiceNotePlayer uri={voiceUrl} /> : null;
+                })()}
+                {(() => {
+                  const text = featured.inputs.find((i) => i.kind === "text")?.content;
+                  return text ? <Text style={styles.incomingDescription}>{text}</Text> : null;
+                })()}
               </>
             )}
           </ScrollView>

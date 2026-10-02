@@ -8,11 +8,22 @@ import { useTranslation } from "react-i18next";
 import { getErrand, type ActiveErrand } from "../../lib/errands";
 import { TYPE_LABEL_KEY, STATUS_LABEL_KEY } from "../../components/ActiveJobView";
 import { LoadingDots } from "../../components/LoadingDots";
+import { VoiceNotePlayer } from "../../components/VoiceNotePlayer";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 import { useAppFont } from "../../lib/useAppFont";
 
 function fee(errand: ActiveErrand) {
   return (Number(errand.baseSourcingFeeEtb) + Number(errand.distanceFeeEtb)).toLocaleString();
+}
+
+// The customer can describe what they need by typing, recording a voice
+// note, or both — inputs[0] used to just be rendered as text, which showed
+// a raw storage URL whenever it was actually a voice note.
+function textInput(errand: ActiveErrand) {
+  return errand.inputs.find((i) => i.kind === "text")?.content ?? null;
+}
+function voiceInput(errand: ActiveErrand) {
+  return errand.inputs.find((i) => i.kind === "voice_note")?.content ?? null;
 }
 
 export default function JobDetailScreen() {
@@ -77,7 +88,8 @@ export default function JobDetailScreen() {
                 </Text>
               </View>
             </View>
-            {errand.inputs[0] && <Text style={styles.jobDescription}>{errand.inputs[0].content}</Text>}
+            {voiceInput(errand) && <VoiceNotePlayer uri={voiceInput(errand)!} />}
+            {textInput(errand) && <Text style={styles.jobDescription}>{textInput(errand)}</Text>}
             {errand.maxBudgetEtb && (
               <View style={styles.budgetNoteCard}>
                 <Text style={[styles.budgetNoteLabel, { fontFamily: font("bold") }]}>
