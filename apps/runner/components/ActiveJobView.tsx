@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import * as ImagePicker from "expo-image-picker";
 import {
   isFindPillar,
+  markArrived,
   markStopComplete,
   requiresReceiptApproval,
   submitReceipt,
@@ -169,11 +170,17 @@ export function ActiveJobView({
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.activeContainer}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-    >
+    <View style={styles.activeContainer}>
       <RunnerMap myLocation={myLocation} stops={mapStops} height={ACTIVE_MAP_HEIGHT} />
+      {/* Keyboard avoidance only needs to apply to the scrollable form below
+          (the drop-off code TextInput, specifically) — wrapping the map in
+          it too used to make the map visibly squash/expand during ordinary
+          scrolling, not just when the keyboard was actually open.
+          behavior="height" on Android directly resizes its container
+          in response to any height-affecting layout pass, and that's
+          flaky enough to fire on plain scroll/touch, not just a real
+          keyboard event. */}
+      <KeyboardAvoidingView style={styles.flexOne} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <ScrollView
         style={styles.flexOne}
         contentContainerStyle={[styles.activeContent, { paddingBottom: 32 + insets.bottom }]}
@@ -284,7 +291,8 @@ export function ActiveJobView({
         </Pressable>
       )}
       </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -413,13 +421,29 @@ function StopCard({
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Purely a local UI gate, not synced anywhere — the code box has no
-  // reason to be typeable before the runner has actually tapped "Arrived"
-  // at the drop-off, which also stops the field from just sitting there
-  // inviting a code to be entered from across town.
+  // Gates the code box locally (no reason for it to be typeable before the
+  // runner has actually tapped "Arrived") — but the tap itself goes to the
+  // backend too, since that's also what tells the customer their envoy has
+  // shown up. Previously there was no signal at all between "en route" and
+  // the handoff code being verified, which could be a real wait if the
+  // runner has to find parking or the right door.
   const [arrived, setArrived] = useState(false);
+  const [arriving, setArriving] = useState(false);
   const done = !!stop.completedAt;
   const needsCode = !!stop.handoffCode;
+
+  async function confirmArrived() {
+    setArriving(true);
+    setError(null);
+    try {
+      onVerified(await markArrived(errandId, stop.id));
+      setArrived(true);
+    } catch (err) {
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("activeJob.confirmErrorFallback")));
+    } finally {
+      setArriving(false);
+    }
+  }
 
   async function verify() {
     setBusy(true);
@@ -503,9 +527,15 @@ function StopCard({
             </Pressable>
           </View>
         ) : needsCode ? (
-          <Pressable style={styles.confirmButton} onPress={() => setArrived(true)}>
-            <Ionicons name="location" size={15} color={COLORS.navy} />
-            <Text style={[styles.confirmButtonText, { fontFamily: font("bold") }]}>{t("activeJob.arrived")}</Text>
+          <Pressable style={[styles.confirmButton, arriving && styles.disabled]} onPress={confirmArrived} disabled={arriving}>
+            {arriving ? (
+              <LoadingDots size={5} colors={[COLORS.navy, COLORS.navy, COLORS.navy]} />
+            ) : (
+              <>
+                <Ionicons name="location" size={15} color={COLORS.navy} />
+                <Text style={[styles.confirmButtonText, { fontFamily: font("bold") }]}>{t("activeJob.arrived")}</Text>
+              </>
+            )}
           </Pressable>
         ) : (
           <Pressable style={[styles.confirmButton, busy && styles.disabled]} onPress={confirmArrival} disabled={busy}>

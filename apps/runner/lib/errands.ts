@@ -121,6 +121,13 @@ export function markStopComplete(id: string, stopId: string) {
   return apiPatch<ActiveErrand>(`/errands/${id}/stops/${stopId}/complete`, {});
 }
 
+// Tells the customer their envoy has physically arrived at a drop-off —
+// distinct from markStopComplete, since a drop-off's actual completion
+// still needs the handoff code verified separately.
+export function markArrived(id: string, stopId: string) {
+  return apiPatch<ActiveErrand>(`/errands/${id}/stops/${stopId}/arrived`, {});
+}
+
 export async function uploadChatMedia(errandId: string, uri: string, mimeType: string) {
   return apiUpload<{ url: string }>(`/errands/${errandId}/chat/upload`, uri, mimeType);
 }

@@ -933,6 +933,32 @@ export class ErrandsService {
   }
 
   /**
+   * For a stop WITH a handoff code (a drop-off) — unlike markStopComplete,
+   * this doesn't complete the stop (that still needs the actual code
+   * verified via verifyHandoff); it just tells the customer their envoy has
+   * physically arrived. Previously there was no signal at all between
+   * "en route" and the handoff being verified, which could be a while if
+   * the runner has to find parking, locate the right door, etc.
+   */
+  async markArrived(errandId: string, stopId: string, supabaseUserId: string) {
+    const runnerProfile = await this.prisma.runnerProfile.findUnique({
+      where: { userId: supabaseUserId },
+    });
+    const errand = await this.findOne(errandId);
+    if (!runnerProfile || errand.runnerId !== runnerProfile.id) {
+      throw new ForbiddenException("You are not the assigned runner for this errand");
+    }
+
+    const stop = errand.stops.find((s) => s.id === stopId);
+    if (!stop) throw new NotFoundException(`Stop ${stopId} not found on this errand`);
+    if (!stop.handoffCode) throw new BadRequestException("This stop doesn't need a separate arrival signal");
+    if (stop.completedAt) throw new BadRequestException("This stop was already confirmed");
+
+    this.notifyStopProgress(errandId, errand.customerId, errand.stops, stop);
+    return errand;
+  }
+
+  /**
    * For stops with no handoff code to verify (pickups, service locations) —
    * the runner just confirms they've done it. Dropoffs always go through
    * verifyHandoff instead, so this rejects anything that has a code.

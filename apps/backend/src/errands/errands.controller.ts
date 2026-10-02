@@ -160,6 +160,15 @@ export class ErrandsController {
     return this.errandsService.markStopComplete(id, stopId, user.id);
   }
 
+  @Patch(":id/stops/:stopId/arrived")
+  markArrived(
+    @Param("id") id: string,
+    @Param("stopId") stopId: string,
+    @CurrentUser() user: SupabaseUser,
+  ) {
+    return this.errandsService.markArrived(id, stopId, user.id);
+  }
+
   // Render's free tier has limited memory, and multer's default in-memory
   // storage has no size cap of its own — without one, a single oversized
   // upload (voice note or otherwise) could take the whole instance down.
