@@ -128,6 +128,7 @@ export const en = {
     lastKnownLocation: "Runner's last known location — refresh to update",
     orderedFrom: "Ordered from {{name}}",
     yourEnvoy: "Your Envoy",
+    voiceNote: "Voice note",
     yourEnvoyFallback: "Your envoy",
     vehicleMotorbike: "Motorbike",
     vehicleBicycle: "Bicycle",

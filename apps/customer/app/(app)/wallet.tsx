@@ -1,8 +1,9 @@
 import { COLORS, RADIUS, FONT } from "../../lib/theme";
 import { useCallback, useEffect, useState } from "react";
-import { Animated, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import * as WebBrowser from "expo-web-browser";
 import { useFocusEffect } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScreenHeader } from "../../components/ScreenHeader";
@@ -12,7 +13,7 @@ import { useFadeIn } from "../../hooks/useFadeIn";
 import { useSession } from "../../context/session";
 import { useAppFont } from "../../lib/useAppFont";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { getWalletActivity, topUpWallet, type WalletTopUpRecord } from "../../lib/wallet";
+import { getWalletActivity, topUpWallet, verifyPendingTopUps, type WalletTopUpRecord } from "../../lib/wallet";
 import { readCache, writeCache } from "../../lib/cache";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 
@@ -51,18 +52,26 @@ export default function WalletScreen() {
   // and activity row show up without needing a manual pull-to-refresh.
   useFocusEffect(
     useCallback(() => {
-      refreshProfile().catch(() => {
-        // Best-effort — the screen still works off whatever profile is cached.
-      });
-      getWalletActivity()
-        .then((data) => {
-          setActivity(data);
-          writeCache(ACTIVITY_CACHE_KEY, data);
-        })
-        .catch(() => {
-          // Best-effort — the empty state covers this.
-        })
-        .finally(() => setLoadingActivity(false));
+      // Re-checks any still-pending top-up directly with Chapa before
+      // loading activity — the webhook alone has proven unreliable, so this
+      // is what actually catches a payment that succeeded while the
+      // customer was away in the checkout browser.
+      verifyPendingTopUps()
+        .catch(() => null)
+        .finally(() => {
+          refreshProfile().catch(() => {
+            // Best-effort — the screen still works off whatever profile is cached.
+          });
+          getWalletActivity()
+            .then((data) => {
+              setActivity(data);
+              writeCache(ACTIVITY_CACHE_KEY, data);
+            })
+            .catch(() => {
+              // Best-effort — the empty state covers this.
+            })
+            .finally(() => setLoadingActivity(false));
+        });
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
@@ -85,7 +94,20 @@ export default function WalletScreen() {
         return;
       }
       setShowTopUp(false);
-      await Linking.openURL(checkoutUrl);
+      // In-app checkout tab instead of the external browser — see
+      // new-errand.tsx's submit() for the full reasoning. The focus effect
+      // above re-verifies as soon as this screen regains focus either way.
+      await WebBrowser.openAuthSessionAsync(checkoutUrl, "runnr://payment-return");
+      await verifyPendingTopUps().catch(() => null);
+      await Promise.all([
+        refreshProfile().catch(() => {}),
+        getWalletActivity()
+          .then((data) => {
+            setActivity(data);
+            writeCache(ACTIVITY_CACHE_KEY, data);
+          })
+          .catch(() => {}),
+      ]);
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : t("wallet.topUpErrorFallback")));
     } finally {

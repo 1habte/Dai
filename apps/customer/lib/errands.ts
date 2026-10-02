@@ -350,6 +350,17 @@ export async function retryErrandPayment(id: string) {
   return normalizeErrand(await apiPatch<ErrandDetail>(`/errands/${id}/retry-payment`, {}));
 }
 
+// Re-checks directly with Chapa instead of waiting on the webhook, which
+// has proven unreliable — called right after the in-app checkout browser
+// closes, win or lose, since a dismiss doesn't necessarily mean it failed.
+export async function verifyErrandPayment(id: string) {
+  return normalizeErrand(await apiPatch<ErrandDetail>(`/errands/${id}/verify-payment`, {}));
+}
+
+export async function verifyItemCharge(id: string) {
+  return normalizeErrand(await apiPatch<ErrandDetail>(`/errands/${id}/verify-item-charge`, {}));
+}
+
 export async function listMyErrands() {
   return (await apiGet<ErrandSummary[]>("/errands")).map(normalizeErrand);
 }

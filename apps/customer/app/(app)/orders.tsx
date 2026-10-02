@@ -1,7 +1,6 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../lib/theme";
 import { useCallback, useEffect, useState } from "react";
 import {
-  Animated,
   FlatList,
   Image,
   type ImageSourcePropType,
@@ -19,7 +18,6 @@ import { TabHeader } from "../../components/TabHeader";
 import { EmptyState } from "../../components/EmptyState";
 import { LoadingDots } from "../../components/LoadingDots";
 import { ConfirmModal } from "../../components/ConfirmModal";
-import { useFadeIn } from "../../hooks/useFadeIn";
 import { ErrandSummary, ErrandStatus, listMyErrands, removeErrand } from "../../lib/errands";
 import { readCache, writeCache } from "../../lib/cache";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
@@ -100,7 +98,6 @@ export default function OrdersScreen() {
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
-  const listAnim = useFadeIn(80);
 
   // Shows the last-known list instantly on mount instead of a blank spinner
   // — the focus effect below still polls right after, this just removes the
@@ -196,7 +193,7 @@ export default function OrdersScreen() {
           />
         </View>
       ) : (
-        <Animated.View style={[{ flex: 1 }, listAnim]}>
+        <View style={{ flex: 1 }}>
           <FlatList
             data={errands}
             keyExtractor={(item) => item.id}
@@ -259,7 +256,7 @@ export default function OrdersScreen() {
               </Pressable>
             )}
           />
-        </Animated.View>
+        </View>
       )}
 
       <BottomNav active="orders" />

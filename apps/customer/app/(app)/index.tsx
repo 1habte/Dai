@@ -20,6 +20,7 @@ import {
   listMyErrands,
   getErrand,
   cancelErrand,
+  verifyErrandPayment,
 } from "../../lib/errands";
 import { Business, listBusinesses } from "../../lib/businesses";
 import { listAddresses } from "../../lib/addresses";
@@ -249,6 +250,13 @@ export default function HomeScreen() {
   // assigned) isn't in the summary list above — fetched separately and kept
   // live via the same poll+socket pattern the tracking screen itself uses.
   const activeErrandId = activeSummary?.id ?? null;
+  // Read inside poll() below instead of restarting the join/poll effect on
+  // every status change — this just needs whatever the latest status was.
+  const activeStatusRef = useRef(activeSummary?.status);
+  useEffect(() => {
+    activeStatusRef.current = activeSummary?.status;
+  }, [activeSummary?.status]);
+
   useEffect(() => {
     if (!activeErrandId) {
       setActiveDetail(null);
@@ -261,8 +269,20 @@ export default function HomeScreen() {
 
     async function poll() {
       try {
-        const detail = await getErrand(errandId);
-        if (!cancelled) setActiveDetail(detail);
+        // Still waiting on Chapa's checkout — actively re-verify with Chapa
+        // instead of just re-reading our own (unchanged) stored state. The
+        // webhook that's supposed to do this has proven unreliable, so
+        // without this a stuck payment could sit in escrow_held
+        // indefinitely with the UI silently polling nothing new.
+        const detail =
+          activeStatusRef.current === "escrow_held" ? await verifyErrandPayment(errandId) : await getErrand(errandId);
+        if (cancelled) return;
+        setActiveDetail(detail);
+        // ActiveErrandPanel's status badge reads activeSummary.status, not
+        // activeDetail.status — without this, a payment that verify() just
+        // resolved wouldn't show as resolved until the next focus-triggered
+        // listMyErrands() refetch.
+        setActiveSummary((prev) => (prev && prev.id === errandId && prev.status !== detail.status ? { ...prev, status: detail.status } : prev));
       } catch {
         // Try again next tick or on the next socket push.
       }

@@ -4,7 +4,6 @@ import {
   Animated,
   Image,
   KeyboardAvoidingView,
-  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -15,6 +14,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import * as WebBrowser from "expo-web-browser";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -27,7 +27,15 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from "expo-audio";
-import { ErrandType, PILLARS, StopKind, createErrand, retryErrandPayment, uploadVoiceNote } from "../../lib/errands";
+import {
+  ErrandType,
+  PILLARS,
+  StopKind,
+  createErrand,
+  retryErrandPayment,
+  uploadVoiceNote,
+  verifyErrandPayment,
+} from "../../lib/errands";
 import { listAddresses, SavedAddress } from "../../lib/addresses";
 import { LocationSearchModal, PickedLocation } from "../../components/LocationSearchModal";
 import { CartIcon } from "../../components/icons/CartIcon";
@@ -405,7 +413,19 @@ export default function NewErrandScreen() {
       }
       setFailedErrandId(null);
       if (errand.escrow?.checkoutUrl) {
-        await Linking.openURL(errand.escrow.checkoutUrl);
+        // Opens Chapa's checkout as an in-app browser tab instead of the
+        // external browser — it closes itself and this resolves the instant
+        // Chapa redirects to return_url (runnr://payment-return), so there's
+        // no app-switch and no cold deep-link relaunch to depend on. Then
+        // re-check directly with Chapa regardless of how the sheet closed
+        // (success/cancel/dismiss) — the webhook alone has proven
+        // unreliable, and a dismiss gesture doesn't necessarily mean the
+        // payment didn't actually go through.
+        await WebBrowser.openAuthSessionAsync(errand.escrow.checkoutUrl, "runnr://payment-return");
+        await verifyErrandPayment(errand.id).catch(() => {
+          // Best-effort — the Home screen's own poll (see index.tsx) still
+          // catches it if this particular check fails.
+        });
       }
       router.replace("/");
     } catch (err) {

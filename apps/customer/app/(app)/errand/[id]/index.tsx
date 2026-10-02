@@ -4,6 +4,7 @@ import { Animated, Image, Linking, Modal, Pressable, RefreshControl, ScrollView,
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFadeIn } from "../../../../hooks/useFadeIn";
 import { Ionicons } from "@expo/vector-icons";
+import * as WebBrowser from "expo-web-browser";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { SOCKET_EVENTS, type ErrandStatusUpdate, type RunnerLocationUpdate } from "@runnr/types";
@@ -16,12 +17,14 @@ import {
   rateRunner,
   rejectReceipt,
   shareErrand,
+  verifyItemCharge,
 } from "../../../../lib/errands";
 import { getSocket } from "../../../../lib/socket";
 import { LocationPickerMap } from "../../../../components/LocationPickerMap";
 import { LoadingDots } from "../../../../components/LoadingDots";
 import { ScreenHeader } from "../../../../components/ScreenHeader";
 import { ConfirmModal } from "../../../../components/ConfirmModal";
+import { VoiceNotePlayer } from "../../../../components/VoiceNotePlayer";
 import { friendlyErrorMessage } from "../../../../lib/errorMessage";
 import { useAppFont } from "../../../../lib/useAppFont";
 
@@ -247,7 +250,11 @@ export default function ErrandTrackingScreen() {
       const updated = await approveReceipt(errand!.id);
       setErrand(updated);
       if (updated.receipt?.chargeCheckoutUrl) {
-        await Linking.openURL(updated.receipt.chargeCheckoutUrl);
+        // In-app checkout tab instead of the external browser — see
+        // new-errand.tsx's submit() for the full reasoning.
+        await WebBrowser.openAuthSessionAsync(updated.receipt.chargeCheckoutUrl, "runnr://payment-return");
+        const verified = await verifyItemCharge(errand!.id).catch(() => null);
+        if (verified) setErrand(verified);
       }
     } catch (err) {
       setActionError(friendlyErrorMessage(err instanceof Error ? err.message : t("tracking.genericErrorFallback")));
@@ -460,7 +467,14 @@ export default function ErrandTrackingScreen() {
             <Text style={[styles.cardLabel, { fontFamily: font("regular") }]}>
               {TYPE_LABEL_KEY[errand.type] ? t(`common.${TYPE_LABEL_KEY[errand.type]}`) : errand.type}
             </Text>
-            {errand.inputs[0] && <Text style={styles.cardValue}>{errand.inputs[0].content}</Text>}
+            {(() => {
+              const voiceUrl = errand.inputs.find((i) => i.kind === "voice_note")?.content;
+              return voiceUrl ? <VoiceNotePlayer uri={voiceUrl} /> : null;
+            })()}
+            {(() => {
+              const text = errand.inputs.find((i) => i.kind === "text")?.content;
+              return text ? <Text style={styles.cardValue}>{text}</Text> : null;
+            })()}
           </View>
 
           {errand.runner && (

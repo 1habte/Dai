@@ -36,6 +36,7 @@ module.exports = {
       "expo-font",
       "expo-notifications",
       "expo-localization",
+      "expo-web-browser",
       [
         "expo-image-picker",
         {

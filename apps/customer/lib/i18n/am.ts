@@ -126,6 +126,7 @@ export const am: TranslationKeys = {
     lastKnownLocation: "የመልእክተኛው የመጨረሻ የታወቀ ቦታ — ለማዘመን ያድሱ",
     orderedFrom: "ከ{{name}} ታዟል",
     yourEnvoy: "መልእክተኛዎ",
+    voiceNote: "የድምጽ መልዕክት",
     yourEnvoyFallback: "መልእክተኛዎ",
     vehicleMotorbike: "ሞተር ሳይክል",
     vehicleBicycle: "ብስክሌት",
