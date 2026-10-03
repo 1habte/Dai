@@ -303,7 +303,7 @@ export interface ErrandDetail extends ErrandSummary {
   // The platform-fee charge created at errand creation — checkoutUrl is
   // only non-null while payment hasn't completed yet; open it right after
   // creating the errand.
-  escrow: { checkoutUrl: string | null; status: string } | null;
+  escrow: { checkoutUrl: string | null; status: string; provider: string } | null;
   statusEvents: { status: ErrandStatus; createdAt: string }[];
   runner: {
     id: string;

@@ -107,14 +107,12 @@ export default function BusinessDetailScreen() {
         return;
       }
       setFailedErrandId(null);
-      if (errand.escrow?.checkoutUrl) {
-        // Review the fee breakdown before Chapa's checkout even opens —
-        // that screen is what actually opens the in-app browser tab and
-        // re-verifies on return (see payment-review/[id].tsx).
-        router.replace({ pathname: "/payment-review/[id]" as never, params: { id: errand.id } });
-        return;
-      }
-      router.replace("/");
+      // Always shown — even when the wallet covered it instantly and
+      // there's no Chapa checkout to open, the customer should still see
+      // what happened to their money (that screen shows "Paid from
+      // wallet" rather than silently landing on Home with zero
+      // confirmation that anything was actually charged).
+      router.replace({ pathname: "/payment-review/[id]" as never, params: { id: errand.id } });
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : t("business.genericError")));
       setPlacing(false);

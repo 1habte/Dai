@@ -207,7 +207,15 @@ export default function PaymentReviewScreen() {
           </View>
         </View>
 
-        {!alreadyPaid && (
+        {alreadyPaid ? (
+          <View style={styles.heldCard}>
+            <Ionicons name="shield-checkmark" size={20} color={COLORS.green} />
+            <Text style={[styles.heldTitle, { fontFamily: font("bold") }]}>
+              {errand.escrow?.provider === "wallet" ? t("paymentReview.heldFromWallet") : t("paymentReview.heldPaid")}
+            </Text>
+            <Text style={styles.heldSubtitle}>{t("paymentReview.heldExplanation")}</Text>
+          </View>
+        ) : (
           <View style={styles.walletRow}>
             <Ionicons name="wallet-outline" size={15} color={COLORS.slate} />
             <Text style={styles.walletText}>
@@ -319,6 +327,14 @@ const styles = StyleSheet.create({
   totalLabel: { color: COLORS.navy, fontSize: 14.5 },
   totalValue: { color: COLORS.amber, fontSize: 18 },
   walletRow: { flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "center" },
+  heldCard: {
+    backgroundColor: "rgba(22,163,74,0.08)",
+    borderRadius: RADIUS.lg,
+    padding: 16,
+    alignItems: "center",
+  },
+  heldTitle: { color: COLORS.navy, fontSize: 14.5, marginTop: 8, marginBottom: 4, textAlign: "center" },
+  heldSubtitle: { color: COLORS.slate, fontSize: 12.5, textAlign: "center", lineHeight: 18 },
   walletText: { color: COLORS.slate, fontSize: 12.5 },
   errorText: { color: "#DC2626", fontSize: 12.5, textAlign: "center" },
   payButton: {
