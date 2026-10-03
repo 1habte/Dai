@@ -768,6 +768,31 @@ export class ErrandsService {
     });
   }
 
+  /**
+   * Distinct from notifyStopProgress above, which announces a stop being
+   * DONE — this fires for markArrived, before anything's actually happened
+   * at the stop yet, so "picked up"/"completed" would be flatly untrue.
+   */
+  private notifyArrivedAtStop(
+    errandId: string,
+    customerId: string,
+    stops: { id: string; type: string; order: number }[],
+    stop: { id: string; type: string },
+  ) {
+    const label = this.stopProgressLabel(stops, stop);
+    const body =
+      stop.type === "pickup"
+        ? `Your envoy has arrived to pick up your item.`
+        : stop.type === "dropoff"
+          ? `Your envoy has arrived at ${label}.`
+          : `Your envoy has arrived at the ${label}.`;
+    void this.notificationsService.sendToUser(customerId, {
+      title: "Dai",
+      body,
+      data: { type: "tracking", errandId },
+    });
+  }
+
   private readonly CANCELLABLE_STATUSES: ErrandStatus[] = [
     "requested",
     "escrow_held",
@@ -933,12 +958,14 @@ export class ErrandsService {
   }
 
   /**
-   * For a stop WITH a handoff code (a drop-off) — unlike markStopComplete,
-   * this doesn't complete the stop (that still needs the actual code
-   * verified via verifyHandoff); it just tells the customer their envoy has
-   * physically arrived. Previously there was no signal at all between
-   * "en route" and the handoff being verified, which could be a while if
-   * the runner has to find parking, locate the right door, etc.
+   * For ANY stop — pickup included, not just a code-having drop-off — this
+   * doesn't complete the stop (that's still markStopComplete/verifyHandoff's
+   * job); it just tells whoever's on the other end that the runner has
+   * physically shown up. Previously there was no signal at all between
+   * "en route" and the stop actually being confirmed, which could be a real
+   * wait if the runner has to find parking, locate the right door, etc. —
+   * and for a pickup specifically, whoever's handing the item over had no
+   * way to know to come to the door until it already happened.
    */
   async markArrived(errandId: string, stopId: string, supabaseUserId: string) {
     const runnerProfile = await this.prisma.runnerProfile.findUnique({
@@ -951,7 +978,6 @@ export class ErrandsService {
 
     const stop = errand.stops.find((s) => s.id === stopId);
     if (!stop) throw new NotFoundException(`Stop ${stopId} not found on this errand`);
-    if (!stop.handoffCode) throw new BadRequestException("This stop doesn't need a separate arrival signal");
     if (stop.completedAt) throw new BadRequestException("This stop was already confirmed");
 
     await this.prisma.errandStop.update({
@@ -959,7 +985,7 @@ export class ErrandsService {
       data: { arrivedAt: new Date() },
     });
 
-    this.notifyStopProgress(errandId, errand.customerId, errand.stops, stop);
+    this.notifyArrivedAtStop(errandId, errand.customerId, errand.stops, stop);
     return this.findOne(errandId);
   }
 
