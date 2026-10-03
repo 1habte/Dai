@@ -228,9 +228,17 @@ export function ActiveJobView({
   return (
     <View style={styles.activeContainer}>
       {/* A real, in-flow height that shrinks/grows (see mapHeight above) —
-          not a fixed-size map with content sliding over it. */}
+          not a fixed-size map with content sliding over it. The map itself
+          (inner View) stays a constant ACTIVE_MAP_HEIGHT and just gets
+          clipped by the shrinking outer wrapper: resizing the native
+          Mapbox view's own layout directly made it flash black on every
+          frame (its GL surface has to reallocate at the new size), so the
+          visible area shrinks while the map's actual rendered size never
+          changes. */}
       <Animated.View style={{ height: mapHeight, overflow: "hidden" }}>
-        <RunnerMap myLocation={myLocation} stops={mapStops} />
+        <View style={{ height: ACTIVE_MAP_HEIGHT }}>
+          <RunnerMap myLocation={myLocation} stops={mapStops} height={ACTIVE_MAP_HEIGHT} />
+        </View>
       </Animated.View>
       {/* Keyboard avoidance only needs to apply to the scrollable form below
           (the drop-off code TextInput, specifically) — wrapping the map in
