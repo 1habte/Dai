@@ -87,6 +87,20 @@ export default function JobsScreen() {
     }, [load]),
   );
 
+  // While there's an active job, keep polling — this screen used to only
+  // ever refresh on focus or after the runner's own actions, so a customer
+  // approving/paying a submitted price while the runner was just sitting on
+  // this screen waiting never showed up until they navigated away and back.
+  // Keyed on the job's id (stable across re-fetches of the same job), not
+  // the whole object, so this doesn't tear down and restart its own
+  // interval on every single poll tick.
+  const activeId = active?.id ?? null;
+  useEffect(() => {
+    if (!activeId) return;
+    const timer = setInterval(load, 5000);
+    return () => clearInterval(timer);
+  }, [activeId, load]);
+
   function handleActiveChange(e: ActiveErrand) {
     setActive(e);
     writeCache(ACTIVE_CACHE_KEY, e);

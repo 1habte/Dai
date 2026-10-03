@@ -362,7 +362,9 @@ export default function HomeScreen() {
 
         {!activeSummary && (
           <View style={styles.searchBar}>
-            <Ionicons name="search-outline" size={17} color={COLORS.slate} />
+            <Pressable onPress={runSearch} hitSlop={8} disabled={!query.trim()}>
+              <Ionicons name="search-outline" size={17} color={COLORS.slate} />
+            </Pressable>
             <TextInput
               style={[styles.searchInput, { fontFamily: font("regular") }]}
               placeholder={t("home.searchPlaceholder")}

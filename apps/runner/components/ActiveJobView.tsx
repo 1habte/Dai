@@ -338,12 +338,18 @@ function ReceiptCard({ errand, onChange }: { errand: ActiveErrand; onChange: (e:
 
   if (errand.status === "awaiting_customer_approval") {
     const chargeStatus = errand.receipt?.chargeStatus;
+    // "held" used to fall through to the same "awaiting approval" copy as
+    // chargeStatus being null — showing that text right next to the now-
+    // enabled "Mark as Purchased" button, which read as directly
+    // contradicting itself (says waiting, but also says go ahead).
     const statusText =
-      chargeStatus === "failed"
-        ? t("activeJob.receiptPaymentFailed")
-        : chargeStatus === "pending"
-          ? t("activeJob.receiptPaymentPending")
-          : t("activeJob.receiptAwaitingApproval");
+      chargeStatus === "held"
+        ? t("activeJob.receiptApproved")
+        : chargeStatus === "failed"
+          ? t("activeJob.receiptPaymentFailed")
+          : chargeStatus === "pending"
+            ? t("activeJob.receiptPaymentPending")
+            : t("activeJob.receiptAwaitingApproval");
     return (
       <View style={styles.receiptCard}>
         <Text style={[styles.receiptTitle, { fontFamily: font("bold") }]}>{t("activeJob.priceSubmitted")}</Text>

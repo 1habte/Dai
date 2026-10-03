@@ -143,18 +143,21 @@ export async function submitReceipt(errandId: string, uri: string, mimeType: str
   );
 }
 
-// Mirrors the backend's TYPE_TO_PILLAR (errands.service.ts) — only Find
-// jobs involve actually sourcing/buying an item before heading back.
-const FIND_TYPES: ErrandType[] = ["custom_procurement", "forgotten_essentials", "business_order"];
+// NOT the same grouping as the backend's TYPE_TO_PILLAR (that's a pricing
+// tier — forgotten_essentials is priced like a Find job, but there's
+// nothing to actually source: the item already exists and is just being
+// picked up and delivered, same shape as a parcel. Only these two ever
+// involve the runner actually buying something before heading back.
+const FIND_TYPES: ErrandType[] = ["custom_procurement", "business_order"];
 export function isFindPillar(type: ErrandType): boolean {
   return FIND_TYPES.includes(type);
 }
 
-// Only these two have a price that's unknown until the runner is actually
-// standing in front of the item — business_order already knows its cost
-// from the catalog at creation, so it skips the submit-price/approval step
-// entirely and goes straight from sourcing to heading back.
-const RECEIPT_REQUIRED_TYPES: ErrandType[] = ["custom_procurement", "forgotten_essentials"];
+// Only custom_procurement has a price that's unknown until the runner is
+// actually standing in front of the item — business_order already knows
+// its cost from the catalog at creation, so it skips the submit-price/
+// approval step and goes straight from sourcing to heading back.
+const RECEIPT_REQUIRED_TYPES: ErrandType[] = ["custom_procurement"];
 export function requiresReceiptApproval(type: ErrandType): boolean {
   return RECEIPT_REQUIRED_TYPES.includes(type);
 }

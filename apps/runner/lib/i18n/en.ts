@@ -132,6 +132,7 @@ export const en = {
     photoPermissionError: "Allow photo access in Settings to send images.",
     priceSubmitted: "Price submitted",
     receiptAwaitingApproval: "Waiting for the customer to approve.",
+    receiptApproved: "Approved — you can purchase it now.",
     receiptPaymentPending: "Customer is completing payment…",
     receiptPaymentFailed: "Payment failed — waiting for the customer to retry.",
     voiceNote: "Voice note",

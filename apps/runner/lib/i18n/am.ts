@@ -130,6 +130,7 @@ export const am: TranslationKeys = {
     photoPermissionError: "ምስሎችን ለመላክ በቅንብሮች ውስጥ የፎቶ መዳረሻን ፍቀድ።",
     priceSubmitted: "ዋጋ ገብቷል",
     receiptAwaitingApproval: "ደንበኛው እንዲያረጋግጥ በመጠባበቅ ላይ።",
+    receiptApproved: "ጸድቋል — አሁን መግዛት ይችላሉ።",
     receiptPaymentPending: "ደንበኛው ክፍያን በማጠናቀቅ ላይ…",
     receiptPaymentFailed: "ክፍያ አልተሳካም — ደንበኛው እንደገና እስኪሞክር በመጠባበቅ ላይ።",
     voiceNote: "የድምጽ መልዕክት",
