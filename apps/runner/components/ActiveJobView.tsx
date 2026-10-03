@@ -38,11 +38,10 @@ import { friendlyErrorMessage } from "../lib/errorMessage";
 import { useAppFont } from "../lib/useAppFont";
 
 const ACTIVE_MAP_HEIGHT = 280;
-// How much of the map stays visible even when fully "folded" — a sliver,
-// not zero, so there's still a sense of place/orientation once the content
-// sheet has slid all the way up.
+// How small the map shrinks to once the content below is scrolled — a
+// sliver, not zero, so there's still a sense of place/orientation once
+// collapsed.
 const ACTIVE_MAP_MIN_HEIGHT = 90;
-const ACTIVE_MAP_COLLAPSE_RANGE = ACTIVE_MAP_HEIGHT - ACTIVE_MAP_MIN_HEIGHT;
 
 export const TYPE_LABEL_KEY: Record<string, string> = {
   custom_procurement: "errandTypes.customProcurement",
@@ -165,22 +164,30 @@ export function ActiveJobView({
   // spinner the instant either was tapped.
   const [advancingStatus, setAdvancingStatus] = useState<ErrandStatus | null>(null);
   const scrollRef = useRef<ScrollView>(null);
-  // Drives the map-fold: the content sheet slides up over the fixed map as
-  // the scroll offset increases, capped so a sliver of map always stays
-  // visible, and slides back down as the offset decreases. diffClamp turns
-  // the raw (unbounded) scroll position into "how far into the collapse
-  // range are we" regardless of how far the actual content has scrolled —
-  // scrolling 2000px down doesn't try to push the sheet 2000px up. Kept to
-  // transform (translateY) throughout specifically so this can run on the
-  // native thread (useNativeDriver) — animating the map's actual height
-  // instead would mean relaying out the native Mapbox view on every frame,
-  // which is the kind of thing that gets visibly janky on a budget phone.
-  const scrollY = useRef(new Animated.Value(0)).current;
-  const foldAmount = useRef(Animated.diffClamp(scrollY, 0, ACTIVE_MAP_COLLAPSE_RANGE)).current;
-  const contentTranslateY = foldAmount.interpolate({
-    inputRange: [0, ACTIVE_MAP_COLLAPSE_RANGE],
-    outputRange: [0, -ACTIVE_MAP_COLLAPSE_RANGE],
-  });
+  // Drives the map-fold: the map itself shrinks to ACTIVE_MAP_MIN_HEIGHT once
+  // the content has scrolled past a small threshold, and grows back once it's
+  // scrolled back near the top — not a continuous, per-pixel resize. Height
+  // isn't a transform, so it can't run on the native thread the way a
+  // translateY fold could; animating it on every scroll frame would mean
+  // relaying out the native Mapbox view 60 times a second, which is the kind
+  // of thing that gets visibly janky on a budget phone. Snapping between just
+  // two sizes (still a real, animated height change — not a sheet sliding
+  // over a fixed map) keeps that relayout to twice per scroll direction
+  // change instead.
+  const mapHeight = useRef(new Animated.Value(ACTIVE_MAP_HEIGHT)).current;
+  const mapCollapsedRef = useRef(false);
+  const COLLAPSE_AT = 24;
+  const EXPAND_AT = 8;
+  function handleScroll(y: number) {
+    const shouldCollapse = mapCollapsedRef.current ? y > EXPAND_AT : y > COLLAPSE_AT;
+    if (shouldCollapse === mapCollapsedRef.current) return;
+    mapCollapsedRef.current = shouldCollapse;
+    Animated.timing(mapHeight, {
+      toValue: shouldCollapse ? ACTIVE_MAP_MIN_HEIGHT : ACTIVE_MAP_HEIGHT,
+      duration: 220,
+      useNativeDriver: false,
+    }).start();
+  }
   // scrollToEnd on the code input's own onFocus (below) fired before the
   // keyboard's slide-up animation actually finished, so it scrolled the
   // view to what was about to be the wrong "end" a moment later — the
@@ -220,12 +227,11 @@ export function ActiveJobView({
 
   return (
     <View style={styles.activeContainer}>
-      {/* Fixed underneath, never resizes — the content sheet below slides
-          up over it instead. See ACTIVE_MAP_COLLAPSE_RANGE above for why. */}
-      <View style={styles.mapFixed}>
-        <RunnerMap myLocation={myLocation} stops={mapStops} height={ACTIVE_MAP_HEIGHT} />
-      </View>
-      <Animated.View style={[styles.contentOverlay, { transform: [{ translateY: contentTranslateY }] }]}>
+      {/* A real, in-flow height that shrinks/grows (see mapHeight above) —
+          not a fixed-size map with content sliding over it. */}
+      <Animated.View style={{ height: mapHeight, overflow: "hidden" }}>
+        <RunnerMap myLocation={myLocation} stops={mapStops} />
+      </Animated.View>
       {/* Keyboard avoidance only needs to apply to the scrollable form below
           (the drop-off code TextInput, specifically) — wrapping the map in
           it too used to make the map visibly squash/expand during ordinary
@@ -240,9 +246,7 @@ export function ActiveJobView({
         style={styles.flexOne}
         contentContainerStyle={[styles.activeContent, { paddingBottom: 32 + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
-          useNativeDriver: true,
-        })}
+        onScroll={(e) => handleScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}
       >
       <View style={styles.activeCard}>
@@ -352,7 +356,6 @@ export function ActiveJobView({
       )}
       </ScrollView>
       </KeyboardAvoidingView>
-      </Animated.View>
     </View>
   );
 }
@@ -693,15 +696,6 @@ const styles = StyleSheet.create({
   budgetNoteText: { color: COLORS.navy, fontSize: 12.5, lineHeight: 17 },
   disabled: { opacity: 0.5 },
   activeContainer: { flex: 1 },
-  mapFixed: { position: "absolute", top: 0, left: 0, right: 0, height: ACTIVE_MAP_HEIGHT },
-  contentOverlay: {
-    flex: 1,
-    marginTop: ACTIVE_MAP_HEIGHT,
-    backgroundColor: COLORS.bg,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    overflow: "hidden",
-  },
   activeContent: { padding: 20, paddingTop: 14, paddingBottom: 32 },
   activeCard: {
     backgroundColor: COLORS.white,
