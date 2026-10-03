@@ -90,7 +90,7 @@ export default function PaymentReviewScreen() {
       return;
     }
     if (!updated.escrow?.checkoutUrl) return;
-    await WebBrowser.openAuthSessionAsync(updated.escrow.checkoutUrl, `${API_URL}/payment-return`);
+    await WebBrowser.openAuthSessionAsync(updated.escrow.checkoutUrl, `${API_URL}/payment-return?flow=order`);
     const verified = await verifyErrandPayment(errand.id);
     setErrand(verified);
     if (verified.escrow?.status === "held" || verified.escrow?.status === "released") {
@@ -131,7 +131,7 @@ export default function PaymentReviewScreen() {
         setError(t("wallet.topUpErrorFallback"));
         return;
       }
-      await WebBrowser.openAuthSessionAsync(checkoutUrl, `${API_URL}/payment-return`);
+      await WebBrowser.openAuthSessionAsync(checkoutUrl, `${API_URL}/payment-return?flow=topup`);
       await verifyPendingTopUps().catch(() => null);
       await refreshProfile().catch(() => {});
       await payViaRetry();

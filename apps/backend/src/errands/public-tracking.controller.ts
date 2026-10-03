@@ -55,7 +55,13 @@ function renderPaymentReturnPage(): string {
     <h1>Payment received</h1>
     <p>Returning you to Dai…</p>
   </div>
-  <script>window.location.href = "runnr://payment-return";</script>
+  <script>
+    // Forwards ?flow=order|item|topup through to the app's deep link, so it
+    // can send the customer back to wherever the checkout actually started
+    // (the Wallet screen, in particular) instead of always landing on Home.
+    var flow = new URLSearchParams(window.location.search).get("flow");
+    window.location.href = "runnr://payment-return" + (flow ? "?flow=" + encodeURIComponent(flow) : "");
+  </script>
 </body>
 </html>`;
 }
