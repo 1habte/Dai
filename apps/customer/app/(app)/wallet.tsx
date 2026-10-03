@@ -1,10 +1,10 @@
 import { COLORS, RADIUS, FONT } from "../../lib/theme";
 import { useCallback, useEffect, useState } from "react";
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as WebBrowser from "expo-web-browser";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { EmptyState } from "../../components/EmptyState";
@@ -13,7 +13,7 @@ import { useFadeIn } from "../../hooks/useFadeIn";
 import { useSession } from "../../context/session";
 import { useAppFont } from "../../lib/useAppFont";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { getWalletActivity, topUpWallet, verifyPendingTopUps, type WalletTopUpRecord } from "../../lib/wallet";
+import { getWalletActivity, topUpWallet, verifyPendingTopUps, type WalletActivityRecord } from "../../lib/wallet";
 import { readCache, writeCache } from "../../lib/cache";
 import { API_URL } from "../../lib/api";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
@@ -21,24 +21,38 @@ import { friendlyErrorMessage } from "../../lib/errorMessage";
 const PRESET_AMOUNTS = [100, 200, 500, 1000];
 const ACTIVITY_CACHE_KEY = "wallet_activity";
 
+const TYPE_LABEL_KEY: Record<string, string> = {
+  custom_procurement: "typeCustomProcurement",
+  forgotten_essentials: "typeForgottenEssentials",
+  parcel_transport: "typeParcelTransport",
+  document_service: "typeDocumentService",
+  queue_holding: "typeQueueHolding",
+  service_dropoff: "typeServiceDropoff",
+  multi_stop: "typeMultiStop",
+  business_order: "typeBusinessOrder",
+};
+
 export default function WalletScreen() {
   const { t } = useTranslation();
   const font = useAppFont();
   const insets = useSafeAreaInsets();
   const { profile, refreshProfile } = useSession();
+  const { justToppedUp } = useLocalSearchParams<{ justToppedUp?: string }>();
   const [showTopUp, setShowTopUp] = useState(false);
   const [amount, setAmount] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activity, setActivity] = useState<WalletTopUpRecord[]>([]);
+  const [activity, setActivity] = useState<WalletActivityRecord[]>([]);
   const [loadingActivity, setLoadingActivity] = useState(true);
+  const [topUpBanner, setTopUpBanner] = useState<"success" | "pending" | null>(null);
   const bodyAnim = useFadeIn(80);
 
   // Shows the last-known activity instantly on mount instead of a blank
   // spinner — the focus effect below still refreshes right after.
   useEffect(() => {
     let cancelled = false;
-    readCache<WalletTopUpRecord[]>(ACTIVITY_CACHE_KEY).then((cached) => {
+    readCache<WalletActivityRecord[]>(ACTIVITY_CACHE_KEY).then((cached) => {
       if (cancelled || !cached) return;
       setActivity(cached);
       setLoadingActivity(false);
@@ -48,34 +62,44 @@ export default function WalletScreen() {
     };
   }, []);
 
+  // Shared by the focus effect, pull-to-refresh, and submitTopUp's own
+  // post-checkout verify — one place that re-checks with Chapa, reloads the
+  // balance + activity, and (when asked) decides what the top-up banner
+  // should say based on what actually came back.
+  async function refreshWallet(showBanner: boolean) {
+    const verified = await verifyPendingTopUps().catch(() => null);
+    await refreshProfile().catch(() => {});
+    const data = verified ?? (await getWalletActivity().catch(() => null));
+    if (data) {
+      setActivity(data);
+      writeCache(ACTIVITY_CACHE_KEY, data);
+      if (showBanner) {
+        const latestTopUp = data.find((a) => a.kind === "topup");
+        setTopUpBanner(latestTopUp?.status === "held" ? "success" : "pending");
+      }
+    }
+    setLoadingActivity(false);
+  }
+
   // Refreshes every time the screen regains focus — in particular, coming
   // back from the Chapa checkout browser after a top-up, so the new balance
   // and activity row show up without needing a manual pull-to-refresh.
+  // justToppedUp (set by payment-return.tsx's fallback redirect, for when
+  // openAuthSessionAsync didn't intercept the checkout itself) also surfaces
+  // the result as a banner instead of silently updating numbers with no
+  // feedback at all.
   useFocusEffect(
     useCallback(() => {
-      // Re-checks any still-pending top-up directly with Chapa before
-      // loading activity — the webhook alone has proven unreliable, so this
-      // is what actually catches a payment that succeeded while the
-      // customer was away in the checkout browser.
-      verifyPendingTopUps()
-        .catch(() => null)
-        .finally(() => {
-          refreshProfile().catch(() => {
-            // Best-effort — the screen still works off whatever profile is cached.
-          });
-          getWalletActivity()
-            .then((data) => {
-              setActivity(data);
-              writeCache(ACTIVITY_CACHE_KEY, data);
-            })
-            .catch(() => {
-              // Best-effort — the empty state covers this.
-            })
-            .finally(() => setLoadingActivity(false));
-        });
+      refreshWallet(justToppedUp === "1");
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []),
+    }, [justToppedUp]),
   );
+
+  async function onPullToRefresh() {
+    setRefreshing(true);
+    await refreshWallet(false);
+    setRefreshing(false);
+  }
 
   function openTopUp() {
     setAmount("");
@@ -97,18 +121,12 @@ export default function WalletScreen() {
       setShowTopUp(false);
       // In-app checkout tab instead of the external browser — see
       // new-errand.tsx's submit() for the full reasoning. The focus effect
-      // above re-verifies as soon as this screen regains focus either way.
-      await WebBrowser.openAuthSessionAsync(checkoutUrl, `${API_URL}/payment-return`);
-      await verifyPendingTopUps().catch(() => null);
-      await Promise.all([
-        refreshProfile().catch(() => {}),
-        getWalletActivity()
-          .then((data) => {
-            setActivity(data);
-            writeCache(ACTIVITY_CACHE_KEY, data);
-          })
-          .catch(() => {}),
-      ]);
+      // above re-verifies as soon as this screen regains focus either way,
+      // but this still re-checks + shows the banner itself immediately,
+      // since staying on this exact screen is the common case (the focus
+      // effect only re-fires if focus was actually lost).
+      await WebBrowser.openAuthSessionAsync(checkoutUrl, `${API_URL}/payment-return?flow=topup`);
+      await refreshWallet(true);
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : t("wallet.topUpErrorFallback")));
     } finally {
@@ -123,8 +141,26 @@ export default function WalletScreen() {
       <ScrollView
         style={styles.scrollArea}
         contentContainerStyle={[styles.scroll, { paddingBottom: 20 + insets.bottom }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onPullToRefresh} />}
       >
         <Animated.View style={bodyAnim}>
+          {topUpBanner && (
+            <Pressable
+              style={[styles.topUpBanner, topUpBanner === "pending" && styles.topUpBannerPending]}
+              onPress={() => setTopUpBanner(null)}
+            >
+              <Ionicons
+                name={topUpBanner === "success" ? "checkmark-circle" : "time"}
+                size={18}
+                color={topUpBanner === "success" ? COLORS.green : COLORS.amber}
+              />
+              <Text style={styles.topUpBannerText}>
+                {topUpBanner === "success" ? t("wallet.topUpSuccessBanner") : t("wallet.topUpPendingBanner")}
+              </Text>
+              <Ionicons name="close" size={16} color={COLORS.muted} />
+            </Pressable>
+          )}
+
           <LinearGradient
             colors={[COLORS.navy, COLORS.navyLight]}
             start={{ x: 0, y: 0 }}
@@ -157,26 +193,42 @@ export default function WalletScreen() {
             </View>
           ) : (
             <View style={styles.activityList}>
-              {activity.map((item) => (
-                <View key={item.id} style={styles.activityRow}>
-                  <View style={styles.activityIconWrap}>
-                    <Ionicons
-                      name={item.status === "pending" ? "time-outline" : "arrow-down-circle"}
-                      size={18}
-                      color={item.status === "pending" ? COLORS.slate : COLORS.green}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.activityLabel, { fontFamily: font("semibold") }]}>
-                      {item.status === "pending" ? t("wallet.topUpPending") : t("wallet.topUpReceived")}
+              {activity.map((item) => {
+                const isTopUp = item.kind === "topup";
+                const isPending = item.status === "pending";
+                const label = isTopUp
+                  ? isPending
+                    ? t("wallet.topUpPending")
+                    : t("wallet.topUpReceived")
+                  : TYPE_LABEL_KEY[item.errandType]
+                    ? t(`common.${TYPE_LABEL_KEY[item.errandType]}`)
+                    : item.errandType;
+                return (
+                  <View key={item.id} style={styles.activityRow}>
+                    <View style={styles.activityIconWrap}>
+                      <Ionicons
+                        name={isPending ? "time-outline" : isTopUp ? "arrow-down-circle" : "bag-outline"}
+                        size={18}
+                        color={isPending ? COLORS.slate : isTopUp ? COLORS.green : COLORS.navy}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.activityLabel, { fontFamily: font("semibold") }]}>{label}</Text>
+                      <Text style={styles.activityDate}>{new Date(item.createdAt).toLocaleDateString()}</Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.activityAmount,
+                        { fontFamily: font("extrabold") },
+                        !isTopUp && styles.activityAmountDebit,
+                      ]}
+                    >
+                      {isTopUp ? "+" : "-"}
+                      {Math.round(Number(item.amountEtb)).toLocaleString()} ETB
                     </Text>
-                    <Text style={styles.activityDate}>{new Date(item.createdAt).toLocaleDateString()}</Text>
                   </View>
-                  <Text style={[styles.activityAmount, { fontFamily: font("extrabold") }]}>
-                    +{Math.round(Number(item.amountEtb)).toLocaleString()} ETB
-                  </Text>
-                </View>
-              ))}
+                );
+              })}
             </View>
           )}
         </Animated.View>
@@ -304,6 +356,18 @@ const styles = StyleSheet.create({
   activityLabel: { color: COLORS.navy, fontSize: 13.5 },
   activityDate: { color: COLORS.muted, fontSize: 11, marginTop: 2 },
   activityAmount: { color: COLORS.green, fontSize: 14 },
+  activityAmountDebit: { color: COLORS.navy },
+  topUpBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "rgba(22,163,74,0.1)",
+    borderRadius: RADIUS.md,
+    padding: 12,
+    marginBottom: 16,
+  },
+  topUpBannerPending: { backgroundColor: COLORS.amberSoft },
+  topUpBannerText: { flex: 1, color: COLORS.navy, fontSize: 12.5, fontFamily: FONT.semibold },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(24,24,24,0.55)",

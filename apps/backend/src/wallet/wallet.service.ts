@@ -60,11 +60,42 @@ export class WalletService {
     return this.recentActivity(userId);
   }
 
-  recentActivity(userId: string) {
-    return this.prisma.walletTopUp.findMany({
-      where: { userId, status: { in: ["held", "pending"] } },
-      orderBy: { createdAt: "desc" },
-      take: 20,
-    });
+  // Previously just top-ups — the wallet balance going DOWN (an errand paid
+  // instantly from it) never showed up anywhere, so the activity list only
+  // ever told half the story. Merges both into one feed, newest first.
+  async recentActivity(userId: string) {
+    const [topUps, purchases] = await Promise.all([
+      this.prisma.walletTopUp.findMany({
+        where: { userId, status: { in: ["held", "pending"] } },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+      }),
+      this.prisma.escrowTransaction.findMany({
+        where: { customerId: userId, provider: "wallet" },
+        include: { errand: { select: { type: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+      }),
+    ]);
+
+    const combined = [
+      ...topUps.map((t) => ({
+        kind: "topup" as const,
+        id: t.id,
+        amountEtb: t.amountEtb,
+        status: t.status as string,
+        createdAt: t.createdAt,
+      })),
+      ...purchases.map((p) => ({
+        kind: "purchase" as const,
+        id: p.id,
+        amountEtb: p.amountHeldEtb,
+        status: p.status as string,
+        createdAt: p.createdAt,
+        errandType: p.errand.type as string,
+      })),
+    ];
+
+    return combined.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 20);
   }
 }
