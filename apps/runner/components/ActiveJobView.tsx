@@ -1,6 +1,18 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../lib/theme";
-import { useState } from "react";
-import { Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useRef, useState } from "react";
+import {
+  Animated,
+  Image,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -146,6 +158,7 @@ export function ActiveJobView({
   // buttons possibly on screen at once, a shared boolean made BOTH show a
   // spinner the instant either was tapped.
   const [advancingStatus, setAdvancingStatus] = useState<ErrandStatus | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
   const nextOptions = nextOptionsFor(errand);
   const sortedStops = errand.stops.slice().sort((a, b) => a.order - b.order);
   const nextStop = sortedStops.find((s) => !s.completedAt);
@@ -182,6 +195,7 @@ export function ActiveJobView({
           keyboard event. */}
       <KeyboardAvoidingView style={styles.flexOne} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <ScrollView
+        ref={scrollRef}
         style={styles.flexOne}
         contentContainerStyle={[styles.activeContent, { paddingBottom: 32 + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
@@ -251,6 +265,7 @@ export function ActiveJobView({
           errandId={errand.id}
           isNext={stop.id === nextStop?.id}
           onVerified={onChange}
+          onCodeFocus={() => scrollRef.current?.scrollToEnd({ animated: true })}
         />
       ))}
 
@@ -414,6 +429,7 @@ function StopCard({
   errandId,
   isNext,
   onVerified,
+  onCodeFocus,
 }: {
   stop: ActiveErrand["stops"][number];
   kindLabelKey: string;
@@ -421,6 +437,7 @@ function StopCard({
   errandId: string;
   isNext: boolean;
   onVerified: (e: ActiveErrand) => void;
+  onCodeFocus: () => void;
 }) {
   const { t } = useTranslation();
   const font = useAppFont();
@@ -519,6 +536,7 @@ function StopCard({
               maxLength={6}
               value={code}
               onChangeText={setCode}
+              onFocus={onCodeFocus}
             />
             <Pressable
               style={[styles.codeButton, (code.length < 6 || busy) && styles.codeButtonDisabled]}
