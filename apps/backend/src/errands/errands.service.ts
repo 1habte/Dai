@@ -954,8 +954,13 @@ export class ErrandsService {
     if (!stop.handoffCode) throw new BadRequestException("This stop doesn't need a separate arrival signal");
     if (stop.completedAt) throw new BadRequestException("This stop was already confirmed");
 
+    await this.prisma.errandStop.update({
+      where: { id: stopId },
+      data: { arrivedAt: new Date() },
+    });
+
     this.notifyStopProgress(errandId, errand.customerId, errand.stops, stop);
-    return errand;
+    return this.findOne(errandId);
   }
 
   /**

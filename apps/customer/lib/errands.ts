@@ -285,6 +285,7 @@ export interface ErrandDetail extends ErrandSummary {
     lng: number;
     label: string | null;
     handoffCode: string | null;
+    arrivedAt: string | null;
     completedAt: string | null;
   }[];
   inputs: { id: string; kind: string; content: string }[];

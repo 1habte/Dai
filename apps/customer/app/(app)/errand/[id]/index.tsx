@@ -136,7 +136,20 @@ export default function ErrandTrackingScreen() {
     try {
       setError(null);
       const data = await getErrand(id);
-      setErrand(data);
+      // This screen has three independent triggers for a reload (a 6s
+      // poll, a socket status event, focus) with no request sequencing —
+      // a poll request already in flight when a rating is submitted can
+      // resolve afterward with stale pre-rating data and silently
+      // overwrite it back to unrated, which is what made the rating
+      // modal/card reappear right after a successful submit. A rating is
+      // write-once server-side (the backend itself rejects a second one),
+      // so it's always safe to keep an already-set local rating over a
+      // reload that claims there isn't one.
+      setErrand((prev) =>
+        prev && prev.customerRating != null && data.customerRating == null
+          ? { ...data, customerRating: prev.customerRating }
+          : data,
+      );
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : t("tracking.loadErrorFallback")));
     } finally {
@@ -253,7 +266,7 @@ export default function ErrandTrackingScreen() {
       if (updated.receipt?.chargeCheckoutUrl) {
         // In-app checkout tab instead of the external browser — see
         // new-errand.tsx's submit() for the full reasoning.
-        await WebBrowser.openAuthSessionAsync(updated.receipt.chargeCheckoutUrl, `${API_URL}/payment-return`);
+        await WebBrowser.openAuthSessionAsync(updated.receipt.chargeCheckoutUrl, `${API_URL}/payment-return?flow=item`);
         const verified = await verifyItemCharge(errand!.id).catch(() => null);
         if (verified) setErrand(verified);
       }
@@ -295,6 +308,11 @@ export default function ErrandTrackingScreen() {
     ? itemsCost + errand.baseSourcingFeeEtb + errand.distanceFeeEtb + errand.serviceFeeEtb
     : 0;
   const ordinal = errand ? STATUS_ORDINAL[errand.status] : -1;
+  // The runner's "Arrived" tap (markArrived) doesn't change errand.status at
+  // all — still en_route until the handoff code is actually verified — so
+  // this swaps just the "On The Way" step's copy once they're physically
+  // there, rather than adding a whole new status/stepper position for it.
+  const hasArrivedAtDropoff = errand?.status === "en_route" && dropoff?.arrivedAt != null;
   const isTerminalIssue = errand?.status === "cancelled" || errand?.status === "disputed";
   const isCompleted = errand?.status === "delivered" || errand?.status === "completed";
 
@@ -355,11 +373,11 @@ export default function ErrandTrackingScreen() {
                     ordinal === MAIN_STEPS.length - 1 && styles.headlineNoSubtitle,
                   ]}
                 >
-                  {t(PHASE_COPY[ordinal].headlineKey)}
+                  {hasArrivedAtDropoff ? t("tracking.phaseArrivedHeadline") : t(PHASE_COPY[ordinal].headlineKey)}
                 </Text>
                 {ordinal !== MAIN_STEPS.length - 1 && (
                   <Text style={[styles.subtitle, { fontFamily: font("regular") }]}>
-                    {t(PHASE_COPY[ordinal].subtitleKey)}
+                    {hasArrivedAtDropoff ? t("tracking.phaseArrivedSubtitle") : t(PHASE_COPY[ordinal].subtitleKey)}
                   </Text>
                 )}
 
@@ -414,7 +432,7 @@ export default function ErrandTrackingScreen() {
                       style={[styles.hStepperLabel, { fontFamily: font("semibold") }]}
                       numberOfLines={1}
                     >
-                      {t(step.labelKey)}
+                      {step.key === "onway" && hasArrivedAtDropoff ? t("tracking.stepArrived") : t(step.labelKey)}
                     </Text>
                   ))}
                 </View>

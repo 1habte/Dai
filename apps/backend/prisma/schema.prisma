@@ -307,6 +307,10 @@ model ErrandStop {
   contactName   String?
   contactPhone  String?
   handoffCode   String?
+  // Set by the runner's "Arrived" tap — distinct from completedAt, which
+  // still only happens once the handoff code is actually verified. Lets
+  // the customer see "your envoy is here" before the handoff itself.
+  arrivedAt     DateTime?
   completedAt   DateTime?
 }
 
