@@ -177,9 +177,14 @@ export function ActiveJobView({
   const mapHeight = useRef(new Animated.Value(ACTIVE_MAP_HEIGHT)).current;
   const mapCollapsedRef = useRef(false);
   const COLLAPSE_AT = 24;
-  const EXPAND_AT = 8;
-  function handleScroll(y: number) {
-    const shouldCollapse = mapCollapsedRef.current ? y > EXPAND_AT : y > COLLAPSE_AT;
+  // Only decided once a scroll gesture actually SETTLES (drag released, or
+  // momentum finished) rather than on every live onScroll frame — content
+  // shorter than the screen rubber-bands back to 0 the instant you let go,
+  // and reacting to that live meant the map could start collapsing mid-drag
+  // only to immediately get told to expand again a frame later, which
+  // looked like it never shrank at all.
+  function settleMapHeight(y: number) {
+    const shouldCollapse = y > COLLAPSE_AT;
     if (shouldCollapse === mapCollapsedRef.current) return;
     mapCollapsedRef.current = shouldCollapse;
     Animated.timing(mapHeight, {
@@ -254,8 +259,8 @@ export function ActiveJobView({
         style={styles.flexOne}
         contentContainerStyle={[styles.activeContent, { paddingBottom: 32 + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
-        onScroll={(e) => handleScroll(e.nativeEvent.contentOffset.y)}
-        scrollEventThrottle={16}
+        onScrollEndDrag={(e) => settleMapHeight(e.nativeEvent.contentOffset.y)}
+        onMomentumScrollEnd={(e) => settleMapHeight(e.nativeEvent.contentOffset.y)}
       >
       <View style={styles.activeCard}>
         <View style={styles.activeCardTop}>
