@@ -38,10 +38,9 @@ import { friendlyErrorMessage } from "../lib/errorMessage";
 import { useAppFont } from "../lib/useAppFont";
 
 const ACTIVE_MAP_HEIGHT = 280;
-// How small the map shrinks to once the content below is scrolled — a
-// sliver, not zero, so there's still a sense of place/orientation once
-// collapsed.
-const ACTIVE_MAP_MIN_HEIGHT = 90;
+// Fully collapsed once scrolled — the content below should be able to take
+// the whole screen, not just gain a little extra room.
+const ACTIVE_MAP_MIN_HEIGHT = 0;
 
 export const TYPE_LABEL_KEY: Record<string, string> = {
   custom_procurement: "errandTypes.customProcurement",
