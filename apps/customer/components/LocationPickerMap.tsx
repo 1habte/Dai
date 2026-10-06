@@ -1,6 +1,6 @@
 import { COLORS } from "../lib/theme";
-import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Easing, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Mapbox, { Camera, LineLayer, MapView, MarkerView, ShapeSource } from "@rnmapbox/maps";
 import type { StopKind } from "../lib/errands";
@@ -8,6 +8,57 @@ import type { StopKind } from "../lib/errands";
 // Used whenever no stop has coordinates yet — keeps the map from opening on
 // (0, 0) in the ocean.
 const ADDIS_ABABA_CENTER: [number, number] = [38.7635, 9.005];
+
+// A rough degrees-distance, not true haversine — plenty accurate just to
+// decide "is this a normal incremental move or an implausible teleport"
+// (a stale/bad fix, or the runner having been offline a while).
+function roughDegreeDistance(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  return Math.hypot(a.lat - b.lat, a.lng - b.lng);
+}
+
+// The runner's position updates every few seconds (see runnerProfile.tsx's
+// watchPositionAsync), and MarkerView just re-renders at each new coordinate
+// — teleporting the dot instead of gliding, the way a real moving vehicle
+// would. This glides it from the last position to each new one over roughly
+// the same span as the update interval, so motion reads as continuous
+// instead of jump-then-pause. MarkerView takes a plain coordinate, not an
+// Animated value, so the tween drives a listener into plain state rather
+// than an animated style.
+function useSmoothedLocation(target: { lat: number; lng: number } | null, durationMs = 4000) {
+  const [display, setDisplay] = useState(target);
+  const anim = useRef(new Animated.ValueXY()).current;
+  const lastRef = useRef(target);
+
+  useEffect(() => {
+    if (!target) {
+      lastRef.current = null;
+      setDisplay(null);
+      return;
+    }
+    const from = lastRef.current;
+    lastRef.current = target;
+
+    // No previous fix yet, or a jump too large to be the same trip (roughly
+    // 2km+) — snap rather than gliding a dot across half the map.
+    if (!from || roughDegreeDistance(from, target) > 0.02) {
+      setDisplay(target);
+      return;
+    }
+
+    anim.setValue({ x: from.lng, y: from.lat });
+    const id = anim.addListener(({ x, y }) => setDisplay({ lat: y, lng: x }));
+    Animated.timing(anim, {
+      toValue: { x: target.lng, y: target.lat },
+      duration: durationMs,
+      easing: Easing.linear,
+      useNativeDriver: false,
+    }).start();
+    return () => anim.removeListener(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target?.lat, target?.lng]);
+
+  return display;
+}
 
 export interface PickerStop {
   lat: number | null;
@@ -33,6 +84,13 @@ export function LocationPickerMap({
     .filter((stop): stop is PickerStop & { index: number; lat: number; lng: number } =>
       stop.lat != null && stop.lng != null,
     );
+
+  // The marker glides on this; the camera bounds below stay keyed off the
+  // raw, un-smoothed value — re-fitting the camera on every glide frame
+  // (not just every real update) would re-snap the view and fight any pan/
+  // zoom the customer is mid-gesture on, the same issue boundsKey's own
+  // memoization comment already guards against.
+  const smoothedRunnerLocation = useSmoothedLocation(runnerLocation);
 
   const boundsPoints = runnerLocation ? [...placed, { lat: runnerLocation.lat, lng: runnerLocation.lng }] : placed;
 
@@ -187,8 +245,11 @@ export function LocationPickerMap({
           </MarkerView>
         ))}
 
-        {runnerLocation && (
-          <MarkerView coordinate={[runnerLocation.lng, runnerLocation.lat]} anchor={{ x: 0.5, y: 0.5 }}>
+        {smoothedRunnerLocation && (
+          <MarkerView
+            coordinate={[smoothedRunnerLocation.lng, smoothedRunnerLocation.lat]}
+            anchor={{ x: 0.5, y: 0.5 }}
+          >
             <View style={[styles.pin, styles.runnerPin]}>
               <Ionicons name="bicycle" size={14} color={COLORS.white} />
             </View>
