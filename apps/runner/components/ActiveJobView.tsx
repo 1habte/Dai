@@ -183,19 +183,25 @@ export function ActiveJobView({
         mapHeight.stopAnimation();
       },
       onPanResponderMove: (_, gesture) => {
+        // gesture.dy is negative when the finger moves UP (current Y minus
+        // start Y), so adding it — not subtracting — is what shrinks the
+        // height as you drag up. Had this backwards originally: dragging up
+        // was increasing the target height, which immediately clamped at
+        // the max and looked like the drag did nothing past that point.
         const next = Math.min(
           ACTIVE_MAP_HEIGHT,
-          Math.max(ACTIVE_MAP_MIN_HEIGHT, dragStartHeight.current - gesture.dy),
+          Math.max(ACTIVE_MAP_MIN_HEIGHT, dragStartHeight.current + gesture.dy),
         );
         mapHeight.setValue(next);
       },
       onPanResponderRelease: (_, gesture) => {
-        const current = dragStartHeight.current - gesture.dy;
+        const current = dragStartHeight.current + gesture.dy;
         const midpoint = (ACTIVE_MAP_HEIGHT + ACTIVE_MAP_MIN_HEIGHT) / 2;
         // A fast flick in either direction wins outright, even from near
         // the start — otherwise a quick small swipe (less travel than the
         // midpoint) would snap back despite a clear, deliberate flick.
-        const shouldCollapse = gesture.vy > 0.5 ? true : gesture.vy < -0.5 ? false : current < midpoint;
+        // vy is negative for an upward flick, positive for a downward one.
+        const shouldCollapse = gesture.vy < -0.5 ? true : gesture.vy > 0.5 ? false : current < midpoint;
         collapsedRef.current = shouldCollapse;
         Animated.timing(mapHeight, {
           toValue: shouldCollapse ? ACTIVE_MAP_MIN_HEIGHT : ACTIVE_MAP_HEIGHT,
@@ -256,7 +262,7 @@ export function ActiveJobView({
       </Animated.View>
       {/* A dedicated drag handle, not the content scroll itself, drives the
           collapse — see panResponder above for why. */}
-      <View style={styles.dragHandleRow} {...panResponder.panHandlers}>
+      <View style={styles.dragHandleRow} hitSlop={{ top: 16, bottom: 16 }} {...panResponder.panHandlers}>
         <View style={styles.dragHandle} />
       </View>
       {/* Keyboard avoidance only needs to apply to the scrollable form below
@@ -724,7 +730,7 @@ const styles = StyleSheet.create({
   dragHandleRow: {
     backgroundColor: COLORS.bg,
     alignItems: "center",
-    paddingVertical: 8,
+    paddingVertical: 14,
   },
   dragHandle: {
     width: 40,
