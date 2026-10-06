@@ -6,6 +6,7 @@ import {
   Keyboard,
   KeyboardAvoidingView,
   Linking,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -163,35 +164,47 @@ export function ActiveJobView({
   // spinner the instant either was tapped.
   const [advancingStatus, setAdvancingStatus] = useState<ErrandStatus | null>(null);
   const scrollRef = useRef<ScrollView>(null);
-  // Drives the map-fold: the map itself shrinks to ACTIVE_MAP_MIN_HEIGHT once
-  // the content has scrolled past a small threshold, and grows back once it's
-  // scrolled back near the top — not a continuous, per-pixel resize. Height
-  // isn't a transform, so it can't run on the native thread the way a
-  // translateY fold could; animating it on every scroll frame would mean
-  // relaying out the native Mapbox view 60 times a second, which is the kind
-  // of thing that gets visibly janky on a budget phone. Snapping between just
-  // two sizes (still a real, animated height change — not a sheet sliding
-  // over a fixed map) keeps that relayout to twice per scroll direction
-  // change instead.
+  // Drives the map collapse directly off a drag on the handle bar below,
+  // not off the content ScrollView's own scroll position — tying it to
+  // scroll meant a short stop list with nothing to actually scroll past
+  // rubber-banded straight back to 0 the instant you let go, undoing the
+  // collapse before it could ever stick. A dedicated drag tracks the
+  // finger 1:1 while moving (so it visibly covers the page as you push up,
+  // not just on release) and snaps to whichever side it ends up closer to.
   const mapHeight = useRef(new Animated.Value(ACTIVE_MAP_HEIGHT)).current;
-  const mapCollapsedRef = useRef(false);
-  const COLLAPSE_AT = 24;
-  // Only decided once a scroll gesture actually SETTLES (drag released, or
-  // momentum finished) rather than on every live onScroll frame — content
-  // shorter than the screen rubber-bands back to 0 the instant you let go,
-  // and reacting to that live meant the map could start collapsing mid-drag
-  // only to immediately get told to expand again a frame later, which
-  // looked like it never shrank at all.
-  function settleMapHeight(y: number) {
-    const shouldCollapse = y > COLLAPSE_AT;
-    if (shouldCollapse === mapCollapsedRef.current) return;
-    mapCollapsedRef.current = shouldCollapse;
-    Animated.timing(mapHeight, {
-      toValue: shouldCollapse ? ACTIVE_MAP_MIN_HEIGHT : ACTIVE_MAP_HEIGHT,
-      duration: 220,
-      useNativeDriver: false,
-    }).start();
-  }
+  const collapsedRef = useRef(false);
+  const dragStartHeight = useRef(ACTIVE_MAP_HEIGHT);
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 4,
+      onPanResponderGrant: () => {
+        dragStartHeight.current = collapsedRef.current ? ACTIVE_MAP_MIN_HEIGHT : ACTIVE_MAP_HEIGHT;
+        mapHeight.stopAnimation();
+      },
+      onPanResponderMove: (_, gesture) => {
+        const next = Math.min(
+          ACTIVE_MAP_HEIGHT,
+          Math.max(ACTIVE_MAP_MIN_HEIGHT, dragStartHeight.current - gesture.dy),
+        );
+        mapHeight.setValue(next);
+      },
+      onPanResponderRelease: (_, gesture) => {
+        const current = dragStartHeight.current - gesture.dy;
+        const midpoint = (ACTIVE_MAP_HEIGHT + ACTIVE_MAP_MIN_HEIGHT) / 2;
+        // A fast flick in either direction wins outright, even from near
+        // the start — otherwise a quick small swipe (less travel than the
+        // midpoint) would snap back despite a clear, deliberate flick.
+        const shouldCollapse = gesture.vy > 0.5 ? true : gesture.vy < -0.5 ? false : current < midpoint;
+        collapsedRef.current = shouldCollapse;
+        Animated.timing(mapHeight, {
+          toValue: shouldCollapse ? ACTIVE_MAP_MIN_HEIGHT : ACTIVE_MAP_HEIGHT,
+          duration: 200,
+          useNativeDriver: false,
+        }).start();
+      },
+    }),
+  ).current;
   // scrollToEnd on the code input's own onFocus (below) fired before the
   // keyboard's slide-up animation actually finished, so it scrolled the
   // view to what was about to be the wrong "end" a moment later — the
@@ -231,19 +244,21 @@ export function ActiveJobView({
 
   return (
     <View style={styles.activeContainer}>
-      {/* A real, in-flow height that shrinks/grows (see mapHeight above) —
-          not a fixed-size map with content sliding over it. The map itself
-          (inner View) stays a constant ACTIVE_MAP_HEIGHT and just gets
-          clipped by the shrinking outer wrapper: resizing the native
-          Mapbox view's own layout directly made it flash black on every
-          frame (its GL surface has to reallocate at the new size), so the
-          visible area shrinks while the map's actual rendered size never
-          changes. */}
+      {/* The map's real height animates here — a clipped-but-constant-size
+          trick was tried to dodge the native Mapbox view's resize flash,
+          but native views don't respect RN's visual clipping for touch
+          purposes: the "hidden" portion kept eating taps meant for
+          whatever content had scrolled into its old space (that's why the
+          Arrived button stopped responding). A brief flash on an
+          intentional drag beats a dead button. */}
       <Animated.View style={{ height: mapHeight, overflow: "hidden" }}>
-        <View style={{ height: ACTIVE_MAP_HEIGHT }}>
-          <RunnerMap myLocation={myLocation} stops={mapStops} height={ACTIVE_MAP_HEIGHT} />
-        </View>
+        <RunnerMap myLocation={myLocation} stops={mapStops} />
       </Animated.View>
+      {/* A dedicated drag handle, not the content scroll itself, drives the
+          collapse — see panResponder above for why. */}
+      <View style={styles.dragHandleRow} {...panResponder.panHandlers}>
+        <View style={styles.dragHandle} />
+      </View>
       {/* Keyboard avoidance only needs to apply to the scrollable form below
           (the drop-off code TextInput, specifically) — wrapping the map in
           it too used to make the map visibly squash/expand during ordinary
@@ -258,8 +273,6 @@ export function ActiveJobView({
         style={styles.flexOne}
         contentContainerStyle={[styles.activeContent, { paddingBottom: 32 + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
-        onScrollEndDrag={(e) => settleMapHeight(e.nativeEvent.contentOffset.y)}
-        onMomentumScrollEnd={(e) => settleMapHeight(e.nativeEvent.contentOffset.y)}
       >
       <View style={styles.activeCard}>
         <View style={styles.activeCardTop}>
@@ -708,6 +721,17 @@ const styles = StyleSheet.create({
   budgetNoteText: { color: COLORS.navy, fontSize: 12.5, lineHeight: 17 },
   disabled: { opacity: 0.5 },
   activeContainer: { flex: 1 },
+  dragHandleRow: {
+    backgroundColor: COLORS.bg,
+    alignItems: "center",
+    paddingVertical: 8,
+  },
+  dragHandle: {
+    width: 40,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: COLORS.border,
+  },
   activeContent: { padding: 20, paddingTop: 14, paddingBottom: 32 },
   activeCard: {
     backgroundColor: COLORS.white,
