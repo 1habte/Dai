@@ -134,6 +134,14 @@ export function RunnerMap({
       <MapView
         style={styles.map}
         styleJSON={MUTED_STYLE_JSON}
+        // Android defaults to GLSurfaceView, which renders in its own
+        // hardware layer and composites on top of normal views regardless
+        // of actual layout order/z-index — that's what made the map flash
+        // black when resized and, worse, kept rendering over sibling
+        // content even once that content's container grew taller than the
+        // (shrinking) map's. TextureView is a normal view the rest of the
+        // hierarchy can stack, clip, and resize around correctly.
+        surfaceView={false}
         scaleBarEnabled={false}
         compassEnabled={false}
         attributionEnabled={false}
