@@ -9,11 +9,11 @@ export class WalletService {
     @Inject(forwardRef(() => EscrowService)) private readonly escrowService: EscrowService,
   ) {}
 
-  async initiateTopUp(userId: string, amountEtb: number) {
+  async initiateTopUp(userId: string, amountEtb: number, phone?: string) {
     if (amountEtb <= 0) throw new BadRequestException("Top-up amount must be greater than zero");
     const customer = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!customer) throw new NotFoundException("User not found");
-    return this.escrowService.initializeWalletTopUp(customer, amountEtb);
+    return this.escrowService.initializeWalletTopUp(customer, amountEtb, phone);
   }
 
   /**

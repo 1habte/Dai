@@ -111,6 +111,12 @@ export class EscrowService {
     // browser, in particular). Without this, every flow landed on Home
     // regardless of where it actually started — a wallet top-up included.
     returnFlow: string,
+    // Defaults to the account's own phone, but a top-up specifically can
+    // override it — the mobile-money line someone's actually paying with
+    // (Telebirr, CBE Birr, Amole) isn't always the same number their Dai
+    // account is registered under, e.g. a family member's line. Pre-fills
+    // Chapa's own hosted checkout page field, not used for anything else.
+    phoneOverride?: string,
   ): Promise<{ checkoutUrl: string | null; failureMessage?: string }> {
     const backendUrl = this.config.get<string>("BACKEND_PUBLIC_URL", "");
     const res = await fetch(`${this.baseUrl}/transaction/initialize`, {
@@ -122,6 +128,7 @@ export class EscrowService {
         email: this.emailFor(customer),
         first_name: customer.fullName?.split(" ")[0] || "Dai",
         last_name: customer.fullName?.split(" ").slice(1).join(" ") || "Customer",
+        phone_number: phoneOverride || customer.phone,
         tx_ref: txRef,
         callback_url: `${backendUrl}/escrow/webhook/chapa`,
         // Must be a real http(s) URL — Chapa's own validator rejects a
@@ -396,9 +403,17 @@ export class EscrowService {
   async initializeWalletTopUp(
     customer: { id: string; email: string | null; phone: string; fullName: string | null },
     amountEtb: number,
+    phoneOverride?: string,
   ) {
     const txRef = compactRef("top", customer.id);
-    const { checkoutUrl } = await this.initializeCheckout(txRef, customer, amountEtb, "Wallet top-up", "topup");
+    const { checkoutUrl } = await this.initializeCheckout(
+      txRef,
+      customer,
+      amountEtb,
+      "Wallet top-up",
+      "topup",
+      phoneOverride,
+    );
 
     await this.prisma.walletTopUp.create({
       data: {

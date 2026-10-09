@@ -21,6 +21,16 @@ import { friendlyErrorMessage } from "../../lib/errorMessage";
 const PRESET_AMOUNTS = [100, 200, 500, 1000];
 const ACTIVITY_CACHE_KEY = "wallet_activity";
 
+// Purely informational here — Chapa's own hosted checkout page is still
+// where the customer actually picks a method and completes the charge, this
+// is just showing what's available before they get there. Generic icons,
+// not the real Telebirr/CBE Birr/Amole marks (no asset source for those).
+const PAYMENT_METHODS: { key: string; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: "telebirr", label: "Telebirr", icon: "phone-portrait-outline" },
+  { key: "cbebirr", label: "CBE Birr", icon: "card-outline" },
+  { key: "amole", label: "Amole", icon: "wallet-outline" },
+];
+
 const TYPE_LABEL_KEY: Record<string, string> = {
   custom_procurement: "typeCustomProcurement",
   forgotten_essentials: "typeForgottenEssentials",
@@ -40,6 +50,7 @@ export default function WalletScreen() {
   const { justToppedUp } = useLocalSearchParams<{ justToppedUp?: string }>();
   const [showTopUp, setShowTopUp] = useState(false);
   const [amount, setAmount] = useState("");
+  const [phone, setPhone] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -103,6 +114,7 @@ export default function WalletScreen() {
 
   function openTopUp() {
     setAmount("");
+    setPhone(profile?.phone ?? "");
     setError(null);
     setShowTopUp(true);
   }
@@ -113,7 +125,7 @@ export default function WalletScreen() {
     setSubmitting(true);
     setError(null);
     try {
-      const { checkoutUrl } = await topUpWallet(value);
+      const { checkoutUrl } = await topUpWallet(value, phone.trim() || undefined);
       if (!checkoutUrl) {
         setError(t("wallet.topUpErrorFallback"));
         return;
@@ -276,6 +288,27 @@ export default function WalletScreen() {
               <Text style={[styles.amountSuffix, { fontFamily: font("bold") }]}>ETB</Text>
             </View>
 
+            <Text style={[styles.fieldLabel, { fontFamily: font("semibold") }]}>{t("wallet.payWithLabel")}</Text>
+            <View style={styles.paymentMethodRow}>
+              {PAYMENT_METHODS.map((m) => (
+                <View key={m.key} style={styles.paymentMethodChip}>
+                  <Ionicons name={m.icon} size={14} color={COLORS.navy} />
+                  <Text style={[styles.paymentMethodText, { fontFamily: font("semibold") }]}>{m.label}</Text>
+                </View>
+              ))}
+            </View>
+
+            <Text style={[styles.fieldLabel, { fontFamily: font("semibold") }]}>{t("wallet.payPhoneLabel")}</Text>
+            <TextInput
+              style={[styles.phoneInput, { fontFamily: font("semibold") }]}
+              value={phone}
+              onChangeText={setPhone}
+              keyboardType="phone-pad"
+              placeholder={t("wallet.payPhonePlaceholder")}
+              placeholderTextColor="#9AA6B2"
+            />
+            <Text style={styles.phoneHint}>{t("wallet.payPhoneHint")}</Text>
+
             {error && <Text style={styles.modalError}>{error}</Text>}
 
             <View style={styles.modalButtonRow}>
@@ -409,6 +442,30 @@ const styles = StyleSheet.create({
   },
   amountInput: { fontSize: 32, color: COLORS.navy, textAlign: "right", minWidth: 80 },
   amountSuffix: { fontSize: 16, color: COLORS.slate },
+  fieldLabel: { color: COLORS.slate, fontSize: 12, marginBottom: 8 },
+  paymentMethodRow: { flexDirection: "row", gap: 8, marginBottom: 16 },
+  paymentMethodChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+  },
+  paymentMethodText: { color: COLORS.navy, fontSize: 11.5 },
+  phoneInput: {
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    color: COLORS.navy,
+    fontSize: 14,
+  },
+  phoneHint: { color: COLORS.muted, fontSize: 11, marginTop: 6, marginBottom: 16 },
   modalError: { color: COLORS.red, fontSize: 12.5, textAlign: "center", marginBottom: 12 },
   modalButtonRow: { flexDirection: "row", gap: 10 },
   modalCancelButton: {

@@ -10,8 +10,12 @@ export class WalletController {
   constructor(private readonly walletService: WalletService) {}
 
   @Post("topup")
-  topup(@CurrentUser() user: SupabaseUser, @Body("amountEtb") amountEtb: number) {
-    return this.walletService.initiateTopUp(user.id, Number(amountEtb));
+  topup(
+    @CurrentUser() user: SupabaseUser,
+    @Body("amountEtb") amountEtb: number,
+    @Body("phone") phone?: string,
+  ) {
+    return this.walletService.initiateTopUp(user.id, Number(amountEtb), phone);
   }
 
   @Get("activity")

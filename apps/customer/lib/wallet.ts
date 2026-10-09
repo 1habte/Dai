@@ -7,8 +7,11 @@ export type WalletActivityRecord =
   | { kind: "topup"; id: string; amountEtb: string; status: string; createdAt: string }
   | { kind: "purchase"; id: string; amountEtb: string; status: string; createdAt: string; errandType: string };
 
-export function topUpWallet(amountEtb: number) {
-  return apiPost<{ checkoutUrl: string | null }>("/wallet/topup", { amountEtb });
+// `phone` pre-fills Chapa's own hosted checkout page — the mobile-money
+// line being paid with (Telebirr/CBE Birr/Amole) isn't always the same
+// number the account itself is registered under.
+export function topUpWallet(amountEtb: number, phone?: string) {
+  return apiPost<{ checkoutUrl: string | null }>("/wallet/topup", { amountEtb, phone });
 }
 
 export function getWalletActivity() {
