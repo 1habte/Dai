@@ -1,6 +1,18 @@
 import { COLORS, SHADOW, FONT } from "../../lib/theme";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Easing, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Animated,
+  Easing,
+  Image,
+  Linking,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -214,6 +226,7 @@ export default function HomeScreen() {
   // it stays dismissed across app restarts, but a brand new request (a
   // different id) always shows fresh.
   const [dismissedErrandId, setDismissedErrandId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     AsyncStorage.getItem(DISMISSED_ERRAND_KEY).then((id) => {
@@ -226,11 +239,15 @@ export default function HomeScreen() {
     AsyncStorage.setItem(DISMISSED_ERRAND_KEY, errandId);
   }
 
-  useEffect(() => {
-    listBusinesses()
+  const loadBusinesses = useCallback(() => {
+    return listBusinesses()
       .then(setBusinesses)
       .catch(() => setBusinesses([]));
   }, []);
+
+  useEffect(() => {
+    loadBusinesses();
+  }, [loadBusinesses]);
 
   // Surfaces whatever's currently in progress right on Home, taking over the
   // whole screen (below DELIVER TO) while it's active — a request still
@@ -238,13 +255,17 @@ export default function HomeScreen() {
   // most visible place to track it until then. Once matched, the user can
   // dismiss it back to normal browsing (see dismissActivePanel) — Orders and
   // its badge are the persistent way to find it again from there.
+  const loadActiveSummary = useCallback(() => {
+    return listMyErrands()
+      .then((list) => setActiveSummary(list.find((e) => ACTIVE_ERRAND_STATUSES.includes(e.status)) ?? null))
+      .catch(() => setActiveSummary(null))
+      .finally(() => setActiveChecked(true));
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
-      listMyErrands()
-        .then((list) => setActiveSummary(list.find((e) => ACTIVE_ERRAND_STATUSES.includes(e.status)) ?? null))
-        .catch(() => setActiveSummary(null))
-        .finally(() => setActiveChecked(true));
-    }, []),
+      loadActiveSummary();
+    }, [loadActiveSummary]),
   );
 
   // Full detail (needed for the envoy's name/phone/vehicle/rating once
@@ -306,22 +327,32 @@ export default function HomeScreen() {
   // Re-fetches on every focus (not just on mount) so picking a new primary
   // address on the Saved Addresses screen shows up here the moment you come
   // back, rather than only after a full app restart.
+  const loadPrimaryAddress = useCallback(() => {
+    return listAddresses()
+      .then((addresses) => {
+        const primary =
+          addresses.find((a) => a.isPrimary) ??
+          addresses.find((a) => a.label.toLowerCase() === "home") ??
+          addresses[0];
+        setPrimaryAddress(primary?.fullLabel ?? null);
+      })
+      .catch(() => {
+        // No saved addresses yet — the placeholder text covers this.
+      })
+      .finally(() => setAddressChecked(true));
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
-      listAddresses()
-        .then((addresses) => {
-          const primary =
-            addresses.find((a) => a.isPrimary) ??
-            addresses.find((a) => a.label.toLowerCase() === "home") ??
-            addresses[0];
-          setPrimaryAddress(primary?.fullLabel ?? null);
-        })
-        .catch(() => {
-          // No saved addresses yet — the placeholder text covers this.
-        })
-        .finally(() => setAddressChecked(true));
-    }, []),
+      loadPrimaryAddress();
+    }, [loadPrimaryAddress]),
   );
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await Promise.all([loadBusinesses(), loadActiveSummary(), loadPrimaryAddress()]);
+    setRefreshing(false);
+  }
 
   function runSearch() {
     const trimmed = query.trim();
@@ -392,7 +423,12 @@ export default function HomeScreen() {
           onDismiss={() => dismissActivePanel(activeSummary.id)}
         />
       ) : (
-        <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          style={styles.scrollArea}
+          contentContainerStyle={styles.scroll}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        >
           <Animated.View style={heroAnim}>
             <HeroCarousel slides={heroSlides} />
           </Animated.View>

@@ -1,6 +1,6 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
 import { useCallback, useState } from "react";
-import { Image, Linking, ScrollView, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Linking, ScrollView, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -33,6 +33,7 @@ export default function JobDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [errand, setErrand] = useState<ActiveErrand | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useFocusEffect(
@@ -55,6 +56,18 @@ export default function JobDetailScreen() {
     }, [id, t]),
   );
 
+  async function onRefresh() {
+    setRefreshing(true);
+    try {
+      setError(null);
+      setErrand(await getErrand(id));
+    } catch (err) {
+      setError(friendlyErrorMessage(err instanceof Error ? err.message : t("jobDetail.loadErrorFallback")));
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
   const sortedStops = errand ? [...errand.stops].sort((a, b) => a.order - b.order) : [];
 
   return (
@@ -76,7 +89,10 @@ export default function JobDetailScreen() {
           <Text style={styles.errorText}>{error ?? t("jobDetail.notFound")}</Text>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: 32 + insets.bottom }]}>
+        <ScrollView
+          contentContainerStyle={[styles.body, { paddingBottom: 32 + insets.bottom }]}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        >
           <View style={styles.card}>
             <View style={styles.cardTop}>
               <Text style={[styles.jobType, { fontFamily: font("bold") }]}>

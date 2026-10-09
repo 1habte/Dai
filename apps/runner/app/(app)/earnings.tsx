@@ -1,6 +1,6 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
 import { useCallback, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -64,27 +64,40 @@ export default function EarningsScreen() {
   const [todayStats, setTodayStats] = useState<RunnerTodayStats | null>(null);
   const [report, setReport] = useState<RunnerEarningsReport | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    if (range === "today") {
-      getMyTodayStats()
-        .then(setTodayStats)
-        .catch(() => setTodayStats(null))
-        .finally(() => setLoading(false));
-    } else {
-      getMyEarningsReport(rangeStart(range), new Date())
-        .then(setReport)
-        .catch(() => setReport(null))
-        .finally(() => setLoading(false));
-    }
-  }, [range]);
+  // `silent` skips the full-screen spinner — used for pull-to-refresh, where
+  // the content (and the pull indicator itself) should stay visible instead
+  // of being replaced by the loading view.
+  const load = useCallback(
+    (opts?: { silent?: boolean }) => {
+      if (!opts?.silent) setLoading(true);
+      const promise =
+        range === "today"
+          ? getMyTodayStats()
+              .then(setTodayStats)
+              .catch(() => setTodayStats(null))
+          : getMyEarningsReport(rangeStart(range), new Date())
+              .then(setReport)
+              .catch(() => setReport(null));
+      return promise.finally(() => {
+        if (!opts?.silent) setLoading(false);
+      });
+    },
+    [range],
+  );
 
   useFocusEffect(
     useCallback(() => {
       load();
     }, [load]),
   );
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await load({ silent: true });
+    setRefreshing(false);
+  }
 
   const perHour = todayStats && todayStats.onlineHours > 0 ? todayStats.earningsEtb / todayStats.onlineHours : 0;
 
@@ -129,7 +142,10 @@ export default function EarningsScreen() {
           <LoadingDots />
         </View>
       ) : range === "today" ? (
-        <View style={[styles.body, { paddingBottom: 20 + insets.bottom }]}>
+        <ScrollView
+          contentContainerStyle={[styles.body, { paddingBottom: 20 + insets.bottom }]}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        >
           <Text style={[styles.dayLabel, { fontFamily: font("semibold") }]}>{t("earnings.today")}</Text>
           <Text style={styles.totalValue}>{todayStats ? Math.round(todayStats.earningsEtb).toLocaleString() : 0} ETB</Text>
           <Text style={[styles.totalLabel, { fontFamily: font("semibold") }]}>{t("earnings.totalEarnings")}</Text>
@@ -164,9 +180,10 @@ export default function EarningsScreen() {
               <Text style={styles.breakdownValue}>{Math.round(todayStats?.earningsEtb ?? 0).toLocaleString()} ETB</Text>
             </View>
           </View>
-        </View>
+        </ScrollView>
       ) : (
         <FlatList
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           data={report?.byDay.slice().reverse() ?? []}
           keyExtractor={(item) => item.date}
           contentContainerStyle={[styles.body, { paddingBottom: 20 + insets.bottom }]}

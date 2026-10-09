@@ -1,6 +1,6 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { useCallback, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -41,6 +41,7 @@ export default function AddressBookScreen() {
   const insets = useSafeAreaInsets();
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [pickerVisible, setPickerVisible] = useState(false);
@@ -154,7 +155,19 @@ export default function AddressBookScreen() {
           <LoadingDots />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 20 + insets.bottom }]}>
+        <ScrollView
+          contentContainerStyle={[styles.scroll, { paddingBottom: 20 + insets.bottom }]}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={async () => {
+                setRefreshing(true);
+                await load();
+                setRefreshing(false);
+              }}
+            />
+          }
+        >
           {error && <Text style={styles.error}>{error}</Text>}
 
           {addresses.length === 0 ? (
