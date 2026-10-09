@@ -218,12 +218,25 @@ export function ActiveJobView({
   // real keyboardDidShow event (which only fires once the keyboard is
   // actually done animating in) is what makes this reliable. Covers the
   // receipt card's amount field too, not just the handoff code — both sit
-  // near the end of this same scroll content.
+  // near the end of this same scroll content. Also collapses the map the
+  // same way the drag handle does — scrolling alone left the input visible
+  // but squeezed right against the keyboard's edge with the map still
+  // taking up roughly half the remaining screen, pushing every bit of
+  // context (which stop, its address) off-screen above it.
   useEffect(() => {
     const sub = Keyboard.addListener("keyboardDidShow", () => {
+      if (!collapsedRef.current) {
+        collapsedRef.current = true;
+        Animated.timing(mapHeight, {
+          toValue: ACTIVE_MAP_MIN_HEIGHT,
+          duration: 200,
+          useNativeDriver: false,
+        }).start();
+      }
       scrollRef.current?.scrollToEnd({ animated: true });
     });
     return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const nextOptions = nextOptionsFor(errand);
   const sortedStops = errand.stops.slice().sort((a, b) => a.order - b.order);

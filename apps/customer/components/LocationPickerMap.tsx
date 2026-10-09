@@ -235,7 +235,13 @@ export function LocationPickerMap({
           ))}
 
         {placed.map((stop) => (
-          <MarkerView key={stop.index} coordinate={[stop.lng, stop.lat]} anchor={{ x: 0.5, y: 1 }}>
+          // Ionicons' "location" glyph has some transparent padding below
+          // its visual tip (normal for icon-font glyphs), so anchoring flat
+          // at 1.0 put the glyph's bounding-box edge at the coordinate, not
+          // the pin's actual point — only really visible once zoomed out
+          // enough that the gap isn't lost in the pin's own size. 0.93 lines
+          // the visual tip up with the coordinate.
+          <MarkerView key={stop.index} coordinate={[stop.lng, stop.lat]} anchor={{ x: 0.5, y: 0.93 }}>
             <Ionicons
               name="location"
               size={38}
