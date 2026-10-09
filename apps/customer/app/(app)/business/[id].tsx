@@ -13,6 +13,7 @@ import { LoadingDots } from "../../../components/LoadingDots";
 import { ScreenHeader } from "../../../components/ScreenHeader";
 import { friendlyErrorMessage } from "../../../lib/errorMessage";
 import { useAppFont } from "../../../lib/useAppFont";
+import { readCache, writeCache } from "../../../lib/cache";
 
 export default function BusinessDetailScreen() {
   const { t } = useTranslation();
@@ -50,10 +51,28 @@ export default function BusinessDetailScreen() {
       });
   }, []);
 
+  // Shows last-known data instantly on mount instead of a blank spinner —
+  // load() below still runs right after and silently replaces it (and
+  // refreshes the cache) once the real fetch resolves.
+  useEffect(() => {
+    let cancelled = false;
+    readCache<Business>(`business_${id}`).then((cached) => {
+      if (!cancelled && cached) {
+        setBusiness(cached);
+        setLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
   const load = useCallback(async () => {
     try {
       setError(null);
-      setBusiness(await getBusiness(id));
+      const data = await getBusiness(id);
+      setBusiness(data);
+      writeCache(`business_${id}`, data);
     } catch (err) {
       setError(friendlyErrorMessage(err instanceof Error ? err.message : t("business.loadErrorFallback")));
     } finally {

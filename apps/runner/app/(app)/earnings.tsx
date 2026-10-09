@@ -1,5 +1,5 @@
 import { COLORS, FONT, RADIUS, SHADOW } from "../../lib/theme";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
@@ -15,8 +15,13 @@ import {
 import { LoadingDots } from "../../components/LoadingDots";
 import { EmptyState } from "../../components/EmptyState";
 import { useAppFont } from "../../lib/useAppFont";
+import { readCache, writeCache } from "../../lib/cache";
 
 type RangeKey = "today" | "7d" | "30d" | "6m" | "all";
+
+function cacheKeyForRange(range: RangeKey) {
+  return `earnings_${range}`;
+}
 
 const RANGES: { key: RangeKey; labelKey: string }[] = [
   { key: "today", labelKey: "earnings.rangeToday" },
@@ -66,6 +71,23 @@ export default function EarningsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  // Shows last-known data for whichever range is selected instantly on
+  // mount/range-switch instead of a blank spinner — load() below still runs
+  // right after and silently replaces it (and refreshes the cache) once the
+  // real fetch resolves.
+  useEffect(() => {
+    let cancelled = false;
+    readCache<RunnerTodayStats | RunnerEarningsReport>(cacheKeyForRange(range)).then((cached) => {
+      if (cancelled || !cached) return;
+      if (range === "today") setTodayStats(cached as RunnerTodayStats);
+      else setReport(cached as RunnerEarningsReport);
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [range]);
+
   // `silent` skips the full-screen spinner — used for pull-to-refresh, where
   // the content (and the pull indicator itself) should stay visible instead
   // of being replaced by the loading view.
@@ -75,10 +97,16 @@ export default function EarningsScreen() {
       const promise =
         range === "today"
           ? getMyTodayStats()
-              .then(setTodayStats)
+              .then((data) => {
+                setTodayStats(data);
+                writeCache(cacheKeyForRange(range), data);
+              })
               .catch(() => setTodayStats(null))
           : getMyEarningsReport(rangeStart(range), new Date())
-              .then(setReport)
+              .then((data) => {
+                setReport(data);
+                writeCache(cacheKeyForRange(range), data);
+              })
               .catch(() => setReport(null));
       return promise.finally(() => {
         if (!opts?.silent) setLoading(false);

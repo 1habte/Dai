@@ -42,6 +42,11 @@ import { ConfirmModal } from "../../components/ConfirmModal";
 import { LoadingDots } from "../../components/LoadingDots";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 import { useAppFont } from "../../lib/useAppFont";
+import { readCache, writeCache } from "../../lib/cache";
+
+const BUSINESSES_CACHE_KEY = "home_businesses";
+const ACTIVE_SUMMARY_CACHE_KEY = "home_active_summary";
+const PRIMARY_ADDRESS_CACHE_KEY = "home_primary_address";
 
 const VEHICLE_LABEL_KEY: Record<string, string> = {
   motorbike: "tracking.vehicleMotorbike",
@@ -239,9 +244,39 @@ export default function HomeScreen() {
     AsyncStorage.setItem(DISMISSED_ERRAND_KEY, errandId);
   }
 
+  // Shows last-known data instantly on mount instead of the full skeleton —
+  // the real fetches below still run right after and silently replace it
+  // (and refresh the cache) once they resolve. Same pattern as Wallet/
+  // Orders/Jobs, which is what made those feel instant on reopen.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      readCache<Business[]>(BUSINESSES_CACHE_KEY),
+      readCache<ErrandSummary | null>(ACTIVE_SUMMARY_CACHE_KEY),
+      readCache<string | null>(PRIMARY_ADDRESS_CACHE_KEY),
+    ]).then(([cachedBusinesses, cachedActiveSummary, cachedPrimaryAddress]) => {
+      if (cancelled) return;
+      if (cachedBusinesses) setBusinesses(cachedBusinesses);
+      if (cachedActiveSummary !== null) {
+        setActiveSummary(cachedActiveSummary);
+        setActiveChecked(true);
+      }
+      if (cachedPrimaryAddress !== null) {
+        setPrimaryAddress(cachedPrimaryAddress);
+        setAddressChecked(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const loadBusinesses = useCallback(() => {
     return listBusinesses()
-      .then(setBusinesses)
+      .then((list) => {
+        setBusinesses(list);
+        writeCache(BUSINESSES_CACHE_KEY, list);
+      })
       .catch(() => setBusinesses([]));
   }, []);
 
@@ -257,7 +292,11 @@ export default function HomeScreen() {
   // its badge are the persistent way to find it again from there.
   const loadActiveSummary = useCallback(() => {
     return listMyErrands()
-      .then((list) => setActiveSummary(list.find((e) => ACTIVE_ERRAND_STATUSES.includes(e.status)) ?? null))
+      .then((list) => {
+        const found = list.find((e) => ACTIVE_ERRAND_STATUSES.includes(e.status)) ?? null;
+        setActiveSummary(found);
+        writeCache(ACTIVE_SUMMARY_CACHE_KEY, found);
+      })
       .catch(() => setActiveSummary(null))
       .finally(() => setActiveChecked(true));
   }, []);
@@ -334,7 +373,9 @@ export default function HomeScreen() {
           addresses.find((a) => a.isPrimary) ??
           addresses.find((a) => a.label.toLowerCase() === "home") ??
           addresses[0];
-        setPrimaryAddress(primary?.fullLabel ?? null);
+        const label = primary?.fullLabel ?? null;
+        writeCache(PRIMARY_ADDRESS_CACHE_KEY, label);
+        setPrimaryAddress(label);
       })
       .catch(() => {
         // No saved addresses yet — the placeholder text covers this.

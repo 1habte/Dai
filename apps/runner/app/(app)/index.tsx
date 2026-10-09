@@ -21,6 +21,10 @@ import { ActiveJobView } from "../../components/ActiveJobView";
 import { VoiceNotePlayer } from "../../components/VoiceNotePlayer";
 import { friendlyErrorMessage } from "../../lib/errorMessage";
 import { useAppFont } from "../../lib/useAppFont";
+import { readCache, writeCache } from "../../lib/cache";
+
+const HOME_ACTIVE_CACHE_KEY = "home_active_errand";
+const HOME_AVAILABLE_CACHE_KEY = "home_available_errands";
 
 const STOP_TYPE_LABELS: Record<StopType, string> = {
   pickup: "Pickup",
@@ -106,10 +110,30 @@ export default function RunnerHomeScreen() {
     if (runner) setIsOnline(runner.isOnline);
   }, [runner?.isOnline]);
 
+  // Shows last-known data instantly on mount instead of nothing while the
+  // real fetches below are in flight — same pattern as Jobs' own cache.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      readCache<ActiveErrand | null>(HOME_ACTIVE_CACHE_KEY),
+      readCache<AvailableErrand[]>(HOME_AVAILABLE_CACHE_KEY),
+    ]).then(([cachedActive, cachedAvailable]) => {
+      if (cancelled) return;
+      if (cachedActive) setActiveErrand(cachedActive);
+      if (cachedAvailable) setAvailable(cachedAvailable);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       getMyActiveErrand()
-        .then(setActiveErrand)
+        .then((data) => {
+          setActiveErrand(data);
+          writeCache(HOME_ACTIVE_CACHE_KEY, data);
+        })
         .catch(() => setActiveErrand(null));
     }, []),
   );
@@ -132,6 +156,7 @@ export default function RunnerHomeScreen() {
         const jobs = await listAvailableErrands();
         if (cancelled) return;
         setAvailable(jobs);
+        writeCache(HOME_AVAILABLE_CACHE_KEY, jobs);
       } catch {
         // A failed poll just tries again next tick — no need to surface this.
       }
