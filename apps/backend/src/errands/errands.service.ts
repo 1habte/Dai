@@ -44,6 +44,13 @@ const STATUS_NOTIFICATION_TEXT: Partial<Record<ErrandStatus, string>> = {
   disputed: "There's an issue with your errand — we're on it.",
 };
 
+// Same coordinate the client apps fall back to for a default map center.
+// Used as a synthetic origin for Find & Buy (custom_procurement) distance
+// pricing below — that errand type has no fixed pickup (the runner sources
+// the item themselves), so there's no second stop to measure a real trip
+// distance from the way every other errand type has.
+const ADDIS_ABABA_CENTER = { lat: 9.005, lng: 38.7635 };
+
 // Mirrors the customer app's Do/Find/Send grouping (apps/customer/lib/errands.ts)
 // so each errand type is priced by the rates for the pillar it actually
 // belongs to, instead of one flat rate for everything.
@@ -228,7 +235,18 @@ export class ErrandsService {
   async create(customerId: string, dto: CreateErrandDto) {
     const pricing = await this.pricingService.getConfig();
     const rates = ratesForType(pricing, dto.type);
-    const distanceFeeEtb = this.estimateDistanceFee(dto.stops, rates.feePerKmEtb);
+    // custom_procurement (Find & Buy) only ever submits a single stop (the
+    // drop-off) — there's no fixed pickup since the runner sources the item
+    // themselves, so estimateDistanceFee's normal stop-to-stop math has
+    // nothing to measure and silently priced it as 0 regardless of how far
+    // the drop-off actually was. Pricing it from a fixed city-center
+    // reference point instead — same approach every other errand type
+    // already uses, just with a synthetic first stop instead of a real one.
+    const distanceStops =
+      dto.type === "custom_procurement" && dto.stops.length === 1
+        ? [{ ...ADDIS_ABABA_CENTER, order: dto.stops[0].order - 1 }, ...dto.stops]
+        : dto.stops;
+    const distanceFeeEtb = this.estimateDistanceFee(distanceStops, rates.feePerKmEtb);
     const customer = await this.prisma.user.findUniqueOrThrow({ where: { id: customerId } });
     const totalFeeEtb = rates.baseFeeEtb + distanceFeeEtb + Number(pricing.serviceFeeEtb);
     // A sufficient wallet balance pays for the whole fee immediately — no
