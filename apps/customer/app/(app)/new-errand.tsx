@@ -362,6 +362,13 @@ export default function NewErrandScreen() {
     setStops((prev) => prev.filter((_, i) => i !== index));
   }
 
+  // For an optional spec stop (e.g. "Buy from") — resets it back to blank
+  // rather than deleting the array entry, since its position/specIndex is
+  // part of the fixed shape the backend expects for this errand type.
+  function clearStop(index: number) {
+    updateStop(index, { lat: null, lng: null, label: "", query: "" });
+  }
+
   async function submit() {
     setError(null);
     setLoading(true);
@@ -621,8 +628,16 @@ export default function NewErrandScreen() {
                 : isAutoReturnStop
                   ? t("newErrand.returnToPickup")
                   : t("newErrand.additionalStop");
-              const removable = stop.specIndex == null && !isAutoReturnStop;
               const isSet = stop.lat != null;
+              // A true extra (added via "Add another stop") can be removed
+              // outright. A spec stop that's merely optional — "Buy from",
+              // which can already be left blank — isn't removable the same
+              // way (deleting it would break the fixed pickup/dropoff shape
+              // the backend expects), but once the customer has actually
+              // set a location there, they need some way back to blank
+              // besides re-opening the picker and cancelling out of it.
+              const removable = stop.specIndex == null && !isAutoReturnStop;
+              const clearable = !removable && spec?.optional === true && isSet;
 
             return (
               <View key={index} style={styles.stopCardWrap}>
@@ -644,8 +659,12 @@ export default function NewErrandScreen() {
                         <Text style={styles.stopBadgeText}>{index + 1}</Text>
                       </View>
                       <Text style={[styles.stopPrompt, { fontFamily: font("bold") }]}>{prompt}</Text>
-                      {removable && (
-                        <Pressable style={styles.removeStopButton} onPress={() => removeStop(index)} hitSlop={8}>
+                      {(removable || clearable) && (
+                        <Pressable
+                          style={styles.removeStopButton}
+                          onPress={() => (removable ? removeStop(index) : clearStop(index))}
+                          hitSlop={8}
+                        >
                           <Ionicons name="close" size={14} color={COLORS.red} />
                           <Text style={[styles.removeStopButtonText, { fontFamily: font("bold") }]}>
                             {t("newErrand.remove")}
