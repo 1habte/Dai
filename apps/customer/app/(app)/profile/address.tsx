@@ -1,6 +1,17 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { useCallback, useState } from "react";
-import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -250,7 +261,7 @@ export default function AddressBookScreen() {
       />
 
       <Modal visible={pendingLocation != null} transparent animationType="fade" statusBarTranslucent>
-        <View style={styles.labelBackdrop}>
+        <KeyboardAvoidingView style={styles.labelBackdrop} behavior={Platform.OS === "ios" ? "padding" : "height"}>
           <View style={styles.labelCard}>
             <Text style={[styles.labelTitle, { fontFamily: font("extrabold") }]}>{t("address.nameThisAddress")}</Text>
             <Text style={styles.labelSubtitle} numberOfLines={2}>
@@ -316,7 +327,7 @@ export default function AddressBookScreen() {
               </Pressable>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <ConfirmModal

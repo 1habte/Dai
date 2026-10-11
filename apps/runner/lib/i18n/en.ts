@@ -127,6 +127,7 @@ export const en = {
     submitPriceSubtext: "Add a photo of the price and the amount — the customer has to approve and pay before you buy it.",
     addPricePhoto: "Add Photo",
     takePhoto: "Take Photo",
+    changePhoto: "Change Photo",
     chooseFromGallery: "Choose from Gallery",
     cameraPermissionError: "Allow camera access in Settings to take a photo.",
     declaredAmountPlaceholder: "Amount (ETB)",

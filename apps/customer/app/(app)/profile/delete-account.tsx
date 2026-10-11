@@ -1,6 +1,6 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { apiDelete } from "../../../lib/api";
@@ -39,7 +39,7 @@ export default function DeleteAccountScreen() {
     <View style={styles.container}>
       <ScreenHeader title={t("deleteAccount.title")} />
 
-      <View style={styles.body}>
+      <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <View style={styles.warningIcon}>
           <Ionicons name="warning" size={28} color={COLORS.red} />
         </View>
@@ -70,7 +70,7 @@ export default function DeleteAccountScreen() {
             <Text style={[styles.buttonText, { fontFamily: font("bold") }]}>{t("deleteAccount.deleteButton")}</Text>
           )}
         </Pressable>
-      </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }

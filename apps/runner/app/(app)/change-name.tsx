@@ -1,6 +1,6 @@
 import { COLORS, FONT } from "../../lib/theme";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -46,7 +46,7 @@ export default function ChangeNameScreen() {
         <View style={{ width: 22 }} />
       </View>
 
-      <View style={styles.body}>
+      <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <Text style={[styles.label, { fontFamily: font("semibold") }]}>{t("changeName.label")}</Text>
         <TextInput
           style={styles.input}
@@ -68,7 +68,7 @@ export default function ChangeNameScreen() {
             <Text style={[styles.buttonText, { fontFamily: font("bold") }]}>{t("changeName.save")}</Text>
           )}
         </Pressable>
-      </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }

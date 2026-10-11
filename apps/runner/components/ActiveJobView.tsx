@@ -499,7 +499,24 @@ function ReceiptCard({ errand, onChange }: { errand: ActiveErrand; onChange: (e:
       <Text style={styles.receiptSubtext}>{t("activeJob.submitPriceSubtext")}</Text>
       <Pressable style={styles.receiptPhotoButton} onPress={() => setSourcePickerOpen(true)}>
         {photoUri ? (
-          <Image source={{ uri: photoUri }} style={styles.receiptPhotoPreview} />
+          <>
+            <Image source={{ uri: photoUri }} style={styles.receiptPhotoPreview} />
+            <View style={styles.receiptPhotoChangeOverlay}>
+              <Text style={[styles.receiptPhotoChangeText, { fontFamily: font("bold") }]}>
+                {t("activeJob.changePhoto")}
+              </Text>
+            </View>
+            <Pressable
+              style={styles.receiptPhotoRemoveButton}
+              onPress={(e) => {
+                e.stopPropagation();
+                setPhotoUri(null);
+              }}
+              hitSlop={8}
+            >
+              <Ionicons name="close" size={14} color={COLORS.white} />
+            </Pressable>
+          </>
         ) : (
           <>
             <Ionicons name="camera-outline" size={20} color={COLORS.navy} />
@@ -759,6 +776,27 @@ const styles = StyleSheet.create({
   },
   receiptPhotoButtonText: { color: COLORS.navy, fontSize: 12.5 },
   receiptPhotoPreview: { width: "100%", height: "100%" },
+  receiptPhotoChangeOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(24,24,24,0.55)",
+    paddingVertical: 6,
+    alignItems: "center",
+  },
+  receiptPhotoChangeText: { color: COLORS.white, fontSize: 11.5 },
+  receiptPhotoRemoveButton: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "rgba(24,24,24,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   sourceModalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(24,24,24,0.55)",

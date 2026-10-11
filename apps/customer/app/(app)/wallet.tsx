@@ -1,6 +1,18 @@
 import { COLORS, RADIUS, FONT } from "../../lib/theme";
 import { useCallback, useEffect, useState } from "react";
-import { Animated, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Animated,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as WebBrowser from "expo-web-browser";
@@ -247,7 +259,11 @@ export default function WalletScreen() {
       </ScrollView>
 
       <Modal visible={showTopUp} transparent animationType="fade" onRequestClose={() => setShowTopUp(false)}>
-        <Pressable style={styles.modalBackdrop} onPress={() => setShowTopUp(false)}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
+        <Pressable style={styles.modalBackdropPress} onPress={() => setShowTopUp(false)}>
           <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
             <Text style={[styles.modalTitle, { fontFamily: font("extrabold") }]}>{t("wallet.topUpTitle")}</Text>
             <Text style={styles.modalSubtitle}>{t("wallet.topUpSubtitle")}</Text>
@@ -329,6 +345,7 @@ export default function WalletScreen() {
             </View>
           </Pressable>
         </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -404,10 +421,9 @@ const styles = StyleSheet.create({
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(24,24,24,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
     padding: 28,
   },
+  modalBackdropPress: { flex: 1, alignItems: "center", justifyContent: "center" },
   modalCard: {
     width: "100%",
     maxWidth: 360,

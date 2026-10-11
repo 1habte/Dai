@@ -1,6 +1,6 @@
 import { COLORS, FONT } from "../../lib/theme";
 import { useEffect, useState } from "react";
-import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -70,7 +70,7 @@ export default function BankDetailsScreen() {
         <View style={{ width: 22 }} />
       </View>
 
-      <View style={styles.body}>
+      <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <Text style={styles.hint}>{t("bankDetails.hint")}</Text>
 
         <Text style={[styles.label, { fontFamily: font("semibold") }]}>{t("bankDetails.bank")}</Text>
@@ -114,7 +114,7 @@ export default function BankDetailsScreen() {
           )}
         </Pressable>
         {saved && <Text style={styles.savedText}>{t("bankDetails.saved")}</Text>}
-      </View>
+      </KeyboardAvoidingView>
 
       <Modal visible={pickerOpen} animationType="slide" onRequestClose={() => setPickerOpen(false)}>
         <View style={[styles.container, { paddingTop: insets.top }]}>

@@ -1,6 +1,6 @@
 import { COLORS, RADIUS, SHADOW, FONT } from "../../../lib/theme";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { supabase } from "../../../lib/supabase";
@@ -65,7 +65,7 @@ export default function ChangePhoneScreen() {
     <View style={styles.container}>
       <ScreenHeader title={t("changePhone.title")} />
 
-      <View style={styles.body}>
+      <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         {step === "phone" ? (
           <>
             <Text style={[styles.label, { fontFamily: font("semibold") }]}>{t("changePhone.newPhoneLabel")}</Text>
@@ -119,7 +119,7 @@ export default function ChangePhoneScreen() {
             </Pressable>
           </>
         )}
-      </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }

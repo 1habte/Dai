@@ -125,6 +125,7 @@ export const am: TranslationKeys = {
     submitPriceSubtext: "የዋጋ ፎቶ እና መጠኑን ጨምር — ከመግዛትህ በፊት ደንበኛው ማረጋገጥ እና መክፈል አለበት።",
     addPricePhoto: "ፎቶ ጨምር",
     takePhoto: "ፎቶ አንሳ",
+    changePhoto: "ፎቶ ቀይር",
     chooseFromGallery: "ከጋለሪ ምረጥ",
     cameraPermissionError: "ፎቶ ለማንሳት በቅንብሮች ውስጥ የካሜራ መዳረሻን ፍቀድ።",
     declaredAmountPlaceholder: "መጠን (ብር)",
