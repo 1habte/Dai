@@ -188,7 +188,6 @@ export const en = {
     searchAnAddress: "Search an address",
     addAnotherStop: "Add another stop",
     maxBudget: "Budget or price list (optional)",
-    maxBudgetPlaceholder: "e.g. apples 800 birr, bread 150 birr",
     confirmAndRequest: "Continue to Payment",
     paymentInitErrorFallback: "Could not start payment for this request — please try again.",
   },

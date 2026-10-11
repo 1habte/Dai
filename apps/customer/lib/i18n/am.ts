@@ -186,7 +186,6 @@ export const am: TranslationKeys = {
     searchAnAddress: "አድራሻ ይፈልጉ",
     addAnotherStop: "ሌላ መቆሚያ ጨምር",
     maxBudget: "በጀት ወይም የዋጋ ዝርዝር (አማራጭ)",
-    maxBudgetPlaceholder: "ለምሳሌ፦ ፖም 800 ብር፣ ዳቦ 150 ብር",
     confirmAndRequest: "ወደ ክፍያ ቀጥል",
     paymentInitErrorFallback: "ለዚህ ጥያቄ ክፍያ መጀመር አልተቻለም — እባክዎ እንደገና ይሞክሩ።",
   },

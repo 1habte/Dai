@@ -736,7 +736,6 @@ export default function NewErrandScreen() {
                   budgetFocused && styles.inputFocused,
                   { fontFamily: font("regular") },
                 ]}
-                placeholder={t("newErrand.maxBudgetPlaceholder")}
                 placeholderTextColor="#9AA6B2"
                 multiline
                 textAlignVertical="top"
