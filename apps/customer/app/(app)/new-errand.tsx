@@ -645,8 +645,11 @@ export default function NewErrandScreen() {
                       </View>
                       <Text style={[styles.stopPrompt, { fontFamily: font("bold") }]}>{prompt}</Text>
                       {removable && (
-                        <Pressable onPress={() => removeStop(index)} hitSlop={8}>
-                          <Ionicons name="close-circle" size={20} color="#C7CDD3" />
+                        <Pressable style={styles.removeStopButton} onPress={() => removeStop(index)} hitSlop={8}>
+                          <Ionicons name="close" size={14} color={COLORS.red} />
+                          <Text style={[styles.removeStopButtonText, { fontFamily: font("bold") }]}>
+                            {t("newErrand.remove")}
+                          </Text>
                         </Pressable>
                       )}
                     </View>
@@ -979,6 +982,16 @@ const styles = StyleSheet.create({
   },
   stopBadgeText: { color: COLORS.white, fontSize: 11, fontFamily: FONT.extrabold },
   stopPrompt: { flex: 1, color: COLORS.navy, fontSize: 13.5, fontFamily: FONT.bold },
+  removeStopButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    backgroundColor: "rgba(220,38,38,0.08)",
+  },
+  removeStopButtonText: { color: COLORS.red, fontSize: 11.5 },
   resolvedRow: {
     flexDirection: "row",
     alignItems: "flex-start",

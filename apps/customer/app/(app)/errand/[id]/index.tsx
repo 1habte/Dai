@@ -591,6 +591,9 @@ export default function ErrandTrackingScreen() {
           {errand.receipt && (
             <View style={styles.card}>
               <Text style={styles.cardLabel}>{t("tracking.receipt")}</Text>
+              {errand.receipt.photoUrl && (
+                <Image source={{ uri: errand.receipt.photoUrl }} style={styles.receiptPhoto} resizeMode="cover" />
+              )}
               <Text style={styles.cardValue}>{errand.receipt.declaredAmountEtb} ETB</Text>
               <Text style={styles.receiptStatus}>
                 {errand.receipt.chargeStatus === "held"
@@ -899,6 +902,7 @@ const styles = StyleSheet.create({
   totalLabel: { color: COLORS.navy, fontSize: 13, fontFamily: FONT.bold },
   totalValue: { color: COLORS.amber, fontSize: 15, fontFamily: FONT.extrabold },
   receiptStatus: { color: COLORS.amber, fontSize: 11, fontFamily: FONT.bold, marginTop: 6 },
+  receiptPhoto: { width: "100%", height: 180, borderRadius: RADIUS.md, marginBottom: 10, backgroundColor: COLORS.bg },
   envoyRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   envoyAvatar: { width: 64, height: 64, borderRadius: 32 },
   envoyAvatarFallback: {

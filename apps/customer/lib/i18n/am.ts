@@ -182,6 +182,7 @@ export const am: TranslationKeys = {
     setPickupFirst: "መጀመሪያ ከላይ የመውሰጃ ቦታዎን ያስቀምጡ",
     change: "ቀይር",
     adjustPin: "መነሻ ነጥብ አስተካክል",
+    remove: "አስወግድ",
     searchAnAddress: "አድራሻ ይፈልጉ",
     addAnotherStop: "ሌላ መቆሚያ ጨምር",
     maxBudget: "በጀት ወይም የዋጋ ዝርዝር (አማራጭ)",

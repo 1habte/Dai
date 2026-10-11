@@ -184,6 +184,7 @@ export const en = {
     setPickupFirst: "Set your pickup location above first",
     change: "Change",
     adjustPin: "Adjust pin",
+    remove: "Remove",
     searchAnAddress: "Search an address",
     addAnotherStop: "Add another stop",
     maxBudget: "Budget or price list (optional)",

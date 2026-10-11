@@ -6,6 +6,7 @@ import {
   Keyboard,
   KeyboardAvoidingView,
   Linking,
+  Modal,
   PanResponder,
   Platform,
   Pressable,
@@ -218,25 +219,19 @@ export function ActiveJobView({
   // real keyboardDidShow event (which only fires once the keyboard is
   // actually done animating in) is what makes this reliable. Covers the
   // receipt card's amount field too, not just the handoff code — both sit
-  // near the end of this same scroll content. Also collapses the map the
-  // same way the drag handle does — scrolling alone left the input visible
-  // but squeezed right against the keyboard's edge with the map still
-  // taking up roughly half the remaining screen, pushing every bit of
-  // context (which stop, its address) off-screen above it.
+  // near the end of this same scroll content.
+  //
+  // This used to also collapse the map here, same as the drag handle does —
+  // reverted: animating the map's height at the same moment
+  // KeyboardAvoidingView's own behavior="height" was ALSO resizing things
+  // for the keyboard meant two height-affecting layout passes landing at
+  // once, which is exactly the flakiness the note below already warns
+  // about, and it showed up as a visible flicker on every text field here.
   useEffect(() => {
     const sub = Keyboard.addListener("keyboardDidShow", () => {
-      if (!collapsedRef.current) {
-        collapsedRef.current = true;
-        Animated.timing(mapHeight, {
-          toValue: ACTIVE_MAP_MIN_HEIGHT,
-          duration: 200,
-          useNativeDriver: false,
-        }).start();
-      }
       scrollRef.current?.scrollToEnd({ animated: true });
     });
     return () => sub.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const nextOptions = nextOptionsFor(errand);
   const sortedStops = errand.stops.slice().sort((a, b) => a.order - b.order);
@@ -348,20 +343,14 @@ export function ActiveJobView({
         </View>
       </View>
 
-      <Text style={[styles.sectionLabel, { fontFamily: font("bold") }]}>{t("activeJob.stops")}</Text>
-      {sortedStops.map((stop) => (
-        <StopCard
-          key={stop.id}
-          stop={stop}
-          kindLabelKey={stopKindLabelKey(stop)}
-          kindIndex={stopKindIndex(sortedStops, stop)}
-          errandId={errand.id}
-          isNext={stop.id === nextStop?.id}
-          onVerified={onChange}
-          onCodeFocus={() => scrollRef.current?.scrollToEnd({ animated: true })}
-        />
-      ))}
-
+      {/* Sourcing/purchase actions before the stops/Arrived section below —
+          for a Find & Buy job, arriving at the drop-off is the LAST thing
+          that happens (source the item, get the price approved, buy it,
+          head back), so leading with an Arrived button that can't actually
+          be completed yet read backwards. ReceiptCard/nextOptions are both
+          no-ops (render nothing) for every other errand type, so this
+          reorder doesn't change anything for a parcel/service job, where
+          confirming the stop genuinely is the first and only action. */}
       <ReceiptCard errand={errand} onChange={onChange} />
 
       {error && (
@@ -392,6 +381,22 @@ export function ActiveJobView({
         </View>
       )}
 
+      <Text style={[styles.sectionLabel, styles.sectionLabelSpaced, { fontFamily: font("bold") }]}>
+        {t("activeJob.stops")}
+      </Text>
+      {sortedStops.map((stop) => (
+        <StopCard
+          key={stop.id}
+          stop={stop}
+          kindLabelKey={stopKindLabelKey(stop)}
+          kindIndex={stopKindIndex(sortedStops, stop)}
+          errandId={errand.id}
+          isNext={stop.id === nextStop?.id}
+          onVerified={onChange}
+          onCodeFocus={() => scrollRef.current?.scrollToEnd({ animated: true })}
+        />
+      ))}
+
       {(errand.status === "delivered" || errand.status === "completed") && (
         <Pressable style={styles.finishButton} onPress={onFinish}>
           <Ionicons name="checkmark-circle" size={20} color={COLORS.white} />
@@ -414,11 +419,30 @@ function ReceiptCard({ errand, onChange }: { errand: ActiveErrand; onChange: (e:
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The price is on a physical tag/receipt in front of the runner, in the
+  // moment — picking from the gallery only worked if they'd already taken
+  // the photo some other way first. A photo-source choice (camera or
+  // gallery) instead of always opening the gallery covers the actual case.
+  const [sourcePickerOpen, setSourcePickerOpen] = useState(false);
 
   if (!requiresReceiptApproval(errand.type)) return null;
   if (errand.status !== "sourcing" && errand.status !== "awaiting_customer_approval") return null;
 
-  async function pickPhoto() {
+  async function takePhoto() {
+    setSourcePickerOpen(false);
+    setError(null);
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      setError(t("activeJob.cameraPermissionError"));
+      return;
+    }
+    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.7 });
+    if (result.canceled || !result.assets[0]) return;
+    setPhotoUri(result.assets[0].uri);
+  }
+
+  async function pickFromGallery() {
+    setSourcePickerOpen(false);
     setError(null);
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
@@ -473,7 +497,7 @@ function ReceiptCard({ errand, onChange }: { errand: ActiveErrand; onChange: (e:
     <View style={styles.receiptCard}>
       <Text style={[styles.receiptTitle, { fontFamily: font("bold") }]}>{t("activeJob.submitPriceTitle")}</Text>
       <Text style={styles.receiptSubtext}>{t("activeJob.submitPriceSubtext")}</Text>
-      <Pressable style={styles.receiptPhotoButton} onPress={pickPhoto}>
+      <Pressable style={styles.receiptPhotoButton} onPress={() => setSourcePickerOpen(true)}>
         {photoUri ? (
           <Image source={{ uri: photoUri }} style={styles.receiptPhotoPreview} />
         ) : (
@@ -485,6 +509,30 @@ function ReceiptCard({ errand, onChange }: { errand: ActiveErrand; onChange: (e:
           </>
         )}
       </Pressable>
+
+      <Modal visible={sourcePickerOpen} transparent animationType="fade" onRequestClose={() => setSourcePickerOpen(false)}>
+        <Pressable style={styles.sourceModalBackdrop} onPress={() => setSourcePickerOpen(false)}>
+          <Pressable style={styles.sourceModalCard} onPress={(e) => e.stopPropagation()}>
+            <Pressable style={styles.sourceModalOption} onPress={takePhoto}>
+              <Ionicons name="camera" size={20} color={COLORS.navy} />
+              <Text style={[styles.sourceModalOptionText, { fontFamily: font("semibold") }]}>
+                {t("activeJob.takePhoto")}
+              </Text>
+            </Pressable>
+            <View style={styles.sourceModalDivider} />
+            <Pressable style={styles.sourceModalOption} onPress={pickFromGallery}>
+              <Ionicons name="images" size={20} color={COLORS.navy} />
+              <Text style={[styles.sourceModalOptionText, { fontFamily: font("semibold") }]}>
+                {t("activeJob.chooseFromGallery")}
+              </Text>
+            </Pressable>
+            <View style={styles.sourceModalDivider} />
+            <Pressable style={styles.sourceModalOption} onPress={() => setSourcePickerOpen(false)}>
+              <Text style={[styles.sourceModalCancelText, { fontFamily: font("bold") }]}>{t("common.cancel")}</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
       <TextInput
         style={styles.receiptAmountInput}
         placeholder={t("activeJob.declaredAmountPlaceholder")}
@@ -711,6 +759,30 @@ const styles = StyleSheet.create({
   },
   receiptPhotoButtonText: { color: COLORS.navy, fontSize: 12.5 },
   receiptPhotoPreview: { width: "100%", height: "100%" },
+  sourceModalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(24,24,24,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 28,
+  },
+  sourceModalCard: {
+    width: "100%",
+    maxWidth: 340,
+    backgroundColor: COLORS.white,
+    borderRadius: 22,
+    overflow: "hidden",
+  },
+  sourceModalOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    paddingVertical: 16,
+  },
+  sourceModalOptionText: { color: COLORS.navy, fontSize: 14.5 },
+  sourceModalCancelText: { color: COLORS.slate, fontSize: 14.5 },
+  sourceModalDivider: { height: 1, backgroundColor: COLORS.border },
   receiptAmountInput: {
     borderWidth: 1.5,
     borderColor: COLORS.border,
@@ -796,6 +868,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     marginBottom: 10,
   },
+  sectionLabelSpaced: { marginTop: 6 },
   stopCard: {
     flexDirection: "row",
     gap: 12,

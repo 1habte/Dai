@@ -40,6 +40,7 @@ module.exports = {
         "expo-image-picker",
         {
           photosPermission: "Dai Pro uses your photos to let you share pictures in chat with the customer.",
+          cameraPermission: "Dai Pro uses your camera to photograph price tags and receipts.",
         },
       ],
       [
