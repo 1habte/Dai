@@ -142,6 +142,11 @@ export class ErrandsController {
     return this.errandsService.rejectReceipt(id, user.id);
   }
 
+  @Patch(":id/receipt/request-different-store")
+  requestDifferentStore(@Param("id") id: string, @CurrentUser() user: SupabaseUser) {
+    return this.errandsService.requestDifferentStore(id, user.id);
+  }
+
   @Post(":id/rating")
   rateRunner(
     @Param("id") id: string,

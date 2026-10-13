@@ -425,6 +425,10 @@ export async function rejectReceipt(id: string) {
   return normalizeErrand(await apiPatch<ErrandDetail>(`/errands/${id}/receipt/reject`, {}));
 }
 
+export async function requestDifferentStore(id: string) {
+  return normalizeErrand(await apiPatch<ErrandDetail>(`/errands/${id}/receipt/request-different-store`, {}));
+}
+
 export async function rateRunner(id: string, rating: number) {
   return normalizeErrand(await apiPost<ErrandDetail>(`/errands/${id}/rating`, { rating }));
 }

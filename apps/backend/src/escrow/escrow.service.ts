@@ -333,6 +333,54 @@ export class EscrowService {
   }
 
   /**
+   * A hard-reject cancellation (see ErrandsService.rejectReceipt): the
+   * runner already made the trip to source the item, so they keep
+   * `keepAmountEtb` (the distance-fee portion, paid out separately via
+   * payOutRunner) — only the rest of what was held goes back to the
+   * customer. Chapa's refund endpoint takes an optional `amount` for
+   * exactly this (a full refund if omitted, which is what the plain
+   * refund() above relies on) — per their public docs, not verified
+   * against a real partial refund yet, so keep an eye on the first few of
+   * these in practice.
+   */
+  async partialRefund(errandId: string, keepAmountEtb: number) {
+    const escrow = await this.prisma.escrowTransaction.findUnique({ where: { errandId } });
+    if (!escrow || (escrow.status !== "held" && escrow.status !== "released")) {
+      return null;
+    }
+    const refundAmountEtb = Math.max(0, Number(escrow.amountHeldEtb) - keepAmountEtb);
+
+    if (escrow.provider === "wallet") {
+      return this.prisma.$transaction([
+        this.prisma.user.update({
+          where: { id: escrow.customerId },
+          data: { walletBalanceEtb: { increment: refundAmountEtb } },
+        }),
+        this.prisma.escrowTransaction.update({
+          where: { errandId },
+          data: { status: "partially_refunded", amountReleasedEtb: keepAmountEtb },
+        }),
+      ]).then(([, updated]) => updated);
+    }
+
+    const res = await fetch(`${this.baseUrl}/refund/${encodeURIComponent(escrow.providerReference)}`, {
+      method: "POST",
+      headers: this.headers(),
+      body: JSON.stringify({ reason: "Price rejected — partial refund", amount: refundAmountEtb }),
+    });
+    const body = (await res.json()) as ChapaRefundResponse;
+    if (body.status !== "success") {
+      this.logger.warn(`Chapa partial refund failed for errand ${errandId}: ${body.message ?? res.status}`);
+      return null;
+    }
+
+    return this.prisma.escrowTransaction.update({
+      where: { errandId },
+      data: { status: "partially_refunded", amountReleasedEtb: keepAmountEtb },
+    });
+  }
+
+  /**
    * The Flow B charge — only ever called once the customer has approved the
    * runner's declared receipt amount, so there's never a need to charge an
    * unconfirmed number. Lives on ReceiptProof, not EscrowTransaction — see

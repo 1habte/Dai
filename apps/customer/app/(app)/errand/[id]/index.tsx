@@ -16,6 +16,7 @@ import {
   getErrand,
   rateRunner,
   rejectReceipt,
+  requestDifferentStore,
   shareErrand,
   verifyItemCharge,
 } from "../../../../lib/errands";
@@ -607,6 +608,16 @@ export default function ErrandTrackingScreen() {
               {errand.receipt.chargeStatus !== "held" &&
                 errand.receipt.chargeStatus !== "pending" &&
                 !isTerminalIssue && (
+                <>
+                  {!errand.receipt.approvedByCustomer && (
+                    <Pressable
+                      style={styles.receiptAltButton}
+                      onPress={() => runAction(() => requestDifferentStore(errand!.id))}
+                      disabled={submitting}
+                    >
+                      <Text style={styles.receiptAltText}>{t("tracking.checkAnotherStore")}</Text>
+                    </Pressable>
+                  )}
                   <View style={styles.receiptActionsRow}>
                     {!errand.receipt.approvedByCustomer && (
                       <Pressable
@@ -633,6 +644,7 @@ export default function ErrandTrackingScreen() {
                       )}
                     </Pressable>
                   </View>
+                </>
                 )}
             </View>
           )}
@@ -752,7 +764,9 @@ export default function ErrandTrackingScreen() {
         danger
         title={confirmOpen === "cancel" ? t("tracking.cancelConfirmTitle") : t("tracking.rejectConfirmTitle")}
         message={
-          confirmOpen === "cancel" ? t("tracking.cancelConfirmMessage") : t("tracking.rejectConfirmMessage")
+          confirmOpen === "cancel"
+            ? t("tracking.cancelConfirmMessage")
+            : t("tracking.rejectConfirmMessage", { amount: errand?.distanceFeeEtb ?? 0 })
         }
         confirmLabel={confirmOpen === "cancel" ? t("tracking.cancelRequest") : t("tracking.reject")}
         cancelLabel={t("tracking.neverMind")}
@@ -959,7 +973,16 @@ const styles = StyleSheet.create({
   },
   supportTitle: { color: COLORS.navy, fontSize: 14, fontFamily: FONT.bold },
   supportText: { color: COLORS.slate, fontSize: 12.5, marginTop: 1 },
-  receiptActionsRow: { flexDirection: "row", gap: 10, marginTop: 14 },
+  receiptAltButton: {
+    borderWidth: 1.5,
+    borderColor: COLORS.amberBorder,
+    borderRadius: 12,
+    paddingVertical: 11,
+    alignItems: "center",
+    marginTop: 14,
+  },
+  receiptAltText: { color: COLORS.amber, fontSize: 13, fontFamily: FONT.bold },
+  receiptActionsRow: { flexDirection: "row", gap: 10, marginTop: 10 },
   receiptRejectButton: {
     flex: 1,
     borderWidth: 1.5,

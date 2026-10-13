@@ -895,15 +895,71 @@ export class ErrandsService {
     return this.findOne(errandId);
   }
 
-  /** Rejecting a receipt hands the errand to support rather than silently reverting anything. */
+  /**
+   * A straightforward price disagreement, not a rejection — sends the
+   * runner back to sourcing instead of cancelling anything. submitReceipt
+   * already upserts (and already guards on status === "sourcing"), so the
+   * runner's next submission just overwrites this one; nothing here needs
+   * to touch the existing ReceiptProof row directly.
+   */
+  async requestDifferentStore(errandId: string, customerId: string) {
+    const errand = await this.findOne(errandId);
+    if (errand.customerId !== customerId) {
+      throw new ForbiddenException("You can only do this on your own errand");
+    }
+    if (errand.status !== "awaiting_customer_approval" || !errand.receipt) {
+      throw new BadRequestException("There's no price submission to act on right now");
+    }
+
+    await this.prisma.errand.update({
+      where: { id: errandId },
+      data: { status: "sourcing", statusEvents: { create: { status: "sourcing" } } },
+    });
+    const updated = await this.findOne(errandId);
+    this.trackingGateway.broadcastStatus({ errandId, status: "sourcing", timestamp: new Date().toISOString() });
+    if (updated.runner) {
+      void this.notificationsService.sendToUser(updated.runner.userId, {
+        title: "Dai",
+        body: "The customer asked you to check another store for a better price.",
+        data: { type: "tracking", errandId },
+      });
+    }
+    return updated;
+  }
+
+  /**
+   * A hard reject — an active decision to cancel, not just a price
+   * disagreement (that's requestDifferentStore, above, and is offered
+   * first). The runner already made the trip to source the item, so they
+   * keep the distance-fee portion of what was held; the base and service
+   * fee go back to the customer. Never touches the declared item cost —
+   * that's only ever charged once the customer approves, so there's
+   * nothing to unwind there.
+   */
   async rejectReceipt(errandId: string, customerId: string) {
     const errand = await this.findOne(errandId);
     if (errand.customerId !== customerId) {
       throw new ForbiddenException("You can only reject receipts on your own errands");
     }
     if (!errand.receipt) throw new NotFoundException("This errand has no receipt to reject");
+    if (errand.status !== "awaiting_customer_approval") {
+      throw new BadRequestException("There's no price submission to act on right now");
+    }
 
-    return this.updateStatus(errandId, "disputed");
+    await this.updateStatus(errandId, "cancelled");
+    await this.escrowService.partialRefund(errandId, Number(errand.distanceFeeEtb));
+    if (errand.runnerId) {
+      await this.payOutRunner(
+        errand.runnerId,
+        errandId,
+        new Prisma.Decimal(0),
+        errand.distanceFeeEtb,
+        null,
+        null,
+      );
+    }
+
+    return this.findOne(errandId);
   }
 
   private readonly RATEABLE_STATUSES: ErrandStatus[] = ["delivered", "completed"];
