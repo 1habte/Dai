@@ -3,7 +3,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import type { ErrandStatus, RunnerApplicationStatus, VehicleType } from "@prisma/client";
 import { TrackingGateway } from "../tracking/tracking.gateway";
 import { NotificationsService } from "../notifications/notifications.service";
-import { EscrowService } from "../escrow/escrow.service";
+import { compactRef, EscrowService } from "../escrow/escrow.service";
 
 const ACTIVE_STATUSES: ErrandStatus[] = [
   "runner_assigned",
@@ -42,12 +42,67 @@ export class RunnersService {
   }
 
   // Where payouts actually land — set once in the runner app's own
-  // settings, not re-entered per job.
-  updateBankDetails(
+  // settings, not re-entered per job. A payout attempted before this was
+  // ever set just silently skips the real transfer (see
+  // EscrowService.payoutToRunner) — the RunnerPayout row still records
+  // what's owed, but nothing retries it on its own, so the most common
+  // moment to actually need that retry is right after finally saving bank
+  // details for the first time. Doing it here, not waiting for the runner
+  // to separately notice and ask, closes that gap automatically for the
+  // single most likely cause of a stuck payout.
+  async updateBankDetails(
     userId: string,
     details: { bankCode: string; bankAccountNumber: string; bankAccountName: string },
   ) {
-    return this.prisma.runnerProfile.update({ where: { userId }, data: details });
+    const updated = await this.prisma.runnerProfile.update({ where: { userId }, data: details });
+    await this.retryFailedPayouts(updated.id);
+    return updated;
+  }
+
+  /** Sum of this runner's payouts that were credited (see RunnerPayout) but never actually settled to their bank. */
+  async pendingPayouts(userId: string) {
+    const runner = await this.prisma.runnerProfile.findUnique({ where: { userId } });
+    if (!runner) return { amountEtb: 0, count: 0 };
+    const unsettled = await this.prisma.runnerPayout.findMany({
+      where: { runnerId: runner.id, settledAt: null },
+    });
+    return {
+      amountEtb: unsettled.reduce((sum, p) => sum + Number(p.amountEtb), 0),
+      count: unsettled.length,
+    };
+  }
+
+  /**
+   * Re-attempts the real bank transfer for every payout this runner is
+   * owed but never actually received — called automatically right after
+   * they save bank details (the most common cause), and also exposed as
+   * its own endpoint so a runner can self-serve a retry for any other
+   * transient failure (a Chapa hiccup, in particular) instead of being
+   * stuck waiting on support. A fresh reference each attempt (compactRef
+   * bakes in the current timestamp) — reusing the original one risks
+   * Chapa treating a legitimate retry as a duplicate.
+   */
+  async retryFailedPayouts(runnerId: string) {
+    const runner = await this.prisma.runnerProfile.findUnique({ where: { id: runnerId } });
+    if (!runner) return { retried: 0, settled: 0 };
+
+    const unsettled = await this.prisma.runnerPayout.findMany({ where: { runnerId, settledAt: null } });
+    let settled = 0;
+    for (const payout of unsettled) {
+      const result = await this.escrowService.payoutToRunner(
+        runner,
+        Number(payout.amountEtb),
+        compactRef("pay", payout.errandId),
+      );
+      await this.prisma.runnerPayout.update({
+        where: { id: payout.id },
+        data: result.sent
+          ? { settledAt: new Date(), transferReference: result.reference, transferFailedAt: null }
+          : { transferFailedAt: new Date() },
+      });
+      if (result.sent) settled++;
+    }
+    return { retried: unsettled.length, settled };
   }
 
   listBanks() {

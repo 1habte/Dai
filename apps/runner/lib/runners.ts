@@ -32,6 +32,24 @@ export function listBanks() {
   return apiGet<Bank[]>("/runners/banks");
 }
 
+export interface PendingPayouts {
+  amountEtb: number;
+  count: number;
+}
+
+// Money already credited (floatBalanceEtb, shown on Profile) but never
+// actually settled to the bank — the real transfer either failed outright
+// (a Chapa hiccup) or never had bank details to send to in the first
+// place. Nothing retries this on its own; retryPayouts below is the
+// runner-initiated fix.
+export function getPendingPayouts() {
+  return apiGet<PendingPayouts>("/runners/me/payouts/pending");
+}
+
+export function retryPayouts() {
+  return apiPatch<{ retried: number; settled: number }>("/runners/me/payouts/retry", {});
+}
+
 // null means "never applied" — distinct from a rejected/pending profile,
 // which is a real row the caller needs to branch on.
 export function getMyRunnerProfile() {

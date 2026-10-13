@@ -50,6 +50,18 @@ export class RunnersController {
     return this.runnersService.updateBankDetails(user.id, body);
   }
 
+  @Get("me/payouts/pending")
+  async pendingPayouts(@CurrentUser() user: SupabaseUser) {
+    return this.runnersService.pendingPayouts(user.id);
+  }
+
+  @Patch("me/payouts/retry")
+  async retryPayouts(@CurrentUser() user: SupabaseUser) {
+    const runner = await this.runnersService.findMine(user.id);
+    if (!runner) return { retried: 0, settled: 0 };
+    return this.runnersService.retryFailedPayouts(runner.id);
+  }
+
   @Get("banks")
   listBanks() {
     return this.runnersService.listBanks();

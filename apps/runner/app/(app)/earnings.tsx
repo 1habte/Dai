@@ -8,6 +8,9 @@ import { useTranslation } from "react-i18next";
 import {
   getMyEarningsReport,
   getMyTodayStats,
+  getPendingPayouts,
+  retryPayouts,
+  type PendingPayouts,
   type RunnerEarningsDay,
   type RunnerEarningsReport,
   type RunnerTodayStats,
@@ -70,6 +73,29 @@ export default function EarningsScreen() {
   const [report, setReport] = useState<RunnerEarningsReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [pending, setPending] = useState<PendingPayouts | null>(null);
+  const [retrying, setRetrying] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      getPendingPayouts()
+        .then(setPending)
+        .catch(() => setPending(null));
+    }, []),
+  );
+
+  async function onRetryPayouts() {
+    setRetrying(true);
+    try {
+      await retryPayouts();
+      setPending(await getPendingPayouts());
+    } catch {
+      // A failed retry attempt just leaves the banner as-is — the runner
+      // can try again, same as any other network hiccup elsewhere.
+    } finally {
+      setRetrying(false);
+    }
+  }
 
   // Shows last-known data for whichever range is selected instantly on
   // mount/range-switch instead of a blank spinner — load() below still runs
@@ -123,7 +149,7 @@ export default function EarningsScreen() {
 
   async function onRefresh() {
     setRefreshing(true);
-    await load({ silent: true });
+    await Promise.all([load({ silent: true }), getPendingPayouts().then(setPending).catch(() => {})]);
     setRefreshing(false);
   }
 
@@ -164,6 +190,25 @@ export default function EarningsScreen() {
           )}
         />
       </View>
+
+      {pending && pending.count > 0 && (
+        <View style={styles.pendingBanner}>
+          <Ionicons name="alert-circle" size={18} color={COLORS.amber} />
+          <View style={styles.pendingTextCol}>
+            <Text style={[styles.pendingTitle, { fontFamily: font("bold") }]}>
+              {t("earnings.pendingPayoutTitle", { amount: Math.round(pending.amountEtb).toLocaleString() })}
+            </Text>
+            <Text style={styles.pendingSubtitle}>{t("earnings.pendingPayoutSubtitle")}</Text>
+          </View>
+          <Pressable style={styles.pendingRetryButton} onPress={onRetryPayouts} disabled={retrying}>
+            {retrying ? (
+              <LoadingDots size={5} colors={[COLORS.white, COLORS.white, COLORS.white]} />
+            ) : (
+              <Text style={[styles.pendingRetryText, { fontFamily: font("bold") }]}>{t("earnings.retryPayout")}</Text>
+            )}
+          </Pressable>
+        </View>
+      )}
 
       {loading ? (
         <View style={styles.centered}>
@@ -274,6 +319,26 @@ const styles = StyleSheet.create({
   headerTitle: { color: COLORS.navy, fontSize: 16, fontFamily: FONT.bold },
   rangeRow: { backgroundColor: COLORS.white, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   rangeList: { paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
+  pendingBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: COLORS.amberSoft,
+    marginHorizontal: 16,
+    marginTop: 14,
+    borderRadius: RADIUS.lg,
+    padding: 14,
+  },
+  pendingTextCol: { flex: 1 },
+  pendingTitle: { color: COLORS.navy, fontSize: 13 },
+  pendingSubtitle: { color: COLORS.slate, fontSize: 11.5, marginTop: 2 },
+  pendingRetryButton: {
+    backgroundColor: COLORS.amber,
+    borderRadius: RADIUS.pill,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+  },
+  pendingRetryText: { color: COLORS.white, fontSize: 12 },
   rangeChip: {
     borderRadius: RADIUS.pill,
     paddingVertical: 8,

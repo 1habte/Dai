@@ -170,6 +170,9 @@ export const en = {
     copy: "Copy",
   },
   earnings: {
+    pendingPayoutTitle: "{{amount}} ETB hasn't reached your bank yet",
+    pendingPayoutSubtitle: "The transfer didn't go through — tap to retry.",
+    retryPayout: "Retry",
     today: "Today",
     totalEarnings: "Total Earnings",
     perHour: "Per Hour",

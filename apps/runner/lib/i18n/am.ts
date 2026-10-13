@@ -168,6 +168,9 @@ export const am: TranslationKeys = {
     copy: "ቅዳ",
   },
   earnings: {
+    pendingPayoutTitle: "{{amount}} ብር ገና ወደ ባንክዎ አልደረሰም",
+    pendingPayoutSubtitle: "ዝውውሩ አልተሳካም — እንደገና ለመሞከር ይንኩ።",
+    retryPayout: "እንደገና ሞክር",
     today: "ዛሬ",
     totalEarnings: "ጠቅላላ ገቢ",
     perHour: "በሰዓት",
